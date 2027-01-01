@@ -1,6 +1,12 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.10.0', date: 'January 2027', title: 'Deep water', parts: [
+      ['Fights', ['The clinch and the ground cost real stamina now. Being held or pinned is the most tiring place to be, and the worse the position, the faster it goes.',
+        'A minute on the stool gives back less than before, and skills start to fade earlier.',
+        'Being tired no longer gives a submission or a takedown away by itself, and it is easier to get back to your feet. Strikers and grapplers stay even.']],
+      ['Career', ['Cardio is worth more. Fights you do not watch are decided by the same new balance.']]
+    ] },
     { v: '1.9.1', date: 'January 2027', title: 'Room at the top', parts: [
       ['Game', ['On the home screen of an iPhone, the game starts below the clock and the battery now, so nothing at the top is blurred or out of reach, and the empty stripe at the bottom is gone.',
         'An icon you already have keeps the blur until you add it again. Download your career first, because deleting the icon deletes the careers in it.',

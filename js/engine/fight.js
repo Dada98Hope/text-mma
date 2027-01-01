@@ -120,14 +120,15 @@
     /* Stamina and recovery catch up here, only at beats and at the horn. Those moments are the
        same however fast the fight is played back, so a seed always gives the same fight. */
     settle() {
-      const dt = this.owed, P = MMA.POS[this.pos.id];
+      const dt = this.owed, P = MMA.POS[this.pos.id], G = MMA.TUNE.gas;
       this.owed = 0;
       if (dt <= 0) return;
       this.notePlace(dt);
       for (const x of this.f) {
         const under = P.phase !== 'stand' && this.pos.top != null && x.idx !== this.pos.top && !P.neutral;
-        const regen = (P.phase === 'stand' ? .085 : .05) * (1 - x.dmg.body / 190) * x.wind() * x.lungs('breathing');
-        x.stamina = MMA.clamp(x.stamina + (regen - (under ? .012 + P.v * .005 : 0)) * dt, 3, x.cap);
+        const regen = G[P.phase] * (1 - x.dmg.body / 190) * x.wind() * x.lungs('breathing');
+        const held = under ? ((P.phase === 'clinch' ? G.heldClinch : G.heldGround) + P.v * G.worse) * x.crawl() / x.lungs('grappling') : 0;   // carrying somebody is work, even lying still
+        x.stamina = MMA.clamp(x.stamina + (regen - held) * dt, 3, x.cap);
         x.cap = Math.max(30, x.cap - .009 * dt * (1 + x.dmg.body / 70) / x.lungs('tank'));
         if (x.hurt > 0) x.hurt = Math.max(0, x.hurt - dt * (1 + x.s.iq.composure / 60 + x.s.chin.recovery / 32));
         x.peril = Math.max(0, x.peril - dt * .55);
@@ -235,7 +236,7 @@
         const k = Math.min(1.25, Math.sqrt(rest / 60));
         for (const x of this.f) {
           const g = k * x.lungs('corner');
-          x.stamina = Math.min(x.cap, x.stamina + (x.cap - x.stamina) * Math.min(1, .5 * g) + 6 * g);
+          x.stamina = Math.min(x.cap, x.stamina + (x.cap - x.stamina) * Math.min(1, MMA.TUNE.gas.stool * g) + 5 * g);
           x.hurt = Math.max(0, x.hurt * .15); x.dmg.head *= .95; x.dmg.body *= .93;
         }
         this.startRound();

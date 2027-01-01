@@ -33,8 +33,10 @@
     /* Chin and cardio as multipliers, 1.0 at 75. Punch resistance rises about as fast as punching
        power does, so two weak fighters knock each other out no more often than two strong ones. */
     tough(k) { return Math.max(.4, 1 + (this.s.chin[k] + this.chinForm - 75) * (k === 'jaw' ? .0045 : .0073)); }
-    lungs(k) { return Math.max(.4, 1 + (this.s.cardio[k] + this.cardioForm - 75) * .006); }
-    fatigue() { return this.stamina >= 66 ? 1 : Math.max(.3, 1 - (66 - this.stamina) / 66 * .34 / Math.pow(this.lungs('late'), 2)); }
+    lungs(k) { return Math.max(.4, 1 + (this.s.cardio[k] + this.cardioForm - 75) * .007); }
+    fatigue() { const from = MMA.TUNE.gas.fade; return this.stamina >= from ? 1 : Math.max(.3, 1 - (from - this.stamina) / from * .34 / Math.pow(this.lungs('late'), 2)); }
+    /* Nobody works at full speed on an empty tank. */
+    crawl() { return Math.min(1, .35 + .65 * this.stamina / MMA.TUNE.gas.crawl); }
     /* Power fades with the gas tank. */
     snap() { return Math.max(.4, 1 - .22 * (1 - this.stamina / 100) / this.lungs('late')); }
     /* Skill as it stands right now, after fatigue, damage and daze. */
@@ -55,7 +57,7 @@
     /* on: 'grappling' | 'striking' */
     spend(x, on = 'grappling') {
       const pace = (1.3 - .6 * this.s.iq.pace / 100) * (this.m && this.m.thrift || 1);
-      this.stamina = Math.max(3, this.stamina - x * pace / this.lungs(on));
+      this.stamina = Math.max(3, this.stamina - x * pace * this.crawl() / this.lungs(on));
       this.cap = Math.max(30, this.cap - x * .075 * pace / this.lungs('tank'));
     }
     /* 1.0 is a fresh, average chin. */

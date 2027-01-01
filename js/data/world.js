@@ -101,13 +101,13 @@
   };
   /* The quick fight model, fitted to 9,000 fights of the full engine. Weights per point of stat difference, and how each style wins. */
   MMA.QUICK = {
-    weight: { strike: .0372, clinch: .022, grapple: .0136, ground: .0291, sub: .037, iq: .018, chin: .0114, cardio: .0315 },
-    wins: { boxing: [.77, .01], kickboxing: [.67, .02], muaythai: [.58, .01], karate: [.72, .01], wrestling: [.2, .08], judo: [.07, .36], bjj: [.01, .93] },
-    /* By round lengths: how fast a format uses up the chance to go the distance, next to three fives, and the round it ends in. 3,500 fights each. */
+    weight: { strike: .0371, clinch: .0269, grapple: .0123, ground: .0285, sub: .0341, iq: .0111, chin: .0165, cardio: .0353 },
+    wins: { boxing: [.71, .01], kickboxing: [.64, .02], muaythai: [.53, .01], karate: [.71, .02], wrestling: [.14, .09], judo: [.07, .36], bjj: [.01, .9] },
+    /* By round lengths: how fast a format uses up the chance to go the distance, next to three fives, and the round it ends in. 4,000 fights each. */
     pace: {
-      '300,300,300': [1, [.42, .33, .25]], '300,300,300,300,300': [1.64, [.32, .23, .21, .15, .09]], '180,180,180': [.58, [.38, .32, .3]], '180,180,180,180,180': [.95, [.27, .21, .21, .17, .14]],
-      '240,240,240': [.78, [.4, .32, .28]], '240,240,240,240,240': [1.3, [.29, .22, .21, .16, .12]], '300,300': [.77, [.5, .4, .1]], '600,300': [1, [.76, .24]], '600,300,300': [1.35, [.65, .2, .15]]
+      '300,300,300': [1, [.42, .32, .26]], '300,300,300,300,300': [1.62, [.31, .25, .2, .14, .1]], '180,180,180': [.57, [.39, .31, .3]], '180,180,180,180,180': [.96, [.26, .21, .2, .18, .15]],
+      '240,240,240': [.8, [.39, .33, .28]], '240,240,240,240,240': [1.33, [.28, .23, .19, .18, .12]], '300,300': [.73, [.52, .38, .1]], '600,300': [1, [.75, .25]], '600,300,300': [1.31, [.62, .22, .16]]
     },
-    subs: [['arm-triangle choke', 31], ['armbar', 31], ['rear-naked choke', 29], ['kimura', 24], ['D’Arce choke', 15], ['guillotine choke', 11], ['americana', 9], ['triangle choke', 9]]
+    subs: [['armbar', 34], ['rear-naked choke', 31], ['arm-triangle choke', 31], ['kimura', 22], ['D’Arce choke', 14], ['guillotine choke', 10], ['americana', 9], ['triangle choke', 9]]
   };
 })(globalThis.MMA = globalThis.MMA || {});

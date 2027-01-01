@@ -47,9 +47,9 @@ function arena(part) {                                   // 24 fights, shared be
     plain.skipToEnd();
     if (replayKey(plain).join() !== replayKey(f).join()) bad('live view changes the fight', i);
     /* as much blood on the mat as was lost, all of it inside, and none of it from the future */
-    const B = v.blood, lost = f.f[0].bled + f.f[1].bled, drops = B.marks.filter(m => !m.w);
+    const B = v.blood, lost = f.f[0].bled + f.f[1].bled, drops = B.marks.filter(m => !m.w), area = drops.reduce((s, m) => s + m.r * m.r, 0);
     if (lost < .01 && B.marks.length) bad('blood from nowhere', i);
-    if (lost > 15 && drops.length < 10) bad('blood is missing', `${i}: ${drops.length} drops for ${lost.toFixed(0)}`);
+    if (lost > 15 && area < lost * .02) bad('blood is missing', `${i}: ${area.toFixed(2)} for ${lost.toFixed(0)}`);                // many drops or a few big pools
     if (B.marks.length > 1200) bad('too much blood to draw', B.marks.length);
     for (const m of B.marks) if (!B.inside(m.x, m.y, 0) || !(m.load >= 0 && m.load <= 1) || !(m.born <= B.t + .01) || !Number.isFinite(m.x + m.y + m.r + 0 || m.w)) bad('odd blood', JSON.stringify(m));
     smears += B.marks.length - drops.length; pools += drops.filter(m => m.r > .4).length;

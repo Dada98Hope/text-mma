@@ -13,7 +13,7 @@
     },
     subOdds(a, d, s) {
       const sweat = this.rounds.length * .05 + this.clock / this.len * .1;
-      return sigmoid(s.lock - sweat + (.5 * a.eff(s.skill) + .5 * a.eff('sub.setup') - .75 * d.eff('sub.defense') - .25 * d.eff('ground.escapes')) / MMA.TUNE.skillGap + (d.hurt > 25 ? .9 : 0) + (a.stamina - d.stamina) / 150 - (d.m.dSub || 0));
+      return sigmoid(s.lock - sweat + (.5 * a.eff(s.skill) + .5 * a.eff('sub.setup') - .75 * d.eff('sub.defense') - .25 * d.eff('ground.escapes')) / MMA.TUNE.skillGap + (d.hurt > 25 ? .9 : 0) + (a.stamina - d.stamina) / 420 - (d.m.dSub || 0));
     },
     trySub(a, d, role, s) {
       const r = this.rng;
@@ -40,7 +40,7 @@
     subBeat() {
       const r = this.rng, u = this.sub, { s, a, d } = u, joint = s.kind === 'joint';
       const att = .45 * a.eff('sub.finish') + .55 * a.eff(s.skill), def = .72 * d.eff('sub.defense') + .08 * d.eff('iq.composure') + .08 * d.eff('chin.heart') + .12 * d.eff('ground.escapes');
-      const shift = r.gauss(s.bite * .7 + MMA.TUNE.subDrift + (att - def) / MMA.TUNE.subGap + (d.hurt > 25 ? 7 : 0) + (a.stamina - d.stamina) / 16, 15);
+      const shift = r.gauss(s.bite * .7 + MMA.TUNE.subDrift + (att - def) / MMA.TUNE.subGap + (d.hurt > 25 ? 7 : 0) + (a.stamina - d.stamina) / 60, 15);
       u.tight += shift; u.beats++; u.peak = Math.max(u.peak, Math.min(100, u.tight));
       a.spend(1.1); d.spend(1);
       const st = this.now(a.idx);

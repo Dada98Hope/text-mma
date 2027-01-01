@@ -8,7 +8,7 @@
       const r = this.rng, P = MMA.POS[this.pos.id], top = this.f[this.pos.top], bot = this.f[1 - this.pos.top];
       let pT = P.neutral ? .52 : .56 + P.v * .012;
       if (bot.hurt > 30) pT = .85; if (top.hurt > 30) pT *= .6;
-      pT = clamp(pT + (top.stamina - bot.stamina) / 420, .3, .9);
+      pT = clamp(pT + (top.stamina - bot.stamina) / 900, .3, .9);
       const role = r.chance(pT) ? 'T' : 'B', a = role === 'T' ? top : bot, d = role === 'T' ? bot : top;
       const ground = P.phase === 'ground', p = a.plan, m = a.m, hunt = d.hurt > 25 ? 1 : 0;
 
@@ -79,7 +79,7 @@
       if (this.pos.fence != null) { att = .8 * att + .2 * a.eff('grapple.cage'); def = .8 * def + .2 * d.eff('grapple.cage'); }
       let x = t.base + (att - def) / MMA.TUNE.skillGap + (t.up ? MMA.TUNE.standup : 0);
       if (d.hurt > 25) x += 1; if (a.hurt > 25) x -= .3;
-      x += (a.stamina - d.stamina) / 160;
+      x += (a.stamina - d.stamina) / 420;
       if (this.lastHit === a.idx) x += .12;
       x -= .45 * (1 - this.settled());
       return sigmoid(x);
@@ -99,7 +99,7 @@
     tdOdds(a, d, t) {
       let att = .8 * a.eff(t.att) + .2 * a.eff('grapple.drive'), def = d.eff(t.def);
       if (this.pos.fence === d.idx && this.pos.id !== 'stand') { att = .8 * att + .2 * a.eff('grapple.cage'); def = .8 * def + .2 * d.eff('grapple.cage'); }
-      let x = t.base + .2 + (att - def) / MMA.TUNE.skillGap + (a.stamina - d.stamina) / 170;
+      let x = t.base + .2 + (att - def) / MMA.TUNE.skillGap + (a.stamina - d.stamina) / 420;
       if (d.hurt > 25) x += .8; if (a.hurt > 25) x -= .5;
       x -= (this.pos.id === 'stand' ? d.m.dTd : d.m.dTdC) || 0;
       if (this.pos.fence === d.idx && this.pos.id !== 'stand') x += t.fam === 'throw' ? -.2 : .1;
@@ -164,7 +164,7 @@
       const r = this.rng, st = this.now(a.idx), from = this.pos.id, range = from === 'stand';
       if (!(t.finish && this.tdLive === a.idx)) st.tdA++;
       this.idle = Math.max(0, this.idle - 8);
-      a.spend(t.cost); d.spend(t.cost * .7);
+      a.spend(t.cost); d.spend(t.cost * MMA.TUNE.gas.stuff);
       let x = Math.log(1 / (1 / this.tdOdds(a, d, t) - 1));
       if (range) {
         if (this.lastHit === a.idx) x += .2;
@@ -288,7 +288,7 @@
     },
     hold(a, d, role, P) {
       const r = this.rng;
-      a.spend(.2); d.spend((role === 'T' ? .28 : .15) * (a.m.drain || 1));
+      a.spend(role === 'T' && P.phase === 'ground' ? MMA.TUNE.gas.top : .2); d.spend((role === 'T' ? .28 : .15) * (a.m.drain || 1));
       a.hurt = Math.max(0, a.hurt - 3);
       const dt = r.range(2.2, 4.6);
       this.idle += dt * (P.v >= 6 ? .8 : 1.1);
