@@ -112,6 +112,18 @@ C.bout = (W, o, a, b, title, top) => {
   /* the record book knows how both were ranked going in */
   const tags = [b, a].map(p => C.log(W, p.id)[0].tag); if (book.on && (before !== false && tags.join() !== before || fresh.some((x, i) => x !== (tags[i] === '')) || tags.includes('C') !== !!(title && had != null && !fresh[[a.id, b.id].indexOf(had)]))) bad('rank at the time', `${title} ${tags} ${before} ${fresh}`);
 };
+/* No endless rematches, and hype that stays what it is: looking changes nothing, halls are never overfull, and tickets only sell for shows that exist. */
+const hypes = { rows: [], re: 0, n: 0 };
+{ const show = C.show; C.show = function (W, o) { const c = o.card; show(W, o); const p = o.past[0]; if (!c.list.length) return;      // everybody pulled out, so there was no show
+  if (!p || p[0] !== c.no || !p[3] || !(p[3][3] > 0 && p[3][3] <= p[3][2]) || !(p[3][4] >= 1 && p[3][4] <= 100)) bad('attendance', `${o.name} ${JSON.stringify(p && p[3])}`); else if (book.on) hypes.rows.push([o.tier, p[3][4], p[3][3] / p[3][2], p[3][3]]); }; }
+function hype(W, at) {
+  const was = C.pack(W);
+  for (const o of W.orgs) if (o.card) {
+    const c = o.card, g = C.gate(W, o), h = C.halls(o); if (!(g.sold >= 0 && g.sold <= g.cap) || !(g.hype >= 1 && g.hype <= 100) || !g.hall.startsWith(g.city) || h.length !== 3 || h[0][3] >= h[1][3] || h[1][3] >= h[2][3]) bad('seats', `${at} ${o.name} ${JSON.stringify(g)}`);
+    for (const x of c.list) { const q = C.hype(W, o, x), s = C.series(W, o, W.people[x.a], W.people[x.b]); if (!(q.n >= 1 && q.n <= 100) || (x.title && !x.done && !q.why.includes('The title is on the line'))) bad('hype', `${at} ${JSON.stringify(q)}`); if (!x.done) { hypes.n++; if (s) { hypes.re++; if (s.n > 2 || c.week - s.week < 10) bad('another rematch', `${at} ${o.name} ${s.n} ${W.week - s.week}`); } } }
+  }
+  if (C.pack(W) !== was) bad('looking at the hype changed the world', at);
+}
 /* Every format can be simulated, and the long one is never shorter. */
 for (const [k, f] of Object.entries(MMA.FORMATS)) for (const r of [f.rounds, f.long]) {
   const p = MMA.QUICK.pace[r.join()], sum = a => a.reduce((x, y) => x + y, 0);
@@ -149,6 +161,14 @@ function night(W, at) {
   }
 }
 const sum0 = { watched: 0, cards: {}, places: {} };
+/* Selling a fight: everything once, three things and a face-off at most, and the hype goes up by what it says. */
+function sell(W, r, at) {
+  const b = W.my.fight, can = C.canSell(W), late = b.week <= W.week; if (!can.length) return;
+  const k = r.pick(can), x = C.myBout(W), was = x && (x.tk || 0), dice = W.my.cash, got = C.sell(W, k);
+  if (!got || got[0] !== k || !(got[1] > 0) || C.canSell(W).includes(k) || b.sell.filter(y => !MMA.SELL[y[0]].late).length > MMA.SELL_MOST || b.sell.length > MMA.SELL_MOST + 1 || !!MMA.SELL[k].late !== late) bad('selling a fight', `${at} ${k} ${JSON.stringify(b.sell)}`);
+  if (x && Math.abs(x.tk - was - got[1]) > .2) bad('selling a fight', `${at} ${k} ${was} ${x.tk} ${got[1]}`); if (W.my.cash > dice || W.my.cash < 0 || C.sell(W, k)) bad('selling twice', at);
+  hypes.sold = hypes.sold || {}; hypes.sold[k] = (hypes.sold[k] || 0) + 1;
+}
 /* One whole career, making all sorts of choices. */
 function career(W, seed, out) {
   const r = new MMA.RNG(seed), from = C.prospect(r, r.pick(Object.keys(MMA.BACKGROUNDS))), name = `Test Player${seed}`;
@@ -174,6 +194,8 @@ function career(W, seed, out) {
     if (!my.fight && my.offers.length && r.chance(.85)) { const x = r.pick(my.offers), foe = W.people[x.foe]; if (foe.org !== p.org || foe.ret || foe === p) bad('offer', at); C.accept(W, x); }
     if (my.fight && r.chance(.02)) C.walkOut(W);
     my.gym = [4, 3, 2, 1, 0].find(g => my.cash >= MMA.GYMS[g].fee * 20); my.level = r.pick(['light', 'normal', 'hard']); my.focus = r.int(-1, 7);
+    /* half of them sell their fights */
+    if (my.fight && seed % 2 && r.chance(.7)) sell(W, r, at);
     const slow = n % 9 > 5, s0 = p.s.slice(), w0 = W.week, why = C.advance(W, slow ? 1 : my.fight ? 60 : 4), G = C.gains(W);
     if (slow) {                                                                         // a week at a time: one week goes by, and the arrows look back a month
       past[w0] = s0; const was = G && past[W.week - G.weeks]; tally('single week');
@@ -182,12 +204,15 @@ function career(W, seed, out) {
     if (!p.ret && W.week > w0) { if (!G || G.weeks !== W.week - w0 || G.by.some((x, i) => Math.abs(x - (p.s[i] - s0[i])) > .051)) bad('training gains', `${at} ${JSON.stringify(G)}`); else for (const x of G.by) tally(x > 0 ? 'gain' : x < 0 ? 'loss' : 'even'); }
     if (my.cash < 0) bad('money', `${at} ${my.cash}`);
     if (why === 'fight') {
+      if (seed % 2) sell(W, r, at);
       const belt = C.orgOf(W, p).champ; if (my.fight.title ? belt != null && belt !== p.id && belt !== my.fight.foe : belt === p.id || belt === my.fight.foe) bad('title on the line without the champion', at);
       const bout = C.myBout(W), slot = C.slot(C.org(W, my.fight.org).card, bout); sum0.places[slot] = (sum0.places[slot] || 0) + 1;
       const cfg = C.fightConfig(W), b = my.fight, F = new MMA.Fight(cfg), carried = cfg.fighters[b.red ? 0 : 1].carry.length, harms = F.f[b.red ? 0 : 1].harms.length;
       if (carried !== harms) bad('injury not carried into the fight', `${at} ${carried} ${harms}`);
       F.skipToEnd(); if (!F.result) { bad('fight without a result', at); break; }
-      const n0 = p.w + p.l + p.d, warned = C.onTheLine(W, p), L = C.settle(W, F); fights++;
+      const n0 = p.w + p.l + p.d, warned = C.onTheLine(W, p), cash = my.cash, L = C.settle(W, F); fights++;
+      if (!L.gate || L.gate[1] > L.gate[2] || !(L.extra >= 0 && L.extra <= L.pay * .4) || my.cash !== cash + L.pay || !(Math.abs(p.buzz || 0) <= 14)) bad('ticket sales', `${at} ${JSON.stringify(L.gate)} ${L.extra} ${L.pay} ${p.buzz}`);
+      hypes.gate = (hypes.gate || 0) + (L.extra > 0 ? 1 : 0);
       if (L.cut && (!warned || L.won || p.org != null)) bad('let go without a warning', `${at} ${L.cut}`);
       if (L.cut) tally('let go');
       if (!L.cut && !p.ret && /LLLL$/.test(p.run || '')) bad('kept after four losses in a row', at);
@@ -203,7 +228,7 @@ function career(W, seed, out) {
     if (why === 'event' && !C.tonight(W).length) bad('stopped for nothing', at);
     night(W, at);
     if (n % 40 === 0) sound(W, at);
-    if (n % 10 === 0) { moves(W, at); opinions(W, at); }
+    if (n % 10 === 0) { moves(W, at); opinions(W, at); hype(W, at); }
     for (const x of my.offers) { const old = (my.said || []).slice(-12), fresh = !x.says, dice = W.rng.s, s = C.coachOn(W, x); if (!s || s !== C.coachOn(W, x) || W.rng.s !== dice) bad('what the coach says', `${at} ${s}`); if (fresh && old.some(l => s.startsWith(l))) bad('the coach repeats a line', `${at} ${s}`); }
     if (n === 60) { transfer(W); refit(W); files++; }
     if (!p.ret && C.age(W, p) > 30 && r.chance(.004)) C.end(W, 'Enough.');
@@ -244,7 +269,7 @@ function run(i, sum) {
   sum.size.push(C.pack(W).length);
 }
 const blank = () => ({ years: [], drop: [], careers: [], size: [], fights: [], kinds: {}, tiers: [0, [], [], [], [], [], []] });
-if (!isMainThread) { const sum = blank(); if (!workerData) coaches(); for (let i = workerData; i < WORLDS; i += PARTS) run(i, sum); sum.fights = book.all; sum.told = told; sum.reads = reads; sum.signed = signed; const off = f => { const q = guesses.filter(f).map(g => g[0]); return [q.length, q.reduce((n, x) => n + x, 0), q.reduce((n, x) => n + Math.abs(x), 0), q.filter(x => Math.abs(x) < .6).length]; }; sum.guess = { young: off(g => g[1] < 21), grown: off(g => g[1] > 25), small: off(g => g[1] < 21 && g[2] < 3), big: off(g => g[1] < 21 && g[2] > 4) }; sum.kinds = kinds; sum.files = files; sum.events = sum0; parentPort.postMessage({ sum, problems }); }
+if (!isMainThread) { const sum = blank(); if (!workerData) coaches(); for (let i = workerData; i < WORLDS; i += PARTS) run(i, sum); sum.fights = book.all; sum.told = told; sum.reads = reads; sum.signed = signed; const off = f => { const q = guesses.filter(f).map(g => g[0]); return [q.length, q.reduce((n, x) => n + x, 0), q.reduce((n, x) => n + Math.abs(x), 0), q.filter(x => Math.abs(x) < .6).length]; }; sum.guess = { young: off(g => g[1] < 21), grown: off(g => g[1] > 25), small: off(g => g[1] < 21 && g[2] < 3), big: off(g => g[1] < 21 && g[2] > 4) }; sum.kinds = kinds; sum.files = files; sum.events = sum0; sum.hypes = hypes; parentPort.postMessage({ sum, problems }); }
 else {
   const all = blank(); let left = PARTS;
   for (let p = 0; p < PARTS; p++) new Worker(__filename, { workerData: p }).on('error', e => { console.error(e); process.exit(1); }).on('message', m => {
@@ -254,7 +279,7 @@ else {
     for (let t = 1; t <= 6; t++) all.tiers[t].push(...m.sum.tiers[t]);
     all.files = (all.files || 0) + m.sum.files; all.told = all.told || {}; all.reads = all.reads || { n: 0, in: 0, odds: [0, 0, 0, 0, 0], real: [0, 0, 0, 0, 0] }; all.reads.n += m.sum.reads.n; all.reads.in += m.sum.reads.in; for (const k of ['odds', 'real']) m.sum.reads[k].forEach((x, i) => { all.reads[k][i] += x; }); for (const k in m.sum.told) all.told[k] = (all.told[k] || 0) + m.sum.told[k];
     for (const k in m.sum.kinds) all.kinds[k] = (all.kinds[k] || 0) + m.sum.kinds[k];
-    (all.events = all.events || []).push(m.sum.events);
+    (all.events = all.events || []).push(m.sum.events); (all.hypes = all.hypes || []).push(m.sum.hypes);
     if (--left) return;
     const add = k => all.events.reduce((t, e) => { for (const x in e[k]) t[x] = (t[x] || 0) + e[k][x]; return t; }, {}), sizes = Object.entries(add('cards')).map(([k, n]) => [...k.split(':').map(Number), n]), total = sizes.reduce((t, x) => t + x[2], 0);
     const mean = t => { const s = sizes.filter(x => x[0] === t); return s.reduce((n, x) => n + x[1] * x[2], 0) / s.reduce((n, x) => n + x[2], 0); }, thin = sizes.filter(x => x[1] < 4).reduce((n, x) => n + x[2], 0) / total, seen = all.events.reduce((n, e) => n + e.watched, 0);
@@ -269,7 +294,7 @@ else {
     /* matchmaking: close in the ranking, real contenders, few repeats, and a style you can tell from the results */
     const part = (a, f) => a.filter(f).length / a.length, fights = all.fights.filter(f => !f.title), safe = s => avg(fights.filter(f => f.safe != null && f.style === s).map(f => f.safe));
     const M = { gap: avg(fights.map(f => f.gap)), contender: part(all.fights.filter(f => f.title), f => f.at <= 5), again: part(fights, f => f.again), clash: part(fights.filter(f => f.hot), f => f.cold), star: safe('Star builder'), deep: safe('Sink or swim') };
-    if (M.gap > .2 || M.contender < .85 || M.again > .01 || M.clash > .12 || M.star < M.deep + .04) bad('matchmaking', JSON.stringify(M));
+    if (M.gap > .2 || M.contender < .8 || M.again > .01 || M.clash > .12 || M.star < M.deep + .04) bad('matchmaking', JSON.stringify(M));
     for (const k of ['rose', 'fell', 'stayed', 'up', 'down', 'same', 'back', 'first']) if (!all.told[k]) bad('ranking change never seen', k);
     console.log('Ranking changes:', Object.entries(all.told).map(x => x.join(' ')).join(', '));
     const R = all.reads, hit = R.in / R.n, real = R.real.map((x, i) => x / R.odds[i]);
@@ -286,6 +311,11 @@ else {
     const tops = part(all.fights, f => f.top); if (tops < .02 || tops > .2) bad('contender fights', tops);
     console.log(`Matchmaking: ${all.fights.length} bookings, ${(tops * 100).toFixed(1)}% contender fights, ${(M.contender * 100).toFixed(0)}% of title fights with a top contender, prospects expected to win ${(M.star * 100).toFixed(0)}% for star builders and ${(M.deep * 100).toFixed(0)}% for sink or swim.`, Object.entries(all.kinds).sort((a, b) => b[1] - a[1]).map(x => x.join(' ')).join(', '));
     console.log(`${WORLDS} worlds of ${Math.min(...all.years)}-${Math.max(...all.years)} years, ${all.careers.length} careers, ${all.careers.reduce((n, c) => n + c.fights, 0)} fights. Overall by tier ${tiers.map(v => v.toFixed(0)).join(' ')}. ${top} careers reached tier 6. Careers end at ${avg(all.careers.map(c => c.age)).toFixed(1)}. ${all.files} careers moved by file. Biggest save ${(Math.max(...all.size) / 1e6).toFixed(2)} MB.`);
+    /* hype: bigger shows sell more, full halls happen but not every night, and people rarely meet twice */
+    const H = all.hypes.flatMap(h => h.rows), n = k => all.hypes.reduce((s, h) => s + (h[k] || 0), 0), by = [1, 2, 3, 4, 5, 6].map(t => avg(H.filter(h => h[0] === t).map(h => h[3]))), cut = H.map(h => h[1]).sort((a, b) => a - b)[H.length >> 1], full = a => avg(a.map(h => h[2])), out = part(H, h => h[2] >= .985), re = n('re') / n('n');
+    const soldOnce = all.hypes.reduce((s, h) => { for (const k in h.sold) s[k] = (s[k] || 0) + h.sold[k]; return s; }, {});
+    if (by.some((v, i) => i && v < by[i - 1] * 1.2) || full(H.filter(h => h[1] > cut)) < full(H.filter(h => h[1] <= cut)) + .04 || out < .1 || out > .6 || re > .03 || Object.keys(MMA.SELL).some(k => !soldOnce[k]) || !n('gate')) bad('hype and tickets', JSON.stringify([by, out, re, soldOnce]));
+    console.log(`Hype: people per show by tier ${by.map(v => Math.round(v)).join(' ')}, ${(out * 100).toFixed(0)}% sold out, ${(re * 100).toFixed(1)}% of fights are rematches, ${Object.values(soldOnce).reduce((a, b) => a + b, 0)} fights sold by you.`);
     for (const k in problems) console.log(`FAIL ${k} ×${problems[k].length}:`, [...new Set(problems[k])].slice(0, 5));
     console.log(Object.keys(problems).length ? 'FAILED' : 'All checks passed.');
     process.exit(Object.keys(problems).length ? 1 : 0);

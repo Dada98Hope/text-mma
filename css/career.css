@@ -16,6 +16,8 @@
 /* what the body has left, in twenty pieces */
 .life p { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; line-height: 1.3; margin-bottom: 5px; } .life-bar { display: grid; grid-template-columns: repeat(20, 1fr); gap: 2px; } .life-bar i { height: 12px; transform: skewX(-14deg); background: var(--s3); } .life-bar .on { background: var(--text); } .life-bar.mid .on, .life-bar.low .on { background: var(--gold); }
 .life-bar.low .on { background: var(--red-lit); } .band .life-bar i { background: rgb(0 0 0 / .28); } .band .life-bar .on { background: #fff; } .band .life-bar:is(.mid, .low) .on { background: var(--gold); }
+.hype .life-bar .on { background: var(--gold); } :root[data-theme=light] .hype .life-bar .on { background: #e0a000; } .whys { margin-top: 7px; font-size: 14px; line-height: 1.4; color: var(--dim); } .heard { font-size: 15px; line-height: 1.4; color: var(--dim); } .heard b { font: inherit; font-weight: 700; color: var(--text); } .note.first { margin: 0 0 4px; }
+.sold { display: grid; gap: 12px; margin-top: 10px; font-size: 15px; line-height: 1.4; } .sold li > p:first-child { display: flex; justify-content: space-between; gap: 10px; } .sold .plus { color: var(--won); font-weight: 700; } .sold + .line-btn { margin-top: 14px; }
 :root[data-theme=light] .life-bar.mid .on { background: #c98a00; } :root[data-theme=light] .band .life-bar.mid .on { background: var(--gold); }
 .crest .ghost { fill: none; stroke: currentColor; stroke-width: 1.2; stroke-dasharray: 3 2.4; opacity: .85; }
 

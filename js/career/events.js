@@ -27,15 +27,16 @@
     if (champ) {
       const rival = v.line.find(p => can.has(p)), first = v.line[0], soon = first && first !== rival && first.id !== W.me && v.b.rank > 1 && first.out <= at + C.gap(o) && at - o.lastTitle < 22;   // worth waiting for
       if (can.has(champ) && rival && !soon && at - o.lastTitle >= (v.info.get(rival.id).at <= 5 ? 12 : 26) && !C.holdTitle(W, o, v.line, o.lastTitle, 1, 21)) card = [champ, rival];
-    } else { const two = v.line.filter(p => can.has(p)).slice(0, 2); if (two.length === 2 && !C.holdTitle(W, o, v.line, o.vac, 2, 12)) card = two; }
+    } else { const all = v.line.filter(p => can.has(p)).slice(0, 5), two = all.slice(0, 1).concat(all.slice(1).filter(p => C.may(W, o, all[0], p, true, at)).slice(0, 1)); if (two.length === 2 && !C.holdTitle(W, o, v.line, o.vac, 2, 12)) card = two; }
     const rest = C.pairs(v, ready.filter(p => p !== champ && !card.includes(p)), C.cardSize(o) - (card.length ? 1 : 0) - (mine ? 1 : 0), at);
     o.card = { no: o.ev, week: at, stop: 0, list: [] };
     if (mine) enter(W, o, C.me(W), W.people[mine.foe], mine.title, mine.top);
     if (card.length) enter(W, o, card[0], card[1], true);
     for (const [a, b] of rest) enter(W, o, a, b, false, C.isTop(v, a, b));
+    C.lend(W); C.findHall(W, o);
   };
   /* You said yes after the card was announced. */
-  C.addMine = function (W) { const b = W.my.fight, o = C.org(W, b.org); if (o.card && o.card.week === b.week) enter(W, o, C.me(W), W.people[b.foe], b.title, b.top); };
+  C.addMine = function (W) { const b = W.my.fight, o = C.org(W, b.org); if (o.card && o.card.week === b.week) enter(W, o, C.me(W), W.people[b.foe], b.title, b.top); C.lend(W); };
   /* Somebody cannot make it. Gives back who is left without an opponent. */
   C.scratch = function (W, o, p) {
     const i = o && o.card ? o.card.list.findIndex(x => !x.done && has(x, p)) : -1;
@@ -46,7 +47,7 @@
   };
   /* Finds them somebody else, if there is anybody. A champion only defends the title. */
   C.replace = function (W, o, q, title) {
-    const v = C.view(W, o), asked = spoken(W), held = q.id === o.champ, can = v.order.filter(x => x !== q && x.id !== W.me && x.id !== o.champ && !x.bk && x.out <= o.card.week && !asked.has(x.id));
+    const v = C.view(W, o), asked = spoken(W), held = q.id === o.champ, can = v.order.filter(x => x !== q && x.id !== W.me && x.id !== o.champ && !x.bk && x.out <= o.card.week && !asked.has(x.id) && C.may(W, o, q, x, held, o.card.week));
     const r = held || (title && o.champ == null) ? v.line.find(x => can.includes(x)) : can.map(x => [x, C.value(v, q, x)]).sort((x, y) => y[1] - x[1]).map(x => x[0])[0];
     if (r) enter(W, o, q, r, held || (title && o.champ == null), C.isTop(v, q, r));
     return r || null;
@@ -76,7 +77,7 @@
   /* The same two people on the same night always give the same fight, so closing the page halfway changes nothing. */
   C.watchConfig = function (W, o, x) {
     const make = p => ({ name: p.n, background: p.bg, stats: C.stats(p), subs: C.stanceSubs(W, p), carry: [] }), seed = ((W.seed * 31 + o.id) * 131 + o.card.no * 7919 + x.a * 65537 + x.b * 257) % 2147483647;
-    return { fighters: [make(W.people[x.a]), make(W.people[x.b])], rules: C.rules(o, x.title || x.top), seed: Math.abs(Math.round(seed)) + 1, career: true, billing: C.billing(o, x), ranks: [x.a, x.b].map(id => C.rankTag(W, W.people[id])), tape: [x.a, x.b].map(id => C.card(W, W.people[id])) };
+    return { fighters: [make(W.people[x.a]), make(W.people[x.b])], rules: C.rules(o, x.title || x.top), seed: Math.abs(Math.round(seed)) + 1, career: true, billing: C.billing(o, x), crowd: C.crowd(W, o), ranks: [x.a, x.b].map(id => C.rankTag(W, W.people[id])), tape: [x.a, x.b].map(id => C.card(W, W.people[id])) };
   };
   C.billing = (o, x, b = {}) => `${o.name} ${x ? `${o.card.no}, ${C.slot(o.card, x).toLowerCase()}` : b.ev}${(x || b).title ? ', for the title' : (x || b).top ? ', contender fight' : ''}`;
   /* A finished fight from the engine, in the words the record books use. */
@@ -92,15 +93,16 @@
   };
   /* Decides what is left and closes the book on the show. */
   C.show = function (W, o) {
-    const card = o.card;
+    const card = o.card; C.doors(W, o);
     for (let i = card.list.length - 1; i >= 0; i--) C.decide(W, o, card.list[i]);
-    o.past.unshift([card.no, card.week, card.list.filter(x => x.done).map(x => [x.a, x.b])]); o.past.length = Math.min(o.past.length, KEEP);
+    if (card.list.length) o.past.unshift([card.no, card.week, card.list.filter(x => x.done).map(x => [x.a, x.b]), [card.ven[2], card.ven[0], card.ven[3], card.gate[1], card.gate[0]]]); o.past.length = Math.min(o.past.length, KEEP);
     o.card = null; o.ev++; o.next = Math.max(card.week + C.gap(o), W.week + 1);
   };
   /* A week of shows. */
   C.shows = function (W) {
     for (const o of W.orgs) {
-      if (o.card) fallout(W, o); else if (o.next - W.week <= LEAD) C.book(W, o);
+      if (o.card) { fallout(W, o); C.talk(W, o); } else if (o.next - W.week <= LEAD) C.book(W, o);
+      if (o.card && o.card.week <= W.week) C.doors(W, o);
       if (o.card && o.card.week <= W.week && !waits(W, o)) C.show(W, o);
     }
   };
@@ -116,7 +118,7 @@
       const own = my && p && my.fight && my.fight.org === o.id ? my.fight : null, asked = my && p && !own && p.org === o.id ? my.offers : [];
       o.next = own ? Math.max(own.week, W.week) : asked.length ? Math.max(...asked.map(x => x.week)) : W.week + 2 + (o.id * 5) % C.gap(o);
       if (own) { own.ev = o.ev; own.week = o.next; } for (const x of asked) x.week = o.next;
-      if (own && own.week <= W.week) C.book(W, o);                                       // fight week is now
+      if (own && own.week <= W.week) { C.book(W, o); C.doors(W, o); }                    // fight week is now
     }
     for (const o of W.gone) o.past = [];
     W.v = 2;

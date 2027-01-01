@@ -1,6 +1,13 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.11.0', date: 'January 2027', title: 'Sold out', parts: [
+      ['Career', ['Every fight has hype, and you can see where it comes from: big names, titles, streaks, bad blood, the home crowd. All the fights on a card together make the Event Hype.',
+        'Organizations book real halls, from a social club with 250 seats to a football stadium. Event Hype decides which one they choose and how many seats they sell.',
+        'Every fighter has a personality. Trash talkers and showmen sell their own fights, and the quiet ones say nothing.',
+        'You can sell your fights too: talk trash, show respect, promise a finish, open your gym or do every interview. In fight week there is the face-off. A full house pays you extra, and people remember what you said if you lose.',
+        'People who have fought each other before rarely meet again in the same organization. It takes a good reason, like bad blood, and there is never a fourth fight.']]
+    ] },
     { v: '1.10.0', date: 'January 2027', title: 'Deep water', parts: [
       ['Fights', ['The clinch and the ground cost real stamina now. Being held or pinned is the most tiring place to be, and the worse the position, the faster it goes.',
         'A minute on the stool gives back less than before, and skills start to fade earlier.',

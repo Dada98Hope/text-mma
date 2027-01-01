@@ -100,7 +100,7 @@
     const champ = o.champ, da = (sc - ex) * bonus;
     a.elo = Math.round((a.elo + da * k(a)) * 10) / 10; b.elo = Math.round((b.elo - da * k(b)) * 10) / 10;
     const rank = p => { const at = p.of ? o.seen.list.indexOf(p.id) : -1; return at < 0 ? null : at; };   // going into the show: 0 for the champion, null for somebody new
-    W.fights.push([W.week, a.id, b.id, res.win, C.code(W, res), res.round, o.id, title ? 1 : 0, res.sec, rank(a), rank(b)]);
+    W.fights.push([W.week, a.id, b.id, res.win, C.code(W, res), res.round, o.id, title ? 1 : 0, res.sec, rank(a), rank(b)]); C.noteFight(W, W.fights[W.fights.length - 1]);
     for (const [p, won] of [[a, res.win === 0], [b, res.win === 1]]) {
       p.met = [p === a ? b.id : a.id, ...(p.met || [])].slice(0, 3);                    // so nobody books it again too soon
       const lost = res.win !== 2 && !won;
@@ -245,7 +245,7 @@
     return W;
   };
   /* The parts that are not saved as they are: the dice, and the names in use. */
-  C.live = (W, rng) => { Object.defineProperty(W, 'rng', { value: rng || new MMA.RNG(W.dice), enumerable: false, configurable: true }); Object.defineProperty(W, 'used', { value: new Set(Object.values(W.people).map(p => p.n)), enumerable: false, configurable: true }); return W; };
+  C.live = (W, rng) => { Object.defineProperty(W, 'rng', { value: rng || new MMA.RNG(W.dice), enumerable: false, configurable: true }); Object.defineProperty(W, 'used', { value: new Set(Object.values(W.people).map(p => p.n)), enumerable: false, configurable: true }); Object.defineProperty(W, 'pairs', { value: new Map(), enumerable: false, configurable: true }); for (const f of W.fights) C.noteFight(W, f); return W; };
   /* A fighter's fights, newest first. belt says what a title fight meant for them: won, kept, lost, or nothing. */
   C.log = function (W, id) {
     const held = C.titles(W, { id }), HOW = { K: 'KO', S: 'SUB', D: 'DEC', X: 'Draw' };

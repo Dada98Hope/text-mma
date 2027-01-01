@@ -29,9 +29,10 @@
   function week(W) {
     const p = C.me(W), my = W.my, r = W.rng, L = MMA.TRAINING[my.level], gym = MMA.GYMS[my.gym], out = C.hurtNow(W).length > 0;
     if (p.ret) return null;
-    C.develop(W, p, 1 / 52, L.pace * gym.pace * (out ? .45 : 1), C.focusWeights(my.focus));
+    const lost = Math.min(1, my.busy || 0); if (lost) my.busy = Math.round((my.busy - lost) * 10) / 10; C.forget(p);      // cameras instead of training
+    C.develop(W, p, 1 / 52, L.pace * gym.pace * (out ? .45 : 1) * (1 - lost), C.focusWeights(my.focus));
     /* what you work on, you can also take further than you were born for */
-    if (my.focus >= 0 && !out && p.t[my.focus] < 22) { const up = .045 * L.pace; p.t = p.t.map((x, i) => Math.round((i === my.focus ? x + up : x - up / 7) * 1000) / 1000); }
+    if (my.focus >= 0 && !out && !lost && p.t[my.focus] < 22) { const up = .045 * L.pace; p.t = p.t.map((x, i) => Math.round((i === my.focus ? x + up : x - up / 7) * 1000) / 1000); }
     my.cash -= gym.fee;
     while (my.cash < 0 && my.gym > 0) { my.gym--; if (my.gym === 0) { my.cash = Math.max(0, my.cash); note(W, `You cannot pay for the gym anymore. Back to the garage.`); } else if (my.cash > -MMA.GYMS[my.gym + 1].fee) { my.cash = 0; note(W, `Money is short. You move down to the ${MMA.GYMS[my.gym].name.toLowerCase()}.`); } }
     p.lon = Math.max(0, Math.round((p.lon - (out ? .004 : L.wear)) * 1000) / 1000);
@@ -167,7 +168,7 @@
   };
   C.fightConfig = function (W) {
     const b = W.my.fight, p = C.me(W), foe = W.people[b.foe], o = C.org(W, b.org), make = x => ({ name: x.n, background: x.bg, stats: C.stats(x), subs: C.stanceSubs(W, x), carry: x === p ? C.hurtNow(W).filter(h => h.kind !== 'rest').map(h => ({ kind: h.kind, side: h.side, part: h.part, sev: 1 })) : [] });
-    return { fighters: b.red ? [make(p), make(foe)] : [make(foe), make(p)], rules: C.rules(o, b.title || b.top), seed: b.seed, career: true, billing: C.billing(o, C.myBout(W), b), ranks: (b.red ? [p, foe] : [foe, p]).map(x => C.rankTag(W, x)), tape: (b.red ? [p, foe] : [foe, p]).map(x => C.card(W, x)), word: { by: C.coach(W).name, says: C.coachOn(W, b) } };
+    return { fighters: b.red ? [make(p), make(foe)] : [make(foe), make(p)], rules: C.rules(o, b.title || b.top), seed: b.seed, career: true, billing: C.billing(o, C.myBout(W), b), crowd: C.crowd(W, o), ranks: (b.red ? [p, foe] : [foe, p]).map(x => C.rankTag(W, x)), tape: (b.red ? [p, foe] : [foe, p]).map(x => C.card(W, x)), word: { by: C.coach(W).name, says: C.coachOn(W, b) } };
   };
   /* Your place on the card, once it is announced. */
   C.myBout = W => { const b = W.my.fight, o = b && C.org(W, b.org); return o && o.card && o.card.week === b.week ? o.card.list.find(x => x.a === W.me || x.b === W.me) || null : null; };
@@ -177,10 +178,11 @@
     const before = { rank: C.rank(W, p), elo: p.elo, lon: p.lon, champ: o.champ === p.id, tag: C.rankTag(W, foe) }, how = /KO/.test(q.method) ? 'KO' : q.method === 'Submission' ? 'SUB' : q.method === 'Draw' ? 'Draw' : 'DEC';
     const [a, c] = b.red ? [p, foe] : [foe, p];
     W.week = Math.max(W.week, b.week);
+    const won = q.winner === i, lost = q.winner === 1 - i, sold = C.payoff(W, { won, lost, how });
     const bout = C.myBout(W); if (bout) bout.done = 1;
     C.apply(W, o, a, c, C.outcome(F), b.title);
     foe.mine = 1; my.fight = null; my.offers = []; my.no = 0; my.wait = 0;
-    const won = q.winner === i, lost = q.winner === 1 - i, pay = b.pay * (won ? 2 : 1), hurt = [];
+    const pay = b.pay * (won ? 2 : 1) + sold.extra, hurt = [];
     my.cash += pay; my.earned += pay;
     /* what it did to your body */
     const add = (kind, name, weeks, side, part) => { const h = { kind, name, side, part, until: W.week + weeks }; hurt.push(h); my.hurt.push(h); }, wear = (k, v) => { my.wear[k] = Math.round(((my.wear[k] || 0) + v) * 10) / 10; };
@@ -200,7 +202,7 @@
     /* nothing teaches like a real fight */
     p.s = p.s.map((v, k) => Math.round((v + Math.max(0, C.ceiling(p, k) - v) * (KEYS[k] === 'iq' ? .03 : .008)) * 1000) / 1000);
     const champ = o.champ === p.id;
-    my.last = { week: W.week, foe: foe.id, won, lost, how, detail: q.detail, round: q.round, title: b.title, newChamp: champ && !before.champ, lostBelt: before.champ && !champ, pay, hurt, cost: Math.round(cost * 10) / 10, from: before.rank, to: null, tag: before.tag, org: o.id, elo: Math.round(p.elo - before.elo) };
+    my.last = { week: W.week, foe: foe.id, won, lost, how, detail: q.detail, round: q.round, title: b.title, newChamp: champ && !before.champ, lostBelt: before.champ && !champ, pay, hurt, cost: Math.round(cost * 10) / 10, from: before.rank, to: null, tag: before.tag, org: o.id, extra: sold.extra, gate: sold.gate, hype: sold.hype, buzz: sold.buzz, elo: Math.round(p.elo - before.elo) };
     if (!b.title || !(champ || before.champ)) C.news(W, `${p.n} ${won ? 'beats' : lost ? 'loses to' : 'draws with'} ${foe.n}${how === 'Draw' ? '' : C.how({ how, round: q.round, detail: q.detail })}.`, 8);
     /* and what people make of it */
     if (p.lon <= 0) { C.end(W, 'The doctors will never clear you again.'); return my.last; }
@@ -229,6 +231,7 @@
     if (old.size) { for (const p of old.values()) p.run = ''; for (const f of W.fights) for (const i of [0, 1]) { const p = old.get(f[1 + i]); if (p && f[6] === p.org && f[0] >= (p.moved || 0)) p.run = (p.run + (f[3] === 2 ? 'D' : f[3] === i ? 'W' : 'L')).slice(-6); } }
     C.live(W); C.refit(W);
     if (W.v === 1) C.calendar(W);
+    for (const o of W.orgs) if (o.card && !o.card.ven) C.findHall(W, o);                 // cards from before there were halls
     return W;
   };
 })(globalThis.MMA = globalThis.MMA || {});

@@ -11,8 +11,8 @@
   const ORD = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 
   class Fight {
-    constructor({ fighters, rules, seed, career = false, billing = '', ranks = [], tape = null, word = null }) {
-      this.career = career; this.billing = billing; this.ranks = ranks; this.tape = tape; this.word = word;       // only for the screens
+    constructor({ fighters, rules, seed, career = false, billing = '', ranks = [], tape = null, word = null, crowd = null }) {
+      this.career = career; this.billing = billing; this.ranks = ranks; this.tape = tape; this.word = word; this.crowd = crowd;       // only for the screens
       this.seed = (seed != null ? seed : Math.floor(Math.random() * 4294967296)) >>> 0;
       const rng = this.rng = new MMA.RNG(this.seed);
       this.gore = new MMA.RNG(this.seed ^ 0x5bd1e995);      // bloody noses and mouths: they look bad and change nothing, so they get their own dice
@@ -182,7 +182,8 @@
       const [a, b] = this.f, R = this.rules;
       const total = R.rounds.length, mins = s => s % 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s / 60}`;
       const even = R.rounds.every(r => r === R.rounds[0]);
-      this.say('crowd', 'The house lights drop. The noise rolls down from the cheap seats.');
+      const C = this.crowd, many = C && C.sold.toLocaleString('en-US');
+      this.say('crowd', !C ? 'The house lights drop. The noise rolls down from the cheap seats.' : C.sold >= C.cap ? `${C.hall} is sold out. The house lights drop, and ${many} people get to their feet.` : C.sold < C.cap * .45 ? `The house lights drop in ${C.hall}. ${many} people are here, and a lot of empty seats.` : `The house lights drop in ${C.hall}. ${many} people make themselves heard.`);
       this.after(4, () => this.say('info', `Ladies and gentlemen, this bout is scheduled for ${total === 1 ? 'one round' : (ORD[total] || total) + ' rounds'}${even ? `, ${mins(R.rounds[0])} minutes ${total === 1 ? 'long' : 'each'}` : `: ${R.rounds.map(mins).join(', ').replace(/, ([^,]*)$/, ' and $1')} minutes`}${R.extra ? ', with one more if the judges have it even' : ''}. Your referee is ${this.ref.name}.`));
       this.after(10, () => this.say('info', `In the blue corner, representing ${b.bg.name}: {a}!`.replace('{a}', '{1}'), null));
       this.after(15, () => this.say('info', `And in the red corner, representing ${a.bg.name}: {0}!`, null));
