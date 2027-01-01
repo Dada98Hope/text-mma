@@ -17,10 +17,19 @@
     const brands = MMA.BRANDS.filter(b => !taken.some(x => x.includes(b))), pool = brands.length ? brands : MMA.BRANDS;
     let name, city;
     for (let k = 0; k < 20; k++) { city = r.pick(n.cities); name = MMA.fill(r.pick(MMA.ORG_NAMES[tier]), { c: city, n: n.name, b: r.pick(pool) }); if (!taken.includes(name)) break; }
-    const ring = tier > 1 && tier < 6 && r.chance(.22), o = { id: W.next++, name, tier, city, nation: n.name, from: W.week, m: [], champ: null, since: 0, df: 0, vac: W.week, lastTitle: W.week, next: W.week + r.int(1, T[tier].gap), ev: 1, card: null, past: [], reigns: [], pay: Math.round(r.range(.85, 1.25) * 100) / 100 };
-    o.rules = { venue: ring ? 'ring' : 'cage', patience: tier === 1 || ring ? 'quick' : 'normal', groundElbows: tier > 1 && !ring, groundKnees: ring, soccerKicks: ring && r.chance(.6) };
+    const ring = tier > 1 && tier < 6 && r.chance(MMA.RINGS[n.name] || .15), form = r.weighted(C.formats(tier, ring)), o = { id: W.next++, name, tier, city, nation: n.name, form, from: W.week, m: [], champ: null, since: 0, df: 0, vac: W.week, lastTitle: W.week, next: W.week + r.int(1, T[tier].gap), ev: 1, card: null, past: [], reigns: [], pay: Math.round(r.range(.85, 1.25) * 100) / 100 };
+    o.rules = { venue: ring ? 'ring' : 'cage', patience: tier === 1 || ring ? 'quick' : 'normal', groundElbows: tier > 1 && !ring, groundKnees: ring || !!MMA.FORMATS[form].knees, soccerKicks: ring && r.chance(.6) };
     W.orgs.push(o);
     return o;
+  };
+  C.formats = (tier, ring) => (ring ? MMA.FORMAT_MIX.ring : MMA.FORMAT_MIX.cage[tier]);
+  /* Saves from before organizations had formats: everybody picks one now, except the one you are signed with. Its dice are its own, so nothing else changes. */
+  C.refit = function (W) {
+    const mine = W.me == null ? null : W.people[W.me].org;
+    for (const o of W.orgs) if (!MMA.FORMATS[o.form]) {
+      o.form = o.id === mine ? (o.tier === 1 ? 'short' : 'std') : new MMA.RNG(o.id * 7919 + 17).weighted(C.formats(o.tier, o.rules.venue === 'ring'));
+      if (MMA.FORMATS[o.form].knees) o.rules.groundKnees = true;
+    }
   };
   C.leaveOrg = function (W, p) {
     const o = C.orgOf(W, p);
@@ -65,23 +74,24 @@
   };
   /* Every title somebody has held, newest first. to is missing while they still hold it. */
   C.titles = (W, p) => W.orgs.concat(W.gone).flatMap(o => o.reigns.filter(x => x[0] === p.id).map(([, from, to, df]) => ({ org: o, from, to, df })).concat(o.champ != null && o.champ === p.id ? [{ org: o, from: o.since, to: null, df: o.df }] : [])).sort((a, b) => b.from - a.from);
-  /* Title fights and contender fights go longer than the rest. */
+  /* Title fights and contender fights go longer than the rest in most places. */
   C.rules = function (o, long) {
-    const t = T[o.tier], n = long ? t.title : 3;
-    return Object.assign({ name: o.name, rounds: Array(n).fill(t.round), rest: 60, scoring: 'must' }, o.rules);
+    const f = MMA.FORMATS[o.form] || MMA.FORMATS[o.tier === 1 ? 'short' : 'std'];
+    return Object.assign({ name: o.name, rounds: (long ? f.long : f.rounds).slice(), rest: f.rest || 60, scoring: f.scoring || 'must', extra: (!long && f.extra) || 0 }, o.rules);
   };
 
   /* ---------- fights ---------- */
   /* Chance that a beats b, by the fitted model. */
   C.edge = (a, b) => MMA.STATS.reduce((x, s, i) => x + (a.s[i] - b.s[i]) * Q.weight[s.key], 0);
-  C.quick = function (W, a, b, title, rounds, secs) {
-    const r = W.rng, x = C.edge(a, b), draw = r.chance(.011), first = r.chance(MMA.sigmoid(x)), win = first ? a : b, by = first ? x : -x;
+  C.quick = function (W, a, b, rules) {
+    const R = rules.rounds, [haste, when] = Q.pace[R.join()], r = W.rng, x = C.edge(a, b), draw = r.chance(rules.scoring === 'whole' ? 0 : rules.extra ? .002 : .011), first = r.chance(MMA.sigmoid(x)), win = first ? a : b, by = first ? x : -x;
     const [k, s] = Q.wins[win.bg], level = (C.ovr(a) + C.ovr(b)) / 2, finish = clamp(1 + .1 * by + (60 - level) * .004, .6, 1.25);
     let ko = k * .78 * finish, sub = s * .68 * finish;
-    if (rounds === 5) { ko += (1 - ko - sub) * .2; sub += (1 - ko - sub) * .08; }
+    const more = (1 - Math.pow(1 - ko - sub, haste)) / (ko + sub); ko *= more; sub *= more;
     const d = r.next(), how = draw ? 'Draw' : d < ko ? 'KO' : d < ko + sub ? 'SUB' : 'DEC';
-    const round = how === 'DEC' || how === 'Draw' ? rounds : r.weighted((rounds === 5 ? [.31, .25, .19, .15, .1] : [.42, .33, .25]).map((v, i) => [i + 1, v]));
-    return { win: draw ? 2 : first ? 0 : 1, how, detail: how === 'KO' ? r.weighted(C.KOS) : how === 'SUB' ? r.weighted(Q.subs) : '', round, sec: how === 'DEC' || how === 'Draw' ? secs : r.int(8, secs - 1) };
+    const over = how === 'DEC' || how === 'Draw', secs = n => R[n - 1] || rules.extra;
+    const round = over ? R.length + (rules.extra && (draw || r.chance(.33)) ? 1 : 0) : r.weighted(when.map((v, i) => [i + 1, v]));
+    return { win: draw ? 2 : first ? 0 : 1, how, detail: how === 'KO' ? r.weighted(C.KOS) : how === 'SUB' ? r.weighted(Q.subs) : '', round, sec: over ? secs(round) : r.int(8, secs(round) - 1) };
   };
   /* Writes a finished fight into the world: records, ratings, belts, wear and time off. */
   C.apply = function (W, o, a, b, res, title) {
@@ -120,7 +130,7 @@
     return res.how[0] + i;
   };
   C.how = res => (res.how === 'KO' ? ` by knockout in round ${res.round}` : res.how === 'SUB' ? ` by ${res.detail} in round ${res.round}` : res.how === 'DEC' ? ' on the scorecards' : ' in a draw');
-  C.bout = (W, o, a, b, title, top) => { const { rounds } = C.rules(o, title || top); C.apply(W, o, a, b, C.quick(W, a, b, title, rounds.length, rounds[0]), title); };
+  C.bout = (W, o, a, b, title, top) => C.apply(W, o, a, b, C.quick(W, a, b, C.rules(o, title || top)), title);
 
   /* ---------- every four weeks: learn, age, cut, retire, sign ---------- */
   C.month = function (W) {

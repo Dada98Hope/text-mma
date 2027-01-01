@@ -1,6 +1,12 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.8.0', date: 'January 2027', title: 'House rules', parts: [
+      ['Career', ['Organizations have their own fight formats now: three-minute, four-minute and five-minute rounds, ten-minute first rounds in the ring, and two rounds with a deciding third if the judges have it even.',
+        'Some of them have two-minute breaks, or judges who score the whole fight at once instead of round by round.',
+        'You see the format before you sign, in every fight offer, and on the page of an organization. In a running career the others pick their format right away, and only the organization you are signed with keeps its own.',
+        'The date is always at the top of the screen, next to the light and dark switch.']]
+    ] },
     { v: '1.7.3', date: 'January 2027', title: 'Ranked back then', parts: [
       ['Career', ['Past fights show how the opponent was ranked going into the fight. Only fights from now on have it, because older ones were not written down with a rank.']]
     ] },

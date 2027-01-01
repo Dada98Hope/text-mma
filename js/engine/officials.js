@@ -110,6 +110,11 @@
       }
       this.f.forEach(x => { x.lost = (x.lost || 0) + x.deduct; x.deduct = 0; });
     },
+    /* Who is ahead on at least two of the three scorecards, or null. */
+    leader() {
+      const up = this.judges.map(j => Math.sign(j.cards.reduce((s, c) => s + c[0] - c[1], 0)));
+      return up.filter(x => x > 0).length >= 2 ? 0 : up.filter(x => x < 0).length >= 2 ? 1 : null;
+    },
     startDecision() {
       this.phase = 'decision';
       const whole = this.rules.scoring === 'whole', votes = [];

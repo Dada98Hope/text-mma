@@ -182,7 +182,7 @@
       const total = R.rounds.length, mins = s => s % 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s / 60}`;
       const even = R.rounds.every(r => r === R.rounds[0]);
       this.say('crowd', 'The house lights drop. The noise rolls down from the cheap seats.');
-      this.after(4, () => this.say('info', `Ladies and gentlemen, this bout is scheduled for ${total === 1 ? 'one round' : (ORD[total] || total) + ' rounds'}${even ? `, ${mins(R.rounds[0])} minutes ${total === 1 ? 'long' : 'each'}` : `: ${R.rounds.map(mins).join(', ').replace(/, ([^,]*)$/, ' and $1')} minutes`}. Your referee is ${this.ref.name}.`));
+      this.after(4, () => this.say('info', `Ladies and gentlemen, this bout is scheduled for ${total === 1 ? 'one round' : (ORD[total] || total) + ' rounds'}${even ? `, ${mins(R.rounds[0])} minutes ${total === 1 ? 'long' : 'each'}` : `: ${R.rounds.map(mins).join(', ').replace(/, ([^,]*)$/, ' and $1')} minutes`}${R.extra ? ', with one more if the judges have it even' : ''}. Your referee is ${this.ref.name}.`));
       this.after(10, () => this.say('info', `In the blue corner, representing ${b.bg.name}: {a}!`.replace('{a}', '{1}'), null));
       this.after(15, () => this.say('info', `And in the red corner, representing ${a.bg.name}: {0}!`, null));
       this.after(20, () => this.say('booth', this.matchupLine()));
@@ -199,7 +199,7 @@
       this.range = 'outside'; this.look = null; this.lastTry = [null, null]; this.sub = null; this.pending = null; this.tdLive = null; this.idle = 0; this.queue = [];
       this.f.forEach((x, i) => { x.peril = 0; this.makePlan(x, this.f[1 - i]); x.nextThink = this.T + this.rng.range(45, 90); });
       const last = this.round === this.rules.rounds.length;
-      this.say('bell', `Round ${ORD[this.round] || this.round}. ${last && this.round > 1 ? 'The last one. ' : ''}{ref}: “Fight!”`);
+      this.say('bell', `Round ${ORD[this.round] || this.round}. ${last && this.round > 1 && !this.rules.extra ? 'The last one. ' : ''}{ref}: “Fight!”`);
       this.beatAt = this.T + this.rng.range(1.5, 4);
       this.nextBooth = this.T + this.rng.range(18, 32);
     }
@@ -212,7 +212,11 @@
       else if (hurt) this.say('big', '{a} makes it to the horn, still on shaky legs.', hurt);
       this.sub = null;
       this.scoreRound();
-      if (this.round >= this.rules.rounds.length) return this.startDecision();
+      if (this.round >= this.rules.rounds.length) {
+        if (!this.rules.extra || this.leader() != null) return this.startDecision();
+        this.rules = Object.assign({}, this.rules, { rounds: this.rules.rounds.concat(this.rules.extra), extra: 0 });
+        this.say('big', 'The judges have it even! One more round will decide it.');
+      }
       this.startRest();
     }
     startRest() {

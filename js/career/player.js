@@ -227,7 +227,7 @@
     /* saves from before organizations kept an eye on recent results */
     const old = new Map(W.orgs.flatMap(o => o.m).map(id => W.people[id]).filter(p => p.run == null).map(p => [p.id, p]));
     if (old.size) { for (const p of old.values()) p.run = ''; for (const f of W.fights) for (const i of [0, 1]) { const p = old.get(f[1 + i]); if (p && f[6] === p.org && f[0] >= (p.moved || 0)) p.run = (p.run + (f[3] === 2 ? 'D' : f[3] === i ? 'W' : 'L')).slice(-6); } }
-    C.live(W);
+    C.live(W); C.refit(W);
     if (W.v === 1) C.calendar(W);
     return W;
   };

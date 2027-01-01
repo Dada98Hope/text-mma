@@ -185,7 +185,7 @@ if (!isMainThread) {
       report();
     });
   }
-  stage(); anatomy(); previews(); randomFighters(); corners(); bleeding(); versions();
+  stage(); anatomy(); previews(); deciding(); randomFighters(); corners(); bleeding(); versions();
 }
 /* The newest version comes first, and every one says what changed. */
 function versions() {
@@ -210,6 +210,17 @@ function previews() {
     const g = MMA.likelyPlans([a, b].map(k => ({ name: k, background: k, stats: MMA.BACKGROUNDS[k].typical })), U);
     for (const x of g) if (!MMA.OFFENSE[x.off] || !MMA.DEFENSE[x.def]) bad('plan preview', `${a} ${b}`);
   }
+}
+/* Two rounds, and a third only if the cards are even. Who asked for the fight keeps their own list of rounds. */
+function deciding() {
+  const R = { ...U, rounds: [120, 120], extra: 60 }, count = { two: 0, three: 0 };
+  for (let i = 0; i < 160; i++) {
+    const f = new MMA.Fight({ fighters: [0, 1].map(k => ({ name: 'F' + k, background: bgs[i % 7], stats: MMA.BACKGROUNDS[bgs[i % 7]].typical })), rules: R, seed: i }); f.skipToEnd();
+    const q = f.result, even = f.judges.map(j => Math.sign(j.cards.slice(0, 2).reduce((s, c) => s + c[0] - c[1], 0))), ahead = [1, -1].some(s => even.filter(x => x === s).length >= 2);
+    if (q.round > 3 || (f.rounds.length === 3 && (ahead || f.rules.rounds[2] !== 60)) || (q.method === 'Draw' && q.round !== 3)) bad('deciding round', i);
+    count[q.round === 3 ? 'three' : 'two']++;
+  }
+  if (R.rounds.length !== 2 || !R.extra || count.three < 10 || count.two < 60) bad('deciding round never comes up', JSON.stringify(count));
 }
 /* Random fighters: every stat in range, and sub-stats that still average out to their main stat. */
 function randomFighters() {

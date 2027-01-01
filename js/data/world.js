@@ -22,16 +22,37 @@
 
   /*
    * size: fighters under contract   orgs: how many such organizations   gap: weeks between shows
-   * purse: base pay, paid again for a win   title: rounds in a title or contender fight   round: seconds per round
+   * purse: base pay, paid again for a win
    */
   MMA.TIERS = [null,
-    { name: 'Local', size: 24, orgs: [4, 5], gap: 10, purse: 500, title: 5, round: 180 },
-    { name: 'Regional', size: 24, orgs: [4, 4], gap: 10, purse: 1500, title: 5, round: 300 },
-    { name: 'National', size: 22, orgs: [3, 4], gap: 10, purse: 5000, title: 5, round: 300 },
-    { name: 'Continental', size: 22, orgs: [3, 4], gap: 10, purse: 16000, title: 5, round: 300 },
-    { name: 'International', size: 22, orgs: [3, 3], gap: 10, purse: 50000, title: 5, round: 300 },
-    { name: 'World', size: 40, orgs: [1, 1], gap: 8, purse: 150000, title: 5, round: 300 }
+    { name: 'Local', size: 24, orgs: [4, 5], gap: 10, purse: 500 },
+    { name: 'Regional', size: 24, orgs: [4, 4], gap: 10, purse: 1500 },
+    { name: 'National', size: 22, orgs: [3, 4], gap: 10, purse: 5000 },
+    { name: 'Continental', size: 22, orgs: [3, 4], gap: 10, purse: 16000 },
+    { name: 'International', size: 22, orgs: [3, 3], gap: 10, purse: 50000 },
+    { name: 'World', size: 40, orgs: [1, 1], gap: 8, purse: 150000 }
   ];
+  /*
+   * How long organizations fight, all of it borrowed from real ones. rounds: seconds per round, long: the same for title and contender fights,
+   * rest: seconds between rounds if not a minute, extra and scoring: see rules.js, knees: also on the ground in a cage.
+   */
+  const five = n => Array(n).fill(300);
+  MMA.FORMATS = {
+    std: { rounds: five(3), long: five(5) },
+    short: { rounds: [180, 180, 180], long: [180, 180, 180, 180, 180] },
+    four: { rounds: [240, 240, 240], long: [240, 240, 240, 240, 240] },                    // IFL
+    two: { rounds: five(2), long: five(3), extra: 300 },                                   // The Ultimate Fighter
+    whole: { rounds: five(3), long: five(5), scoring: 'whole', knees: true },              // ONE Championship
+    ten: { rounds: [600, 300], long: [600, 300, 300], rest: 120, scoring: 'whole' },       // PRIDE Bushido, DREAM
+    pride: { rounds: [600, 300, 300], long: [600, 300, 300], rest: 120, scoring: 'whole' }
+  };
+  /* Which ones an organization may pick, and how likely. Tier 6 is what everybody else is measured against. */
+  MMA.FORMAT_MIX = {
+    ring: [['pride', 40], ['ten', 30], ['std', 15], ['four', 15]],
+    cage: [null, [['short', 70], ['two', 30]], [['std', 50], ['two', 30], ['four', 20]], [['std', 60], ['whole', 20], ['four', 20]], [['std', 65], ['whole', 35]], [['std', 65], ['whole', 35]], [['std', 1]]]
+  };
+  /* Where fights are held in a ring more often than elsewhere. */
+  MMA.RINGS = { Japan: .6, 'South Korea': .35, Thailand: .35, Russia: .3 };
   /* {c} a city, {n} a nation, {b} a brand that nobody else has */
   MMA.ORG_NAMES = [null,
     ['{c} Cage Night', '{c} Fight Club', '{c} Brawl Series', '{c} Cage Fights', 'Battle of {c}', '{c} Fight Nights'],
@@ -82,6 +103,11 @@
   MMA.QUICK = {
     weight: { strike: .0372, clinch: .022, grapple: .0136, ground: .0291, sub: .037, iq: .018, chin: .0114, cardio: .0315 },
     wins: { boxing: [.77, .01], kickboxing: [.67, .02], muaythai: [.58, .01], karate: [.72, .01], wrestling: [.2, .08], judo: [.07, .36], bjj: [.01, .93] },
+    /* By round lengths: how fast a format uses up the chance to go the distance, next to three fives, and the round it ends in. 3,500 fights each. */
+    pace: {
+      '300,300,300': [1, [.42, .33, .25]], '300,300,300,300,300': [1.64, [.32, .23, .21, .15, .09]], '180,180,180': [.58, [.38, .32, .3]], '180,180,180,180,180': [.95, [.27, .21, .21, .17, .14]],
+      '240,240,240': [.78, [.4, .32, .28]], '240,240,240,240,240': [1.3, [.29, .22, .21, .16, .12]], '300,300': [.77, [.5, .4, .1]], '600,300': [1, [.76, .24]], '600,300,300': [1.35, [.65, .2, .15]]
+    },
     subs: [['arm-triangle choke', 31], ['armbar', 31], ['rear-naked choke', 29], ['kimura', 24], ['D’Arce choke', 15], ['guillotine choke', 11], ['americana', 9], ['triangle choke', 9]]
   };
 })(globalThis.MMA = globalThis.MMA || {});

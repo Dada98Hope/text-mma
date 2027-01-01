@@ -202,6 +202,7 @@
         this.feed.append(frag);
       }
       $('round-label').textContent = F.phase === 'rest' ? 'Rest' : F.round ? `Round ${F.round}` : 'Intro';
+      while ($('pips').children.length < F.rules.rounds.length) $('pips').append(el('i'));          // a deciding round was added
       [...$('pips').children].forEach((p, n) => { p.className = n + 1 < F.round || (n + 1 === F.round && F.phase === 'rest') ? 'gone' : n + 1 === F.round ? 'now' : ''; });
       const left = F.phase === 'round' || F.phase === 'over' ? (F.phase === 'over' ? F.stopClock : F.len - F.clock) : F.phase === 'intro' ? F.rules.rounds[0] : F.phase === 'rest' ? F.rules.rounds[F.round] : 0;
       if (F.phase !== 'done') $('clock').textContent = F.phase === 'rest' ? MMA.fmt(F.restEnds - F.T) : `${Math.floor(Math.ceil(left) / 60)}:${String(Math.ceil(left) % 60).padStart(2, '0')}`;

@@ -46,7 +46,7 @@
     v.save = near ? v.line.slice(0, c ? 1 : 2).map(p => p.id) : [];                       // kept fresh for the title
     return v;
   };
-  /* A contender fight: two of the best, both winning, and no belt yet. It is fought over as many rounds as a title fight. */
+  /* A contender fight: two of the best, both winning, and no belt yet. It is fought by the rules of a title fight. */
   C.isTop = (v, p, x) => [p, x].every(y => { const i = v.info.get(y.id); return i && i.at <= 4 && i.wins && y.id !== v.o.champ; });
   const met = (a, b) => (a.met || []).indexOf(b.id);
   /* A champion who held the title for a while and has just lost it gets to try again. */

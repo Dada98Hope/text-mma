@@ -1,6 +1,7 @@
 /*
  * Rule sets. `rounds` is a list of round lengths in seconds, so any shape works.
  * scoring  : 'must' (10-9 per round) | 'whole' (fight judged as one piece, no draws)
+ * extra    : seconds of one more round if the scorecards are even after the last one, left out for none
  * patience : how long the referee tolerates inactivity, 'quick' | 'normal' | 'long'
  */
 (function (MMA) {

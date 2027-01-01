@@ -107,11 +107,26 @@ C.bout = (W, o, a, b, title, top) => {
   }
   const before = (!o.seen || o.seen.no !== o.ev) && [a, b].map(p => C.rankTag(W, p)).join(), had = o.champ, fresh = [a, b].map(p => !p.of);
   bout(W, o, a, b, title, top);
-  /* only title and contender fights go past three rounds */
-  const f = W.fights[W.fights.length - 1], long = title || top; if (f[5] > (long ? 5 : 3) || (f[4][0] === 'D' && f[5] !== (long ? 5 : 3)) || (title && top) || (top && [a, b].some(p => p.id === o.champ))) bad('rounds', `${title} ${top} ${f}`);
+  /* fights go as long as the organization says, and only title and contender fights get the long format */
+  const f = W.fights[W.fights.length - 1], R = C.rules(o, title || top), n = R.rounds.length, judged = 'DX'.includes(f[4][0]), at = R.rounds[f[5] - 1] || (f[5] === n + 1 && R.extra); if (!at || f[8] > at || (judged && (f[5] < n || f[8] !== at)) || (R.scoring === 'whole' && f[3] === 2) || (title && top) || (top && [a, b].some(p => p.id === o.champ))) bad('rounds', `${title} ${top} ${f}`);
   /* the record book knows how both were ranked going in */
   const tags = [b, a].map(p => C.log(W, p.id)[0].tag); if (book.on && (before !== false && tags.join() !== before || fresh.some((x, i) => x !== (tags[i] === '')) || tags.includes('C') !== !!(title && had != null && !fresh[[a.id, b.id].indexOf(had)]))) bad('rank at the time', `${title} ${tags} ${before} ${fresh}`);
 };
+/* Every format can be simulated, and the long one is never shorter. */
+for (const [k, f] of Object.entries(MMA.FORMATS)) for (const r of [f.rounds, f.long]) {
+  const p = MMA.QUICK.pace[r.join()], sum = a => a.reduce((x, y) => x + y, 0);
+  if (!p || p[1].length !== r.length + (r === f.rounds && f.extra ? 1 : 0) || Math.abs(sum(p[1]) - 1) > .011 || sum(f.long) < sum(f.rounds)) bad('format', `${k} ${r}`);
+}
+/* A save from before formats: everybody picks one, the same every time it is opened, and nothing changes where you are signed. */
+function refit(W) {
+  const old = JSON.parse(C.pack(W)), mine = W.me == null ? null : W.people[W.me].org; for (const o of old.orgs) delete o.form;
+  const text = JSON.stringify(old), [a, b] = [C.unpack(text), C.unpack(text)];
+  if (C.pack(a) !== C.pack(b)) bad('formats differ each time', at0(W));
+  for (const o of a.orgs) {
+    const r = C.rules(o), ok = C.formats(o.tier, o.rules.venue === 'ring').some(x => x[0] === o.form);
+    if (o.id === mine ? r.rounds.join() !== Array(3).fill(o.tier === 1 ? 180 : 300).join() || r.scoring !== 'must' || r.extra : !ok) bad('format for an old save', `${o.name} ${o.form}`);
+  }
+}
 /* To a file and back: the same career, and a damaged file is turned away. */
 function transfer(W) {
   const file = C.toFile(W), back = C.fromFile(file.text);
@@ -190,7 +205,7 @@ function career(W, seed, out) {
     if (n % 40 === 0) sound(W, at);
     if (n % 10 === 0) { moves(W, at); opinions(W, at); }
     for (const x of my.offers) { const old = (my.said || []).slice(-12), fresh = !x.says, dice = W.rng.s, s = C.coachOn(W, x); if (!s || s !== C.coachOn(W, x) || W.rng.s !== dice) bad('what the coach says', `${at} ${s}`); if (fresh && old.some(l => s.startsWith(l))) bad('the coach repeats a line', `${at} ${s}`); }
-    if (n === 60) { transfer(W); files++; }
+    if (n === 60) { transfer(W); refit(W); files++; }
     if (!p.ret && C.age(W, p) > 30 && r.chance(.004)) C.end(W, 'Enough.');
   }
   if (C.log(W, p.id).length !== p.w + p.l + p.d || p.w + p.l + p.d !== fights) bad('fights on record', `${at} ${C.log(W, p.id).length} ${fights}`);
