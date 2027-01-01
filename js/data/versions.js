@@ -1,6 +1,9 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.7.1', date: 'January 2027', title: 'Who came from where', parts: [
+      ['Fights', ['The report after a fight shows the discipline of both fighters under their names.']]
+    ] },
     { v: '1.7.0', date: 'January 2027', title: 'Hear it land', parts: [
       ['Fights', [
         'Fights have sound: punches, kicks, knees, elbows, blocks, checked kicks, misses, takedowns, slams, the fence, taps, and the bell and horn.',
