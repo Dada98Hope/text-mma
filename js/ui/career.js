@@ -170,7 +170,7 @@
     const o = C.orgOf(W, p), at = o && C.rank(W, p);
     return el('header', { class: 'band' }, el('div', { class: 'band-in' }, el('div', { class: 'band-who' }, el('p', { class: 'band-date' }, p.ret ? `Retired in ${C.year(W, p.ret)}` : `${C.date(W)}, ${C.weekOf(W)}`), MMA.bigName('h1', p.n, tag(p)),
       el('p', { class: 'band-line' }, `${bg(p)}, ${age(p, p.ret || W.week)}${C.cls(W) ? `, ${C.cls(W).name.toLowerCase()}` : ''}`), el('p', { class: 'band-rec' }, C.record(p)),
-      el('p', { class: 'band-line' }, o ? `${p.of || at === 0 ? ordinal(at) + ' in ' : 'New in '}${o.name}` : p.ret ? C.verdict(W, p) : 'No contract')), crest(p, { labels: true })),
+      el('p', { class: 'band-line' }, o ? `${p.of || at === 0 ? ordinal(at) + ' in ' : 'New in '}${o.name}` : p.ret ? C.verdict(W, p) : 'No contract'), el('p', { class: 'band-line band-cash' }, el('b', {}, money(W.my.cash)), ' in the bank')), crest(p, { labels: true })),
       el('div', { class: 'band-foot' }, longevity(p), el('p', {}, el('b', {}, 'Potential'), el('span', { class: C.known(W, p) ? '' : 'unknown' }, C.scoutText(W, p)))));
   }
 

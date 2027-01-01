@@ -109,3 +109,4 @@
 .weighed { display: grid; gap: 6px; font-size: 15px; line-height: 1.4; } .weighed .warn { margin: 0; } .under.missed { color: var(--alarm); }
 .c-page > .block + .block { margin-top: 14px; } .c-page > .block.bring { margin-bottom: 0; }
 .sheet-body > .line-btn + .note { margin-top: 12px; }
+.band-cash { margin-top: 6px; } .band-cash b { font: 800 21px/1.1 var(--display); font-variant-numeric: tabular-nums; }

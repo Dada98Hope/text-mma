@@ -1,6 +1,9 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.13.2', date: 'January 2027', title: 'Money in the bank', parts: [
+      ['Career', ['Your money is in the red header of the Career and Fighter tabs, so you always see what you have.']]
+    ] },
     { v: '1.13.1', date: 'January 2027', title: 'Kilograms', parts: [
       ['Career', ['All weights are in kilograms instead of pounds: classes, your body, the scale, the tale of the tape and the news.']]
     ] },
