@@ -22,12 +22,13 @@
       const caught = r.chance(this.subOdds(a, d, s));
       this.note(a, 'sub', caught); if (role === 'B') this.note(a, 'subB', caught);
       if (!caught) {
+        this.cue('reach', a);
         if (r.chance(.8)) this.say('action', this.line(s.go) + ' ' + this.line(s.no), a);
         this.subSlip(a, d, s, .5);
         return r.range(2.4, 4.2);
       }
       this.say('big', this.line(s.go) + ' ' + this.line(s.locked), a);
-      this.now(a.idx).sub++; this.cue('sub', a, { name: s.name });
+      this.now(a.idx).sub++; this.cue('sub', a, { name: s.name, kind: s.kind });
       if (s.pull && (MMA.POS[this.pos.id].phase === 'clinch' || this.pos.id === 'g_fronthead') && r.chance(.7)) {
         this.setPos(s.pull, d.idx, null, a.idx);
         this.say('action', '{a} falls back and closes the guard around it.', a);
@@ -57,7 +58,7 @@
         if (s.id === 'guillotine' && this.pos.top === d.idx && d.level('sub') > 60 && r.chance(.09) && ['g_closed', 'g_half'].includes(this.pos.id)) {
           const vf = MMA.SUBS.vonFlue;
           this.setPos('g_side', d.idx, this.pos.fence, d.idx);
-          this.now(d.idx).sub++; this.cue('sub', d, { name: vf.name });
+          this.now(d.idx).sub++; this.cue('sub', d, { name: vf.name, kind: vf.kind });
           this.say('big', vf.locked[0].replace('{d}', '{a}').replace('and {a} drives', 'and {d} drives'), a);
           this.sub = { s: vf, a: d, d: a, tight: 50, peak: 50, beats: 0 };
           return 2.4;
@@ -65,6 +66,7 @@
         this.subSlip(a, d, s, 1, u.top === a.idx && s.fall);
         return r.range(2, 3.4);
       }
+      this.cue('squeeze', a, { kind: s.kind, tight: u.tight });
       const pool = u.tight > 70 ? (joint ? T.subHighJoint : T.subHigh) : u.tight < 26 ? (joint ? T.subLowJoint : T.subLow) : joint ? T.subMidJoint : T.subMid;
       this.say(u.tight > 70 ? 'big' : 'action', this.line(pool), a, v);
       return r.range(2.2, 4);

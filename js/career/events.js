@@ -1,6 +1,6 @@
 /*
  * Career mode: the events. Every organization holds a show every couple of months and announces the card weeks before: main event on top, undercard at the bottom.
- * o.next is the week of the next show and o.ev its number. Once announced it is o.card = { no, week, stop, list: [{ a, b, title, done }] }, main event first, a in the red corner.
+ * o.next is the week of the next show and o.ev its number. Once announced it is o.card = { no, week, stop, list: [{ a, b, title, top, done }] }, main event first, a in the red corner. `top` marks a contender fight.
  * `stop` means that somebody wants to be there, so time waits. o.past keeps the last shows: [[number, week, [[a, b], ...]], ...].
  * Your own fight is on the card like any other. Fights nobody watches are decided by C.quick; a watched one is the real engine, and what you see is what happened.
  */
@@ -13,11 +13,11 @@
 
   /* ---------- putting a card together ---------- */
   /* Adds a fight. The champion gets the red corner, and otherwise the better ranked one. Title on top, then whatever sells. */
-  function enter(W, o, p, q, title) {
+  function enter(W, o, p, q, title, top) {
     const order = C.ranking(W, o), at = x => order.indexOf(W.people[x]), [a, b] = order.indexOf(p) <= order.indexOf(q) ? [p, q] : [q, p];
     a.bk = b.bk = 1;
-    o.card.list.push({ a: a.id, b: b.id, title: title ? 1 : 0, done: 0 });
-    const worth = x => (x.title ? 1e4 : 0) + C.draw(W.people[x.a]) + C.draw(W.people[x.b]) - 4 * (at(x.a) + at(x.b)) - (W.people[x.a].of ? 0 : 40) - (W.people[x.b].of ? 0 : 40);
+    o.card.list.push({ a: a.id, b: b.id, title: title ? 1 : 0, top: top && !title ? 1 : 0, done: 0 });
+    const worth = x => (x.title ? 1e4 : x.top ? 40 : 0) + C.draw(W.people[x.a]) + C.draw(W.people[x.b]) - 4 * (at(x.a) + at(x.b)) - (W.people[x.a].of ? 0 : 40) - (W.people[x.b].of ? 0 : 40);
     o.card.list = o.card.list.map(x => [x, worth(x)]).sort((x, y) => y[1] - x[1]).map(x => x[0]);
   }
   C.book = function (W, o) {
@@ -30,12 +30,12 @@
     } else { const two = v.line.filter(p => can.has(p)).slice(0, 2); if (two.length === 2 && !C.holdTitle(W, o, v.line, o.vac, 2, 12)) card = two; }
     const rest = C.pairs(v, ready.filter(p => p !== champ && !card.includes(p)), C.cardSize(o) - (card.length ? 1 : 0) - (mine ? 1 : 0), at);
     o.card = { no: o.ev, week: at, stop: 0, list: [] };
-    if (mine) enter(W, o, C.me(W), W.people[mine.foe], mine.title);
+    if (mine) enter(W, o, C.me(W), W.people[mine.foe], mine.title, mine.top);
     if (card.length) enter(W, o, card[0], card[1], true);
-    for (const [a, b] of rest) enter(W, o, a, b, false);
+    for (const [a, b] of rest) enter(W, o, a, b, false, C.isTop(v, a, b));
   };
   /* You said yes after the card was announced. */
-  C.addMine = function (W) { const b = W.my.fight, o = C.org(W, b.org); if (o.card && o.card.week === b.week) enter(W, o, C.me(W), W.people[b.foe], b.title); };
+  C.addMine = function (W) { const b = W.my.fight, o = C.org(W, b.org); if (o.card && o.card.week === b.week) enter(W, o, C.me(W), W.people[b.foe], b.title, b.top); };
   /* Somebody cannot make it. Gives back who is left without an opponent. */
   C.scratch = function (W, o, p) {
     const i = o && o.card ? o.card.list.findIndex(x => !x.done && has(x, p)) : -1;
@@ -48,7 +48,7 @@
   C.replace = function (W, o, q, title) {
     const v = C.view(W, o), asked = spoken(W), held = q.id === o.champ, can = v.order.filter(x => x !== q && x.id !== W.me && x.id !== o.champ && !x.bk && x.out <= o.card.week && !asked.has(x.id));
     const r = held || (title && o.champ == null) ? v.line.find(x => can.includes(x)) : can.map(x => [x, C.value(v, q, x)]).sort((x, y) => y[1] - x[1]).map(x => x[0])[0];
-    if (r) enter(W, o, q, r, held || (title && o.champ == null));
+    if (r) enter(W, o, q, r, held || (title && o.champ == null), C.isTop(v, q, r));
     return r || null;
   };
   /* Training camps go wrong: now and then somebody gets hurt after the card is out. */
@@ -72,13 +72,13 @@
   C.isMine = isMine;
   /* The next one to walk out, from the bottom of the card up. */
   C.nextBout = card => { for (let i = card.list.length - 1; i >= 0; i--) if (!card.list[i].done) return card.list[i]; return null; };
-  C.decide = function (W, o, x) { if (x.done || isMine(W, x)) return; x.done = 1; C.bout(W, o, W.people[x.a], W.people[x.b], !!x.title); };
+  C.decide = function (W, o, x) { if (x.done || isMine(W, x)) return; x.done = 1; C.bout(W, o, W.people[x.a], W.people[x.b], !!x.title, !!x.top); };
   /* The same two people on the same night always give the same fight, so closing the page halfway changes nothing. */
   C.watchConfig = function (W, o, x) {
     const make = p => ({ name: p.n, background: p.bg, stats: C.stats(p), subs: C.stanceSubs(W, p), carry: [] }), seed = ((W.seed * 31 + o.id) * 131 + o.card.no * 7919 + x.a * 65537 + x.b * 257) % 2147483647;
-    return { fighters: [make(W.people[x.a]), make(W.people[x.b])], rules: C.rules(o, !!x.title), seed: Math.abs(Math.round(seed)) + 1, career: true, billing: C.billing(o, x), ranks: [x.a, x.b].map(id => C.rankTag(W, W.people[id])), tape: [x.a, x.b].map(id => C.card(W, W.people[id])) };
+    return { fighters: [make(W.people[x.a]), make(W.people[x.b])], rules: C.rules(o, x.title || x.top), seed: Math.abs(Math.round(seed)) + 1, career: true, billing: C.billing(o, x), ranks: [x.a, x.b].map(id => C.rankTag(W, W.people[id])), tape: [x.a, x.b].map(id => C.card(W, W.people[id])) };
   };
-  C.billing = (o, x, b = {}) => `${o.name} ${x ? `${o.card.no}, ${C.slot(o.card, x).toLowerCase()}` : b.ev}${(x || b).title ? ', for the title' : ''}`;
+  C.billing = (o, x, b = {}) => `${o.name} ${x ? `${o.card.no}, ${C.slot(o.card, x).toLowerCase()}` : b.ev}${(x || b).title ? ', for the title' : (x || b).top ? ', contender fight' : ''}`;
   /* A finished fight from the engine, in the words the record books use. */
   C.outcome = function (F) {
     const q = F.result, how = /KO/.test(q.method) ? 'KO' : q.method === 'Submission' ? 'SUB' : q.method === 'Draw' ? 'Draw' : 'DEC';

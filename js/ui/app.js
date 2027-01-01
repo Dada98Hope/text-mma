@@ -22,14 +22,14 @@
     $('fight').dataset.view = 'feed';
     fight = new MMA.Fight(cfg);
     view = new MMA.FightView(fight, a => (after ? finish() : a === 'rematch' ? start(config) : leave()));
-    playing = true; last = performance.now();
+    playing = true; last = performance.now(); MMA.Sound.fight(true);
     refresh(); awake(); $('play').focus({ preventScroll: true });
   }
   function report() { if (after && !told && fight.phase === 'done') { told = true; after.over(fight); } }
   function finish() { const { then } = after; report(); leave('career'); then(); }
   function leave(to = 'setup') {
     if (view) view.arena.stop();
-    fight = view = null; awake();
+    fight = view = null; awake(); MMA.Sound.fight(false);
     screen(to);
   }
   const put = (id, name, text, label) => { const b = $(id); if (b.dataset.now === name + text) return; b.dataset.now = name + text; b.replaceChildren(icon(name), el('span', {}, text)); if (label) b.setAttribute('aria-label', label); };
@@ -44,7 +44,7 @@
     $('fight').classList.toggle('ended', over);
     for (const b of $('speeds').children) b.setAttribute('aria-pressed', String(+b.dataset.x === speed));
   }
-  function jump(fn) { if (!fight) return; fn(); last = performance.now(); view.render(); view.arena.snap(); refresh(); awake(); }
+  function jump(fn) { if (!fight) return; MMA.Sound.quiet(fn); if (fight.phase === 'round' && fight.clock <= 1) MMA.Sound.play('bell'); last = performance.now(); view.render(); view.arena.snap(); refresh(); awake(); }
   /* Keeps a phone's screen on while a fight is playing. Browsers only allow it over https or localhost. */
   let lock = null, asking = false;
   async function awake() {
@@ -90,6 +90,7 @@
   document.addEventListener('keydown', e => {
     if (!fight || menu.open || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key >= '1' && e.key <= '5') setSpeed(+e.key);
+    else if (e.key === 'm') MMA.Sound.toggle();
     else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); play(!playing); }
   });
   MMA.app = { get fight() { return fight; }, start, leave };

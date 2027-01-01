@@ -20,6 +20,9 @@ function stage() {
   globalThis.window = { devicePixelRatio: 2 }; globalThis.document = { documentElement: { dataset: { theme: 'dark' } } }; globalThis.getComputedStyle = () => ({ getPropertyValue: () => '#123' });
   for (const file of ['blood', 'arena']) require('vm').runInThisContext(require('fs').readFileSync(require('path').join(__dirname, `../js/ui/${file}.js`), 'utf8'));
   require('vm').runInThisContext(require('fs').readFileSync(require('path').join(__dirname, '../js/ui/momentum.js'), 'utf8'));
+  /* No speakers here: write down what would be heard, and check that every sound asked for exists. */
+  const made = new Set([...require('fs').readFileSync(require('path').join(__dirname, '../js/ui/sound.js'), 'utf8').matchAll(/^ {4}(\w+)\(v/gm)].map(m => m[1]));
+  MMA.Sound = { heard: {}, play(name, o = {}) { if (!made.has(name) || !(o.power == null || o.power >= 0 && o.power <= 1) || !(Math.abs(o.pan || 0) <= 1.01)) bad('odd sound', name + JSON.stringify(o)); this.heard[name] = (this.heard[name] || 0) + 1; }, strike(s, q) { this.hits = (this.hits || 0) + 1; } };
 }
 function arena(part) {                                   // 24 fights, shared between the cores
   let smears = 0, pools = 0;
@@ -53,6 +56,12 @@ function arena(part) {                                   // 24 fights, shared be
     const sum = k => f.total(0)[k] + f.total(1)[k], same = (a, b, k) => { if ((a || 0) !== b) bad('live view missed something', `${k}: ${a} of ${b}`); };
     same(count.striketrue, sum('totL'), 'strikes'); same(count.td, sum('tdL'), 'takedowns'); same(count.down, sum('kd'), 'knockdowns'); same(count.sub, sum('sub'), 'submissions'); same(count.rev, sum('rev'), 'reversals');
   }
+  for (const name of ['tie', 'pummel', 'release', 'slide', 'settle', 'rise', 'fall', 'stuffed']) if (!MMA.Sound.heard[name]) bad('never heard', name);
+  if (!MMA.Sound.hits) bad('never heard', 'strikes');
+  /* every step of a submission has its own sound */
+  const f = new MMA.Fight({ fighters: [0, 1].map(k => ({ name: 'F' + k, background: bgs[k], stats: MMA.BACKGROUNDS[bgs[k]].typical })), rules: rules[0], seed: 1 }), v = new MMA.Arena({ getContext: () => blank, clientWidth: 360, clientHeight: 300 }, f);
+  for (const [q, name] of [[{ type: 'reach' }, 'reach'], [{ type: 'sub', name: 'x', kind: 'choke' }, 'choke'], [{ type: 'sub', name: 'x', kind: 'crank' }, 'choke'], [{ type: 'sub', name: 'x', kind: 'joint' }, 'joint'], [{ type: 'squeeze', kind: 'choke', tight: 120 }, 'squeeze'],
+    [{ type: 'squeeze', kind: 'joint', tight: -5 }, 'creak'], [{ type: 'free' }, 'slip'], [{ type: 'tap', how: 'snap' }, 'snap'], [{ type: 'tap', how: 'sleep' }, 'limp']]) { const was = MMA.Sound.heard[name] || 0; v.apply({ by: 0, ...q }, false); if (MMA.Sound.heard[name] !== was + 1) bad('wrong sound', JSON.stringify(q)); }
   return [smears, pools];
 }
 /* Injuries, checked at the end of every fight: real numbers, real sides, and nothing that heals or hurts for no reason. */

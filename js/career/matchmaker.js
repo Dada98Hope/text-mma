@@ -46,6 +46,8 @@
     v.save = near ? v.line.slice(0, c ? 1 : 2).map(p => p.id) : [];                       // kept fresh for the title
     return v;
   };
+  /* A contender fight: two of the best, both winning, and no belt yet. It is fought over as many rounds as a title fight. */
+  C.isTop = (v, p, x) => [p, x].every(y => { const i = v.info.get(y.id); return i && i.at <= 4 && i.wins && y.id !== v.o.champ; });
   const met = (a, b) => (a.met || []).indexOf(b.id);
   /* A champion who held the title for a while and has just lost it gets to try again. */
   const again = (o, p) => { const r = o.reigns[o.reigns.length - 1]; return !!r && r[0] === p.id && r[3] >= 2 && p.st >= -1 && met(p, { id: o.champ }) === 0; };
@@ -134,7 +136,7 @@
   function reason(v, p, x, o) {
     const a = v.info.get(p.id), b = v.info.get(x.id), c = MMA.sigmoid(C.edge(p, x)), last = C.last(x.n), rank = i => place(o.champ == null ? i + 1 : i), higher = a.at - b.at;
     if (met(p, x) >= 0) return ['Rematch', 'You two have unfinished business, and they think people will watch it again.', 1.1];
-    if (Math.max(a.at, b.at) <= 4 && a.wins && b.wins) return ['Title eliminator', 'The winner should be next in line for the title.', 1.2];
+    if (C.isTop(v, p, x)) return ['Title eliminator', 'The winner should be next in line for the title.', 1.2];
     if (b.prospect && !a.prospect && c < .55) return ['Their prospect', `They have big plans for ${last} and need a good opponent to beat. That is you.`, 1.2];
     if (C.onTheLine(v.W, p) && C.onTheLine(v.W, x)) return ['Loser leaves', 'Neither of you has been good enough lately. Whoever loses may be let go.', .9];
     if (a.prospect && !b.prospect && c > .55) return ['Building you up', `They see a future in you, and ${last} is somebody you should beat.`, 1];
@@ -160,7 +162,7 @@
   };
   function offer(v, week, x, kind, why, more, o2 = {}) {
     const { W, o } = v, p = W.people[W.me], me = v.info.get(p.id), c = MMA.sigmoid(C.edge(p, x));
-    return { foe: x.id, kind, why, title: !!o2.title, week, until: Math.min(W.week + 5, week - 1), soft: !!o2.soft || (c < .2 && !o2.title),
+    return { foe: x.id, kind, why, title: !!o2.title, top: !o2.title && C.isTop(v, p, x), week, until: Math.min(W.week + 5, week - 1), soft: !!o2.soft || (c < .2 && !o2.title),
       pay: Math.round(T[o.tier].purse * (W.my.pay || 1) * (1 + Math.max(0, 8 - me.at) * .08 + me.draw / 400) * more * (o2.title ? 2.5 : 1) / 50) * 50 };
   }
   /* What the matchmaker puts in front of you, if anything. Usually one fight. People who sell tickets get a say. */

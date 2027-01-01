@@ -14,7 +14,7 @@
       this.fight = fight; this.fresh = []; this.lastStamp = ''; this.trailKey = ''; this.cardKey = ''; this.next = this.up = null; this.onAction = onAction;
       this.feed = $('feed'); this.feed.replaceChildren(); $('latest').replaceChildren();
       $('result').hidden = true; $('position').hidden = false;
-      fight.onEvent = e => { this.fresh.push(e); this.offer(e, fight.T); };
+      fight.onEvent = e => { this.fresh.push(e); this.offer(e, fight.T); if (e.kind === 'bell') this.ring(e.text); };
       for (const e of fight.events) fight.onEvent(e);
       this.panels = [0, 1].map(i => this.panel(i));
       $('pips').replaceChildren(...fight.rules.rounds.map(() => el('i')));
@@ -28,6 +28,8 @@
       wide.onchange = () => this.setView($('fight').dataset.view);
       this.render();
     }
+    /* The bell starts a round, the horn ends it, and the clapper warns ten seconds before that. */
+    ring(text) { const name = /^Round/.test(text) ? 'bell' : /^The horn/.test(text) ? 'horn' : /clapper/.test(text) ? 'clapper' : null; if (name) MMA.Sound.play(name); }
     /* One view at a time. On wide screens the latest message is always up, so during the fight only stats and plans take turns. */
     setView(v) {
       if (wide.matches && v === 'feed' && this.fight.phase !== 'done') v = 'stats';

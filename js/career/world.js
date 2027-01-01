@@ -65,8 +65,9 @@
   };
   /* Every title somebody has held, newest first. to is missing while they still hold it. */
   C.titles = (W, p) => W.orgs.concat(W.gone).flatMap(o => o.reigns.filter(x => x[0] === p.id).map(([, from, to, df]) => ({ org: o, from, to, df })).concat(o.champ != null && o.champ === p.id ? [{ org: o, from: o.since, to: null, df: o.df }] : [])).sort((a, b) => b.from - a.from);
-  C.rules = function (o, title) {
-    const t = T[o.tier], n = title ? t.title : 3;
+  /* Title fights and contender fights go longer than the rest. */
+  C.rules = function (o, long) {
+    const t = T[o.tier], n = long ? t.title : 3;
     return Object.assign({ name: o.name, rounds: Array(n).fill(t.round), rest: 60, scoring: 'must' }, o.rules);
   };
 
@@ -118,7 +119,7 @@
     return res.how[0] + i;
   };
   C.how = res => (res.how === 'KO' ? ` by knockout in round ${res.round}` : res.how === 'SUB' ? ` by ${res.detail} in round ${res.round}` : res.how === 'DEC' ? ' on the scorecards' : ' in a draw');
-  C.bout = (W, o, a, b, title) => { const t = T[o.tier]; C.apply(W, o, a, b, C.quick(W, a, b, title, title ? t.title : 3, t.round), title); };
+  C.bout = (W, o, a, b, title, top) => { const { rounds } = C.rules(o, title || top); C.apply(W, o, a, b, C.quick(W, a, b, title, rounds.length, rounds[0]), title); };
 
   /* ---------- every four weeks: learn, age, cut, retire, sign ---------- */
   C.month = function (W) {

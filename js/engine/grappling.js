@@ -135,7 +135,7 @@
         this.say('action', '{a} pays for it. {d} is in {at}.', a, { at: this.atText(pos) });
         return r.range(2, 3.4);
       }
-      this.lastTry[a.idx] = t.name;
+      this.lastTry[a.idx] = t.name; this.cue('tussle', a);
       const miss = this.line(t.no);
       if (!this.stale && r.chance(.8)) this.say('action', miss, a);
       this.idle += 1;

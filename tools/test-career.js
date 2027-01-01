@@ -96,16 +96,18 @@ const kinds = {}, tally = k => { kinds[k] = (kinds[k] || 0) + 1; };
 const book = { on: false, all: [] }, bout = C.bout;
 const show = C.show;
 C.show = (W, o) => { if (book.on) { const n = o.card.list.length, k = o.tier + ':' + n; sum0.cards[k] = (sum0.cards[k] || 0) + 1; } return show(W, o); };
-C.bout = (W, o, a, b, title) => {
+C.bout = (W, o, a, b, title, top) => {
   if (book.on) {
     const order = C.ranking(W, o), v = C.view(W, o), x = v.info.get(a.id), y = v.info.get(b.id), c = MMA.sigmoid(C.edge(a, b)), rival = a.id === o.champ ? y : x;
     if (a === b || a.org !== o.id || b.org !== o.id) bad('booked somebody else’s fighter', o.name);
     if (b.id === o.champ || (a.id !== o.champ && order.indexOf(a) > order.indexOf(b))) bad('worse ranked fighter in the red corner', `${o.name} ${a.n} ${b.n}`);
     if (title && o.champ != null && a.id !== o.champ && b.id !== o.champ) bad('title fight without the champion', o.name);
     if (!title && (a.id === o.champ || b.id === o.champ)) bad('champion fights for nothing', o.name);
-    book.all.push({ style: C.booker(W, o).name, title, at: rival.at, gap: Math.abs(x.at - y.at) / order.length, again: !title && (a.met || [])[0] === b.id, hot: a.st >= 2 || b.st >= 2, cold: a.st <= -2 || b.st <= -2, safe: x.prospect !== y.prospect ? (x.prospect ? c : 1 - c) : null });
+    book.all.push({ style: C.booker(W, o).name, title, top, at: rival.at, gap: Math.abs(x.at - y.at) / order.length, again: !title && (a.met || [])[0] === b.id, hot: a.st >= 2 || b.st >= 2, cold: a.st <= -2 || b.st <= -2, safe: x.prospect !== y.prospect ? (x.prospect ? c : 1 - c) : null });
   }
-  return bout(W, o, a, b, title);
+  bout(W, o, a, b, title, top);
+  /* only title and contender fights go past three rounds */
+  const f = W.fights[W.fights.length - 1], long = title || top; if (f[5] > (long ? 5 : 3) || (f[4][0] === 'D' && f[5] !== (long ? 5 : 3)) || (title && top) || (top && [a, b].some(p => p.id === o.champ))) bad('rounds', `${title} ${top} ${f}`);
 };
 /* To a file and back: the same career, and a damaged file is turned away. */
 function transfer(W) {
@@ -263,7 +265,8 @@ else {
     console.log(`Signings: ${all.signed.length}. ${told.join(', ')}. Scouts miss by ${G.young.off.toFixed(1)} under 21 and ${G.grown.off.toFixed(1)} over 25; small organizations ${G.small.off.toFixed(1)}, big ones ${G.big.off.toFixed(1)}.`);
     const never = ['Title shot', 'Title defense', 'For the vacant title', 'Title eliminator', 'Their prospect', 'Building you up', 'Loser leaves', 'Step up', 'Way back', 'Defend your place', 'Crowd pleaser', 'Ranking fight', 'Short notice', 'Rematch'].filter(k => !all.kinds[k]);
     if (never.length) bad('kinds of offers never made', never.join());
-    console.log(`Matchmaking: ${all.fights.length} bookings, ${(M.contender * 100).toFixed(0)}% of title fights with a top contender, prospects expected to win ${(M.star * 100).toFixed(0)}% for star builders and ${(M.deep * 100).toFixed(0)}% for sink or swim.`, Object.entries(all.kinds).sort((a, b) => b[1] - a[1]).map(x => x.join(' ')).join(', '));
+    const tops = part(all.fights, f => f.top); if (tops < .02 || tops > .2) bad('contender fights', tops);
+    console.log(`Matchmaking: ${all.fights.length} bookings, ${(tops * 100).toFixed(1)}% contender fights, ${(M.contender * 100).toFixed(0)}% of title fights with a top contender, prospects expected to win ${(M.star * 100).toFixed(0)}% for star builders and ${(M.deep * 100).toFixed(0)}% for sink or swim.`, Object.entries(all.kinds).sort((a, b) => b[1] - a[1]).map(x => x.join(' ')).join(', '));
     console.log(`${WORLDS} worlds of ${Math.min(...all.years)}-${Math.max(...all.years)} years, ${all.careers.length} careers, ${all.careers.reduce((n, c) => n + c.fights, 0)} fights. Overall by tier ${tiers.map(v => v.toFixed(0)).join(' ')}. ${top} careers reached tier 6. Careers end at ${avg(all.careers.map(c => c.age)).toFixed(1)}. ${all.files} careers moved by file. Biggest save ${(Math.max(...all.size) / 1e6).toFixed(2)} MB.`);
     for (const k in problems) console.log(`FAIL ${k} ×${problems[k].length}:`, [...new Set(problems[k])].slice(0, 5));
     console.log(Object.keys(problems).length ? 'FAILED' : 'All checks passed.');

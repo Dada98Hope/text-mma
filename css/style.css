@@ -122,7 +122,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px;
 .switch { appearance: none; -webkit-appearance: none; position: relative; width: 56px; height: 32px; margin: 0; border-radius: 16px; background: var(--line); cursor: pointer; transition: background .15s; } .switch::before { content: ""; position: absolute; inset: 4px auto 4px 4px; width: 24px; clip-path: var(--oct); background: var(--s1); transition: transform .18s var(--swift); } .switch:checked { background: var(--cta); } .switch:checked::before { transform: translateX(24px); }
 
 /* the pause menu */
-.menu { padding: 20px 16px calc(16px + var(--bottom)); } .menu[open] { display: grid; gap: 4px; } .menu h2 { font: 800 30px/1 var(--display); margin: 2px 4px 14px; } .menu .cta { margin-bottom: 8px; }
+.menu { padding: 20px 16px calc(16px + var(--bottom)); overflow-y: auto; } .menu[open] { display: grid; gap: 4px; } .menu h2 { font: 800 30px/1 var(--display); margin: 2px 4px 14px; } .menu .cta { margin-bottom: 8px; }
 .row { display: flex; align-items: center; gap: 14px; min-height: 54px; padding: 0 10px; border: 0; border-radius: 10px; background: none; font-weight: 600; font-size: 17px; text-align: left; } .row:active { background: var(--s2); }
 
 /* ================= The fight ================= */
@@ -254,5 +254,6 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px;
   .call { min-height: 0; padding: 4px 14px; } .call h2 { font-size: 18px; } .fight, .fight:not([data-view=feed]), .fight.ended { grid-template: "hud hud" auto "call deck" auto "stage deck" minmax(0, 1fr) "stage ctl" auto / minmax(0, 1fr) minmax(0, 1.1fr); } .controls { padding-block: 4px calc(4px + var(--bottom)); } .key { height: 44px; } .speeds { height: 42px; } .deck .seg { margin: 4px 12px 0; } .deck .seg button { min-height: 30px; } .fight:not(.ended) .latest { height: 84px; padding: 2px 14px; } .latest p { font-size: 18px; line-height: 1.25; } .latest .mid { font-size: 16px; } .latest .long { font-size: 13px; line-height: 1.2; } .latest .big { font-size: 21px; } .latest .big.mid { font-size: 18px; } .latest .big.long { font-size: 15px; }
   .tape { grid-template-columns: 34% minmax(0, 1fr); } .card h2 { font-size: 18px; } .card .coach q { font-size: 14px; } .card .coach p { font-size: 12px; margin: 0; } .card { padding: 4px 14px; gap: 2px; } .card .vs-row { font-size: 13px; line-height: 1.12; } .card .vs-row > span { font-size: 13px; } .card .versus-rows { gap: 1px; } .card .split { height: 3px; }
   .winner { min-height: 60dvh; padding-block: 16px 40px; } .winner .big-name { --max: 56px; margin-bottom: 6px; } .sheet-body { padding-bottom: 14px; }
+  .menu[open] { grid-template-columns: 1fr 1fr; } .menu > :is(h2, .cta) { grid-column: 1 / -1; }
   .sheet.full { width: 100%; } #editor[open] { display: grid; grid-template: "id tabs" auto "id body" minmax(0, 1fr) / 36% minmax(0, 1fr); } .id { grid-area: id; padding-left: var(--left); } #editor > .sheet-body { grid-area: body; } .id-card { grid-template-columns: minmax(0, 1fr); padding-right: 20px; } .art { display: grid; place-items: center; } .art .crest { width: min(100%, 52dvh); }
 }

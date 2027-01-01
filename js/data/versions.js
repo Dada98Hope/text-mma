@@ -1,6 +1,19 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.7.0', date: 'January 2027', title: 'Hear it land', parts: [
+      ['Fights', [
+        'Fights have sound: punches, kicks, knees, elbows, blocks, checked kicks, misses, takedowns, slams, the fence, taps, and the bell and horn.',
+        'You can hear the clinch and the ground too: tying up, fighting for the inside, letting go, sliding to a better position, weight coming down, and getting back up.',
+        'Submissions build: you hear the grip lock, every squeeze get tighter, and then the escape or the tap.',
+        'The harder a shot lands, the heavier it sounds. A jab is a tap, and a shot that drops somebody is a boom.',
+        'Turn the sound off or on in the fight menu, or with the M key.'
+      ]],
+      ['Career', [
+        'Contender fights, between two of the best who are both winning, now go five rounds like a title fight. Offers and cards say so, and how long a fight is.',
+        'Title fights in local and regional organizations are five rounds too, up from three.'
+      ]]
+    ] },
     { v: '1.6.0', date: 'January 2027', title: 'In your corner', parts: [
       ['Career', [
         'You no longer see the exact abilities of other fighters. Your coach watches the tape and gives you a rough overall, what somebody is best and weakest at, and how they see your chances.',

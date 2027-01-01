@@ -15,7 +15,7 @@
   const GAP = { outside: 6.6, kicking: 4.9, pocket: 3.3 }, OVERLAP = 1.15;             // tied up, the dots sit this many radii apart
   const WAIT = { strike: .26, pos: 0, rock: .25, down: .5, td: .3, stuffed: .35, rev: .2, sub: .3, free: .2, tap: .7, finish: .1, cut: 0 };
   const HIT = .42;                                                                   // how far into a strike it lands
-  const cap = s => s.replace(/^./, c => c.toUpperCase());
+  const cap = s => s.replace(/^./, c => c.toUpperCase()), hear = (name, opts) => { if (MMA.Sound) MMA.Sound.play(name, opts); };
 
   /* How each kind of strike travels: how much it curves, how thick it is, how long it takes, how big it hits. */
   function flight(id, type) {
@@ -72,8 +72,11 @@
       this.fx = []; this.dirty = true; this.still = 0;
     }
     apply(q, quiet) {
-      const v = this.v, a = q.by != null ? v[q.by] : null, d = a ? v[1 - q.by] : null;
-      if (q.type === 'pos') return this.place(q);
+      const v = this.v, a = q.by != null ? v[q.by] : null, d = a ? v[1 - q.by] : null, pan = this.c[0] / this.A;
+      if (q.type === 'pos') {
+        if (!quiet) this.move(q, pan);
+        return this.place(q);
+      }
       if (q.type === 'finish') {
         this.over = { by: q.by, method: q.method, out: q.method === 'KO' || (q.method === 'TKO' && !/stoppage/.test(q.detail)) || this.asleep, stool: this.s.phase === 'rest', t: 0, L: this.layout(), tied: this.close() };
         this.down = null;
@@ -87,16 +90,38 @@
       if (quiet || !a) return;
       if (q.type === 'cut') return this.blood.spray(a.P, toward(d.P, a.P), .5);
       if (q.type === 'blood') return this.blood.spray(a.P, toward(d.P, a.P), .12);
+      if (/^(td|stuffed|rev|sub|free)$/.test(q.type)) this.heard = this.t;
+      else if (q.type === 'reach') return hear('reach', { power: .5, pan });
+      else if (q.type === 'squeeze') return hear(q.kind === 'joint' ? 'creak' : 'squeeze', { power: clamp(q.tight / 100, .1, 1), pan });
+      else if (q.type === 'tussle') return hear(this.grounded() ? 'slide' : 'pummel', { power: .25, pan });
       const dir = toward(a.P, d.P), mine = q.by ? 'blue' : 'red', theirs = q.by ? 'red' : 'blue';
       if (q.type === 'strike') this.swing(a, d, q);
-      else if (q.type === 'rock') { this.boom(d.P, 3.2, 'lamp', 14); this.jolt(.32, .12); this.kick(d, dir, .8); d.lit = 1; this.say('Rocked', q.by, 1); }
-      else if (q.type === 'down') { this.boom(d.P, 5, 'lamp', 26); this.crack(d.P, 3); this.jolt(.55, .35); this.kick(d, dir, 1.2); d.lit = 1; d.pop = .45; this.slow = q.how === 'ko' ? 0 : .3; if (q.how !== 'ko') this.say('Knockdown', q.by, 1.6); }
+      else if (q.type === 'rock') { hear('crack', { power: .6, pan }); this.boom(d.P, 3.2, 'lamp', 14); this.jolt(.32, .12); this.kick(d, dir, .8); d.lit = 1; this.say('Rocked', q.by, 1); }
+      else if (q.type === 'down') { if (this.down) hear('fall', { power: q.how === 'ko' ? .95 : .6, pan, wait: .3 }); this.boom(d.P, 5, 'lamp', 26); this.crack(d.P, 3); this.jolt(.55, .35); this.kick(d, dir, 1.2); d.lit = 1; d.pop = .45; this.slow = q.how === 'ko' ? 0 : .3; if (q.how !== 'ko') this.say('Knockdown', q.by, 1.6); }
       else if (q.type === 'td') { this.push = [dir[0] * 7, dir[1] * 7]; this.fx.push({ k: 'rush', a, x: a.P[0], y: a.P[1], t: 0, life: .5 }); this.thud = { t: .28, slam: q.slam, by: q.by }; this.say(q.slam ? 'Slam' : 'Takedown', q.by, 1.4); }
-      else if (q.type === 'stuffed') { a.act = { t: 0, dur: .5, step: 1.4 }; this.fx.push({ k: 'guard', a, d, t: -.2, life: .4 }); this.kick(d, dir, .35); }
-      else if (q.type === 'rev') { this.boom(this.c, 3.4, mine, 0); a.pop = .25; this.say('Reversal', q.by, 1.2); }
-      else if (q.type === 'sub') { this.boom(this.c, 3.8, mine, 0); a.pop = .2; this.say(cap(q.name), q.by, 1.5); }
-      else if (q.type === 'free') { this.boom(this.c, 4.6, theirs, 0); d.pop = .25; this.say('Escape', 1 - q.by, 1.1); }
-      else if (q.type === 'tap') { this.tapping = { i: 1 - q.by, t: 0, how: q.how }; this.say({ tap: 'Tap', sleep: 'Out cold', snap: 'Injury' }[q.how], q.by, 1.2); }
+      else if (q.type === 'stuffed') { hear('stuffed', { pan, wait: .1 }); a.act = { t: 0, dur: .5, step: 1.4 }; this.fx.push({ k: 'guard', a, d, t: -.2, life: .4 }); this.kick(d, dir, .35); }
+      else if (q.type === 'rev') { hear('scuffle', { power: .9, pan }); this.boom(this.c, 3.4, mine, 0); a.pop = .25; this.say('Reversal', q.by, 1.2); }
+      else if (q.type === 'sub') { hear(q.kind === 'joint' ? 'joint' : 'choke', { power: .7, pan }); this.boom(this.c, 3.8, mine, 0); a.pop = .2; this.say(cap(q.name), q.by, 1.5); }
+      else if (q.type === 'free') { hear('slip', { power: .7, pan }); this.boom(this.c, 4.6, theirs, 0); d.pop = .25; this.say('Escape', 1 - q.by, 1.1); }
+      else if (q.type === 'tap') { if (q.how !== 'tap') hear(q.how === 'snap' ? 'snap' : 'limp', { power: .8, pan }); this.tapping = { i: 1 - q.by, t: 0, how: q.how }; this.say({ tap: 'Tap', sleep: 'Out cold', snap: 'Injury' }[q.how], q.by, 1.2); }
+    }
+    /* What a change of position sounds like. A takedown or reversal has its own sound, and the position after it adds nothing. */
+    move(q, pan) {
+      const was = this.s, P = MMA.POS;
+      if (!was || was.phase !== 'round' || q.phase !== 'round' || was.pause || q.pause) return;
+      if (q.fence != null && was.fence == null) hear(this.ring ? 'ropes' : 'fence', { pan });
+      if (q.id === was.id && q.top === was.top) return;
+      const fresh = this.t - (this.heard == null ? -9 : this.heard) > 1, from = was.id[0], to = q.id[0];
+      this.heard = null;
+      if (!fresh) return;
+      if (to === 'c') hear(from === 's' ? 'tie' : from === 'c' ? 'pummel' : 'rise', { power: .65, pan });
+      else if (to === 's') hear(from === 'c' ? 'release' : 'rise', { power: .5, pan });
+      else if (from !== 'g') { if (q.id !== 'g_standover') hear('fall', { power: .2, pan, wait: .1 }); }
+      else {
+        const gain = q.top === was.top ? P[q.id].v - P[was.id].v : P[q.id].v;
+        hear('slide', { power: clamp(.45 + Math.abs(gain) * .08, 0, 1), pan });
+        if (gain > 1 && P[q.id].v >= 5.5) hear('settle', { power: clamp(gain / 6, .3, 1), pan, wait: .22 });
+      }
     }
     grounded() { return this.s.id[0] === 'g'; }
     /* Holding on to each other, standing or on the mat. */
@@ -208,6 +233,7 @@
     }
     land(f, p) {
       const { a, d, q } = f, dir = toward(a.P, d.P), mat = this.grounded();
+      if (MMA.Sound && !this.settling) MMA.Sound.strike(MMA.STRIKES[q.id], q, p[0] / this.A);
       if (!q.land) {
         if (q.how === 'miss') { this.kick(d, [-dir[1] * -f.off, dir[0] * -f.off], mat ? .12 : .45); return; }
         this.fx.push({ k: 'guard', a, d, t: 0, life: .34 }); this.sparks(p, .5, 'light', 4, [-dir[0], -dir[1]]); this.kick(d, dir, .16); return;
@@ -292,8 +318,8 @@
       this.locate();
       if (!this.settling) this.blood.step(dt);
 
-      if (this.thud && (this.thud.t -= dt) <= 0) { const d = this.v[1 - this.thud.by], slam = this.thud.slam; this.dust(d.P, slam ? 5 : 3.8); if (slam) this.crack(d.P, 3.4); d.pop = slam ? .4 : .22; d.lit = slam ? .8 : .3; this.jolt(slam ? .55 : .28, slam ? .15 : 0); this.thud = null; }
-      if (this.tapping) { const t = this.tapping, was = Math.floor(t.t / .22), p = this.v[t.i].P; t.t += dt; if (t.how === 'tap' && Math.floor(t.t / .22) > was && t.t < 1) { this.fx.push({ k: 'ring', x: p[0], y: p[1], r: this.R * 2.2, col: 'light', t: 0, life: .35, w: .3 }); this.v[t.i].pop = .16; } if (t.t > 1.2) this.tapping = null; }
+      if (this.thud && (this.thud.t -= dt) <= 0) { const d = this.v[1 - this.thud.by], slam = this.thud.slam; if (!this.settling) hear('fall', { power: slam ? 1 : .45, pan: d.P[0] / this.A }); this.dust(d.P, slam ? 5 : 3.8); if (slam) this.crack(d.P, 3.4); d.pop = slam ? .4 : .22; d.lit = slam ? .8 : .3; this.jolt(slam ? .55 : .28, slam ? .15 : 0); this.thud = null; }
+      if (this.tapping) { const t = this.tapping, was = Math.floor(t.t / .22), p = this.v[t.i].P; t.t += dt; if (t.how === 'tap' && Math.floor(t.t / .22) > was && t.t < 1) { hear('tap', { pan: p[0] / this.A }); this.fx.push({ k: 'ring', x: p[0], y: p[1], r: this.R * 2.2, col: 'light', t: 0, life: .35, w: .3 }); this.v[t.i].pop = .16; } if (t.t > 1.2) this.tapping = null; }
       for (const f of [...this.fx]) {
         f.t += dt;
         if (f.vx != null) { f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= Math.exp(-4 * dt); f.vy *= Math.exp(-4 * dt); }
