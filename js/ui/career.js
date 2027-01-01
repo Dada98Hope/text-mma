@@ -5,11 +5,19 @@
   let W = null, tab = 'home', mode = 'hub', draft = null, view = { org: null, page: 'news' }, play = null, unsaved = false;
 
   /* ---------- saving ---------- */
-  function load() { try { const t = localStorage.getItem(KEY); return t ? C.unpack(t) : null; } catch (e) { return null; } }
+  let ready = null, loaded = false, noted = null, saves = 0;                            // noted: a new fighter you were still making
+  async function load() {
+    const [career, sheet] = await Promise.all([MMA.Store.get(KEY), MMA.Store.get(DRAFT)]);
+    try { W = career ? C.unpack(career) : null; } catch (e) { W = null; }
+    noted = sheet; loaded = true; home();
+  }
   /* Runs after everything you do. The word at the top says that it worked. */
-  function save() {
-    try { localStorage.setItem(KEY, C.pack(W)); unsaved = false; } catch (e) { unsaved = true; }
-    const n = $('c-saved'); n.textContent = unsaved ? 'Not saved' : 'Saved'; n.className = ''; void n.offsetWidth; n.className = unsaved ? 'bad' : 'ok';
+  async function save() {
+    const mine = ++saves, ok = await MMA.Store.set(KEY, C.pack(W));
+    if (mine !== saves) return;                                                          // something newer is on its way
+    const n = $('c-saved'), changed = unsaved === ok; unsaved = !ok;
+    n.textContent = ok ? 'Saved' : 'Not saved'; n.className = ''; void n.offsetWidth; n.className = ok ? 'ok' : 'bad';
+    if (changed && mode === 'hub' && !$('career').hidden) render(false);
   }
 
   /* ---------- to another device and back ---------- */
@@ -72,9 +80,9 @@
   function home() {
     const p = W && C.me(W), o = p && C.orgOf(W, p);
     $('go-career').replaceChildren(el('span', { class: 'who' }, MMA.bigName('span', 'Career'),
-      p ? el('span', { class: 'style' }, p.n) : el('span', { class: 'style' }, 'Start at 18. Fight your way up.'),
-      el('span', { class: 'gameplan' }, p ? (p.ret ? `Retired, ${C.record(p)}` : `${age(p)} years old, ${C.record(p)}${o ? `, ${o.name}` : ''}`) : 'Six tiers and a world with its own history'),
-      el('span', { class: 'edit' }, icon('play'), p ? (p.ret ? 'Look back' : 'Continue') : 'New career')), ...(p ? [crest(p, { labels: true })] : []));
+      el('span', { class: 'style' }, !loaded ? 'Opening your career' : p ? p.n : 'Start at 18. Fight your way up.'),
+      el('span', { class: 'gameplan' }, !loaded ? '' : p ? (p.ret ? `Retired, ${C.record(p)}` : `${age(p)} years old, ${C.record(p)}${o ? `, ${o.name}` : ''}`) : 'Six tiers and a world with its own history'),
+      el('span', { class: 'edit' }, icon('play'), p ? (p.ret ? 'Look back' : 'Continue') : loaded ? 'New career' : 'Career')), ...(p ? [crest(p, { labels: true })] : []));
     $('go-single').replaceChildren(el('span', { class: 'who' }, MMA.bigName('span', 'One fight'), el('span', { class: 'style' }, 'Any two fighters, any rules'), el('span', { class: 'gameplan' }, 'Set up both corners yourself'), el('span', { class: 'edit' }, icon('play'), 'Set it up')));
   }
 
@@ -82,12 +90,12 @@
   const dice = () => new MMA.RNG(Math.random() * 2 ** 32);
   /* Who you will be. The talent is rolled but never shown, and kept with the rolls you have left, so opening the page again changes nothing. */
   const person = r => { const c = r.int(0, MMA.NATIONS.length - 1), a = MMA.NAMES[c]; return { n: `${r.pick(a.first)} ${r.pick(a.last)}`, c }; };
-  const keep = () => { try { if (draft) localStorage.setItem(DRAFT, JSON.stringify(draft)); else localStorage.removeItem(DRAFT); } catch (e) { /* this browser saves nothing */ } };
+  const keep = () => { noted = draft ? JSON.stringify(draft) : null; if (draft) MMA.Store.set(DRAFT, noted); else MMA.Store.del(DRAFT); };
   /* The coach watches whoever was just rolled. */
   const listen = d => { d.says = C.coachSays(dice(), d.from, MMA.COACHES[d.coach], d.said); d.said = d.said.concat(d.says); return d; };
   function kept() {
     try {
-      const d = JSON.parse(localStorage.getItem(DRAFT)), f = d.from, ok = a => Array.isArray(a) && a.length === 8 && a.every(Number.isFinite);
+      const d = JSON.parse(noted), f = d.from, ok = a => Array.isArray(a) && a.length === 8 && a.every(Number.isFinite);
       if (!MMA.COACHES[d.coach] || !Array.isArray(d.says) || !d.says.length || ![...d.says, ...d.said].every(x => typeof x === 'string')) { d.coach = dice().int(0, MMA.COACHES.length - 1); d.said = []; listen(d); }
       return typeof d.n === 'string' && MMA.NATIONS[d.c] && Number.isInteger(d.left) && d.left >= 0 && d.left <= ROLLS && MMA.BACKGROUNDS[f.bg] && ok(f.t) && ok(f.s) && Number.isFinite(f.pot) && Number.isFinite(f.level) ? d : null;
     } catch (e) { return null; }
@@ -212,7 +220,7 @@
     return el('div', { class: 'col' }, el('section', { class: 'block after' }, el('h2', {}, C.verdict(W, p)), el('p', {}, W.my.done ? W.my.done.why : ''), facts([['Record', C.record(p)], ['Finishes', `${p.ko} by knockout, ${p.sb} by submission`], ['Titles', titleCount(p) || 'None'], ['Highest level', T[p.top].name], ['Best overall', String(ovr({ pk: p.pk }))], ['Earned', money(W.my.earned)], big && ['Biggest win', `${big.foe.n}, ${C.year(W, big.week)}`], ['All-time', `#${C.greats(W).indexOf(p) + 1} in history`]])), p.tt ? block('Titles', belts(p)) : '',
       block('What next', el('div', { class: 'offers' }, btn('New fighter in this world', () => { W.me = null; W.my = null; fresh(); save(); render(); }, 'plain strong'), btn('Start a whole new world', () => ask('Leave this world behind?', 'This world, its history and your career in it will be gone for good.', 'Make a new world', wipe)))), chart(p));
   }
-  function wipe() { W = null; try { localStorage.removeItem(KEY); } catch (e) { /* nothing was saved */ } fresh(); render(); }
+  function wipe() { W = null; saves++; MMA.Store.del(KEY); fresh(); render(); }
 
   /* ---------- rankings ---------- */
   function table(list, at = i => i + 1, side = p => ovr(p)) {
@@ -377,7 +385,7 @@
       box.replaceChildren(head, body); show(); foot.replaceChildren(el('button', { type: 'button', class: 'cta', onclick: start }, 'Turn professional')); if (top !== false) box.scrollTop = 0;
     } else {
       const p = C.me(W), my = W.my, ready = my.fight && my.fight.week <= W.week, pane = { home: homePane, ranks: ranksPane, events: eventsPane, world: worldPane, you: youPane }[tab](p);
-      box.replaceChildren(...(tab === 'home' || tab === 'you' ? [band(p)] : []), ...(unsaved ? [el('p', { class: 'warn c-page' }, 'This browser will not save your career. It is gone when you close the page.')] : []), el('div', { class: 'c-page' + (pane.length > 1 ? ' two' : '') }, ...pane));
+      box.replaceChildren(...(tab === 'home' || tab === 'you' ? [band(p)] : []), ...(unsaved ? [el('p', { class: 'warn c-page' }, 'This browser will not save your career, so it is gone when you close the page. To keep it, use Download career in the Fighter tab.')] : []), el('div', { class: 'c-page' + (pane.length > 1 ? ' two' : '') }, ...pane));
       box.scrollTop = top ? 0 : at;
       const show = eventAction(), act = show ? show[0] : p.ret || (!C.orgOf(W, p) && my.deals.length) ? null : ready ? 'Fight night' : my.fight ? 'Train until fight week' : 'Train for 4 weeks';
       foot.replaceChildren(...(act ? [el('button', { type: 'button', class: 'cta' + ((show ? show[2] : ready) ? ' ready' : ''), 'data-k': 'go', onclick: show ? show[1] : go }, act)] : []),
@@ -388,9 +396,9 @@
 
   MMA.CareerView = {
     /* `start` plays a fight on the fight screen. It calls over(fight) when it ends and then() when the player moves on */
-    init(start) { play = start; W = load(); for (const id of ['c-sheet', 'c-ask']) MMA.tapOutside($(id)); },
+    init(start) { play = start; ready = load(); for (const id of ['c-sheet', 'c-ask']) MMA.tapOutside($(id)); },
     home, open() { if (!W || W.me == null) { if (!draft) fresh(); } else mode = 'hub'; render(true); },
     leave() { if (mode === 'build') { mode = 'new'; } },
-    get world() { return W; }
+    get ready() { return ready; }, get world() { return W; }
   };
 })(globalThis.MMA = globalThis.MMA || {});

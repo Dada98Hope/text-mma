@@ -1,6 +1,9 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.4.2', date: 'January 2027', title: 'More room to save', parts: [
+      ['Career', ['Careers are now kept where the browser has much more room. Safari could refuse to save when other games on the same address had filled the space. Your current career moves over by itself.']]
+    ] },
     { v: '1.4.1', date: 'January 2027', title: 'Saved', parts: [
       ['Career', [
         'Your career saves itself after everything you do, and the top of the screen now says so.',

@@ -96,7 +96,7 @@
   MMA.Setup.init(cfg => start(cfg));
   MMA.CareerView.init((cfg, career) => start(cfg, career));
   $('go-single').addEventListener('click', () => screen('setup'));
-  $('go-career').addEventListener('click', () => { screen('career'); MMA.CareerView.open(); });
+  $('go-career').addEventListener('click', async () => { await MMA.CareerView.ready; screen('career'); MMA.CareerView.open(); });
   for (const b of document.querySelectorAll('.to-home')) b.addEventListener('click', () => { MMA.CareerView.leave(); screen('home'); });
   screen('home');
 })(globalThis.MMA = globalThis.MMA || {});
