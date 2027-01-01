@@ -363,7 +363,7 @@
   function profile(p) {
     if (!p || p.x) return;
     const o = C.orgOf(W, p), at = o && C.rank(W, p), me = W.me != null && C.me(W);
-    sheet(null, [facts([['Record', `${C.record(p)}, ${p.ko} by knockout, ${p.sb} by submission`], ['Organization', o ? `${p.of || at === 0 ? ordinal(at) + ' in ' : ''}${o.name}` : p.ret ? `Retired in ${C.year(W, p.ret)}` : 'Free agent'], ['Titles', titleCount(p) || 'None'], p.foty && ['Fighter of the year', `${p.foty} time${p.foty > 1 ? 's' : ''}`], W.hall.includes(p.id) && ['Honors', 'Hall of Fame'], ['From', MMA.NATIONS[p.c].name]]),
+    sheet(null, [facts([['Record', `${C.record(p)}, ${p.ko}\u00a0by\u00a0KO, ${p.sb}\u00a0by\u00a0SUB`], ['Organization', o ? `${p.of || at === 0 ? ordinal(at) + ' in ' : ''}${o.name}` : p.ret ? `Retired in ${C.year(W, p.ret)}` : 'Free agent'], ['Titles', titleCount(p) || 'None'], p.foty && ['Fighter of the year', `${p.foty} time${p.foty > 1 ? 's' : ''}`], W.hall.includes(p.id) && ['Honors', 'Hall of Fame'], ['From', MMA.NATIONS[p.c].name]]),
       ...(p.tt ? [el('h3', {}, 'Titles'), belts(p)] : []), ...(yours(p) ? [p.ret ? null : longevity(p), el('h3', {}, p.ret ? 'At their best' : 'Abilities'), bars(p)] : guess(p)), el('h3', {}, 'Fights'), log(p)], p, me && p.id === me.id ? 'red' : 'blue');
   }
   function sheet(title, kids, p, color = '') {
@@ -371,7 +371,7 @@
     const q = p && !yours(p) ? C.read(W, p) : null;
     box.className = 'sheet full c-sheet ' + color; box.setAttribute('aria-label', title || p.n);
     const head = p ? el('div', { class: 'id' }, el('header', { class: 'sheet-top' }, el('h2', {}, `${bg(p)}, ${p.ret ? `retired at ${age(p, p.ret)}` : `${age(p)} years old`}`), close),
-      el('div', { class: 'id-card' }, el('div', {}, MMA.bigName('p', p.n, tag(p)), ...(yours(p) ? [`Overall ${ovr(p)}`, `Potential ${C.scoutText(W, p)}`] : [`Overall ${about(q.all)}`, q.pot && `Potential ${about(q.pot)}`]).filter(Boolean).map(t => el('p', { class: 'sub-title' }, t))), el('div', { class: 'art' }, yours(p) ? crest(p, { labels: true }) : MMA.crest(MMA.BACKGROUNDS[p.bg].typical, { labels: true })))) : el('header', { class: 'sheet-top' }, el('h2', {}, title), close);
+      el('div', { class: 'id-card' }, el('div', {}, MMA.bigName('p', p.n, tag(p)), el('p', { class: 'rec' }, C.record(p)), ...(yours(p) ? [`Overall ${ovr(p)}`, `Potential ${C.scoutText(W, p)}`] : [`Overall ${about(q.all)}`, q.pot && `Potential ${about(q.pot)}`]).filter(Boolean).map(t => el('p', { class: 'sub-title' }, t))), el('div', { class: 'art' }, yours(p) ? crest(p, { labels: true }) : MMA.crest(MMA.BACKGROUNDS[p.bg].typical, { labels: true })))) : el('header', { class: 'sheet-top' }, el('h2', {}, title), close);
     const body = el('div', { class: 'sheet-body' }, ...kids.filter(Boolean));
     box.replaceChildren(head, body);
     if (!box.open) box.showModal();
