@@ -1,6 +1,16 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.3.0', date: 'January 2027', title: 'Hidden talent', parts: [
+      ['New fighter', [
+        'You no longer see how talented a new fighter is. A coach watches you train and tells you what they think.',
+        'There are eight coaches. Some love everybody, some are never impressed, and every one of them can be wrong.',
+        'You get three rerolls, and there is no way back to an earlier one. New name and a different style keep your talent.'
+      ]],
+      ['Career', [
+        'Your potential starts unknown, then shows as a range that gets narrower with every fight and every year. At 27 you know, and your limits show too.'
+      ]]
+    ] },
     { v: '1.2.1', date: 'January 2027', title: 'The damage report', parts: [
       ['Fights', ['The result screen now shows what the fight did to both fighters: face, body, injuries, and the damage to head, body and legs.']]
     ] },

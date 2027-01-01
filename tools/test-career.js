@@ -78,8 +78,9 @@ function career(W, seed, out) {
   const p = C.begin(W, { n: name, c: r.int(0, 14), from }), my = W.my, at = `world ${W.seed} career ${seed}`;
   if (Math.abs(C.age(W, p) - 18) > .01) bad('starting age', at);
   if (!my.deals.length || my.deals.some(d => C.org(W, d.org).tier !== 1)) bad('starting tier', at);
+  if (C.known(W, p)) bad('talent known before the first fight', at);
   C.signWith(W, my.deals[0]);
-  let life = 100, fights = 0;
+  let life = 100, fights = 0, width = 99;
   for (let n = 0; !p.ret; n++) {
     if (n > 3000) { bad('career never ends', at); break; }
     const o = C.orgOf(W, p);
@@ -110,6 +111,10 @@ function career(W, seed, out) {
       if (p.w + p.l + p.d !== n0 + 1 || (L.won && F.result.winner !== (b.red ? 0 : 1))) bad('record', at);
       if (L.newChamp && !p.ret && C.orgOf(W, p).champ !== p.id) bad('title', at);
     }
+    /* what you know about your talent is never wrong, and only gets sharper */
+    const k = C.known(W, p), wide = k && k[1] - k[0];
+    if (k ? k[0] > Math.max(Math.round(p.pot), Math.round(C.ovr(p))) || k[1] < Math.round(p.pot) || wide > width + 1 || (fights < 3 && C.age(W, p) < 20 && wide < 8 && k[0] > C.ovr(p) + 1 && k[1] < 99) || ((p.ret || C.age(W, p) >= 27) && wide) : fights) bad('what you know about your talent', `${at} ${k} ${p.pot} ${width}`);
+    if (k) width = wide;
     if (p.lon > life + 1e-9) bad('longevity went up', at); life = p.lon;
     if (r.chance(.05)) { const o = r.pick(W.orgs.filter(o => o.card)); if (o) o.card.stop = 1; }
     if (why === 'event' && !C.tonight(W).length) bad('stopped for nothing', at);
@@ -122,6 +127,20 @@ function career(W, seed, out) {
   if (seed % 3 === 0) { transfer(W); files++; }                                        // a finished career can move too
   sound(W, at + ' after'); C.verdict(W, p); C.scoutText(W, p);
   out.push({ age: C.age(W, p, p.ret), top: p.top, fights });
+}
+/* Coaches: right more often than not, never the same line twice, and a new style keeps the person. */
+function coaches() {
+  const r = new MMA.RNG(3), all = [...MMA.VERDICTS.flat(), ...Object.values(MMA.TRAITS).flat(2)];
+  if (all.length < 150 || new Set(all).size !== all.length || all.some(x => x.length > 90)) bad('coach lines', all.length);
+  for (const c of MMA.COACHES) {
+    const by = [[], [], [], [], []];
+    for (let i = 0; i < 1500; i++) {
+      const f = C.prospect(r, r.pick(Object.keys(MMA.BACKGROUNDS))), v = C.verdictOn(r, f, c), g = C.restyle(C.restyle(f, 'judo'), f.bg); by[v].push(f.pot);
+      if (g.pot !== f.pot || g.t.some((x, n) => Math.abs(x - f.t[n]) > 1e-6)) bad('a new style changed the person', c.name);
+      if (i < 100) { const said = []; for (let n = 0; n < 4; n++) said.push(...C.coachSays(r, f, c, said)); if (new Set(said).size !== said.length) bad('a coach repeats a line', c.name); }
+    }
+    const low = avg([...by[0], ...by[1]]), high = avg([...by[3], ...by[4]]); if (!(high > low + 6)) bad('a coach who knows nothing', `${c.name} ${low} ${high}`);
+  }
 }
 function run(i, sum) {
   const W = make(i * 31 + 7), at = `world ${W.seed}`;
@@ -139,7 +158,7 @@ function run(i, sum) {
   sum.size.push(C.pack(W).length);
 }
 const blank = () => ({ years: [], drop: [], careers: [], size: [], fights: [], kinds: {}, tiers: [0, [], [], [], [], [], []] });
-if (!isMainThread) { const sum = blank(); for (let i = workerData; i < WORLDS; i += PARTS) run(i, sum); sum.fights = book.all; sum.kinds = kinds; sum.files = files; sum.events = sum0; parentPort.postMessage({ sum, problems }); }
+if (!isMainThread) { const sum = blank(); if (!workerData) coaches(); for (let i = workerData; i < WORLDS; i += PARTS) run(i, sum); sum.fights = book.all; sum.kinds = kinds; sum.files = files; sum.events = sum0; parentPort.postMessage({ sum, problems }); }
 else {
   const all = blank(); let left = PARTS;
   for (let p = 0; p < PARTS; p++) new Worker(__filename, { workerData: p }).on('error', e => { console.error(e); process.exit(1); }).on('message', m => {

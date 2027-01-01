@@ -57,7 +57,13 @@
     const off = Math.round((27 - C.age(W, p)) * .7) + 1, lean = (p.id * 7919 % 100) / 100;
     return [Math.max(Math.round(C.ovr(p)), Math.round(pot - off * 2 * lean)), Math.min(99, Math.round(pot + off * 2 * (1 - lean)))];
   };
-  C.scoutText = (W, p) => { const [a, b] = C.scout(W, p); return a >= b ? String(b) : `${a}–${b}`; };
+  /* Your own talent is a secret when you start, even to you. Every fight and every year tells you more, and at 27 you know. Matchmakers use scout(). */
+  C.known = function (W, p) {
+    if (p.id !== W.me || p.ret || C.age(W, p) >= 27) return p.id === W.me ? [Math.round(p.pot), Math.round(p.pot)] : C.scout(W, p);
+    const pot = Math.round(p.pot), n = p.w + p.l + p.d, off = clamp(Math.round(10.5 - n * .25 - (C.age(W, p) - 18) * .5), 1, 10), lean = (p.id * 7919 % 100) / 100;
+    return n ? [Math.max(Math.round(C.ovr(p)), Math.round(pot - off * 2 * lean)), Math.min(99, Math.round(pot + off * 2 * (1 - lean)))] : null;
+  };
+  C.scoutText = (W, p) => { const k = C.known(W, p); return !k ? 'Unknown' : k[0] >= k[1] ? String(k[1]) : `${k[0]}–${k[1]}`; };
   C.pastPrime = (W, p) => C.age(W, p) > p.drop || p.lon < 15;
 
   C.retire = function (W, p, why) {

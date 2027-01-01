@@ -8,8 +8,9 @@
   C.me = W => (W.me == null ? null : W.people[W.me]);
 
   /* Somebody at 18, before the first fight. What they could become is rolled here, and so is everything else. */
+  C.TALENT = { mid: 69, wide: 9 };                                                       // you get rerolls, so one roll is not worth more than this
   C.prospect = function (r, bg) {
-    const t = C.shape(r, bg), pot = clamp(r.gauss(73, 9), 52, 97), level = clamp(r.gauss(42, 2.4), 36, 48);
+    const t = C.shape(r, bg), pot = clamp(r.gauss(C.TALENT.mid, C.TALENT.wide), 52, 97), level = clamp(r.gauss(42, 2.4), 36, 48);
     return { bg, t, pot, level, s: t.map(x => clamp(level + x * .8, 5, 95)) };
   };
   C.begin = function (W, { n, c, from }) {

@@ -68,7 +68,8 @@
 
 /* making a world */
 .build { height: 100%; display: grid; align-content: center; justify-items: center; gap: 8px; padding: 20px; text-align: center; } .build-year { font: 800 clamp(96px, 34vw, 210px)/.9 var(--display); font-variant-numeric: tabular-nums; } .build-line { min-height: 1.5em; font-size: 17px; font-weight: 600; } .build .track { width: min(340px, 80%); height: 8px; margin-top: 12px; } .build .track i { background: var(--red-lit); transition: none; }
-.new-note { display: flex; gap: 12px; align-items: baseline; max-width: 1060px; margin: 8px auto 0; font-size: 14px; line-height: 1.3; } .new-note b { flex: none; font: 800 24px/1 var(--display); } .band .name-input { margin-bottom: 2px; } .band .rolls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 1060px; margin: 14px auto 0; } .band .rolls .roll { width: 100%; }
+.band-foot > p .unknown { font-size: 21px; line-height: 1.3; } .band .rolls .roll:disabled { opacity: .6; }
+.new-note { display: grid; gap: 3px; align-content: start; max-width: 1060px; min-height: 124px; margin: 14px auto 0; font-size: 14px; line-height: 1.35; } .new-note q { margin-bottom: 4px; font: 800 20px/1.2 var(--display); quotes: '“' '”'; } .band .name-input { margin-bottom: 2px; } .band .rolls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 1060px; margin: 14px auto 0; } .band .rolls .roll { width: 100%; }
 
 .c-foot { display: grid; gap: 4px; padding: 10px 14px calc(4px + var(--bottom)); background: var(--s1); border-top: 1px solid var(--line); } .c-foot .cta { min-height: 54px; } .c-foot nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); } .c-foot .key { color: var(--dim); } .c-foot .key[aria-current] { color: var(--text); background: var(--s2); } .c-foot .ready { background: var(--gold); color: #14171b; } .c-foot:empty { display: none; } [data-mode=new] .c-foot { padding-bottom: calc(12px + var(--bottom)); }
 

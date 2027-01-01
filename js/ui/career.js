@@ -1,6 +1,6 @@
 /* Career mode's screens: a new fighter, the world being made, and the hub with its five tabs. Draws what js/career knows. */
 (function (MMA) {
-  const { el, $, icon, svg, clamp } = MMA, C = MMA.Career, KEY = 'text-mma-career-1', T = MMA.TIERS;
+  const { el, $, icon, svg, clamp } = MMA, C = MMA.Career, KEY = 'text-mma-career-1', DRAFT = 'text-mma-draft', ROLLS = 3, T = MMA.TIERS;
   const TABS = [['home', 'home', 'Career'], ['ranks', 'bars', 'Rankings'], ['events', 'ticket', 'Events'], ['world', 'globe', 'World'], ['you', 'person', 'Fighter']];
   let W = null, tab = 'home', mode = 'hub', draft = null, view = { org: null, page: 'news' }, play = null, unsaved = false;
 
@@ -40,7 +40,9 @@
   const btn = (text, onclick, cls = 'plain', k) => el('button', { type: 'button', class: cls, onclick, 'data-k': k || text }, text);
   const block = (title, ...kids) => el('section', { class: 'block' }, title ? el('h2', {}, title) : null, ...kids);
   const limits = p => Object.fromEntries(C.KEYS.map((k, i) => [k, Math.round(C.ceiling(p, i))]));
-  const crest = (p, o = {}) => MMA.crest(C.stats(p), Object.assign({ number: true, ghost: p.t && p.id === W.me ? limits(p) : null }, o));
+  /* Limits only show once you know how good you can get. */
+  const sure = p => p.ret || C.age(W, p) >= 27;
+  const crest = (p, o = {}) => MMA.crest(C.stats(p), Object.assign({ number: true, ghost: p.t && p.id === W.me && sure(p) ? limits(p) : null }, o));
   const ordinal = at => (at === 0 ? 'Champion' : `#${at}`);
   const link = p => (!p ? 'Unknown' : p.x ? el('span', {}, p.n) : el('button', { type: 'button', class: 'name-link', onclick: () => profile(p), 'data-k': 'p' + p.id }, p.n));
   /* How much career is left in the body. It only ever goes down. */
@@ -68,32 +70,45 @@
 
   /* ---------- a new fighter ---------- */
   const dice = () => new MMA.RNG(Math.random() * 2 ** 32);
+  /* Who you will be. The talent is rolled but never shown, and kept with the rolls you have left, so opening the page again changes nothing. */
+  const person = r => { const c = r.int(0, MMA.NATIONS.length - 1), a = MMA.NAMES[c]; return { n: `${r.pick(a.first)} ${r.pick(a.last)}`, c }; };
+  const keep = () => { try { if (draft) localStorage.setItem(DRAFT, JSON.stringify(draft)); else localStorage.removeItem(DRAFT); } catch (e) { /* this browser saves nothing */ } };
+  /* The coach watches whoever was just rolled. */
+  const listen = d => { d.says = C.coachSays(dice(), d.from, MMA.COACHES[d.coach], d.said); d.said = d.said.concat(d.says); return d; };
+  function kept() {
+    try {
+      const d = JSON.parse(localStorage.getItem(DRAFT)), f = d.from, ok = a => Array.isArray(a) && a.length === 8 && a.every(Number.isFinite);
+      if (!MMA.COACHES[d.coach] || !Array.isArray(d.says) || !d.says.length || ![...d.says, ...d.said].every(x => typeof x === 'string')) { d.coach = dice().int(0, MMA.COACHES.length - 1); d.said = []; listen(d); }
+      return typeof d.n === 'string' && MMA.NATIONS[d.c] && Number.isInteger(d.left) && d.left >= 0 && d.left <= ROLLS && MMA.BACKGROUNDS[f.bg] && ok(f.t) && ok(f.s) && Number.isFinite(f.pot) && Number.isFinite(f.level) ? d : null;
+    } catch (e) { return null; }
+  }
   function fresh() {
-    const r = dice(), c = r.int(0, MMA.NATIONS.length - 1), a = MMA.NAMES[c];
-    draft = { n: `${r.pick(a.first)} ${r.pick(a.last)}`, c, from: C.prospect(r, r.pick(Object.keys(MMA.BACKGROUNDS))) };
-    mode = 'new';
+    const r = dice();
+    draft = kept() || listen(Object.assign(person(r), { from: C.prospect(r, r.pick(Object.keys(MMA.BACKGROUNDS))), left: ROLLS, coach: r.int(0, MMA.COACHES.length - 1), said: [] }));
+    keep(); mode = 'new';
   }
   function newPane() {
-    const d = draft, art = el('div', { class: 'new-art' }), note = el('p', { class: 'new-note' });
+    const d = draft, coach = MMA.COACHES[d.coach], art = el('div', { class: 'new-art' }), note = el('div', { class: 'new-note', 'aria-live': 'polite' });
     const show = () => {
-      const s = Object.fromEntries(C.KEYS.map((k, i) => [k, Math.round(d.from.s[i])])), g = Object.fromEntries(C.KEYS.map((k, i) => [k, Math.round(clamp(d.from.pot + d.from.t[i], 5, 99))]));
-      art.replaceChildren(MMA.crest(s, { labels: true, number: true, ghost: g }));
-      note.replaceChildren(el('b', {}, `Potential ${Math.round(d.from.pot)}`), el('span', {}, 'The outline is how good they could become.'));
+      art.replaceChildren(MMA.crest(MMA.BACKGROUNDS[d.from.bg].typical, { labels: true }));          // what the style looks like, not what you are
+      note.replaceChildren(el('q', {}, d.says.join(' ')), el('span', {}, el('b', {}, coach.name), ` ${coach.about}`), el('span', {}, d.left === ROLLS ? 'Your talent is hidden, and coaches can be wrong.' : d.left ? 'New talent, and no way back to the old one.' : 'That was the last one. This is who you are.'));
+      roll.disabled = !d.left; roll.lastChild.textContent = d.left ? `Reroll talent (${d.left})` : 'No rerolls left';
       for (const x of list.children) x.classList.toggle('on', x.dataset.bg === d.from.bg);
+      keep();
     };
-    const name = el('input', { type: 'text', class: 'name-input', 'aria-label': 'Name', maxLength: 24, value: d.n, autocomplete: 'off', spellcheck: false, enterKeyHint: 'done', onkeydown: e => { if (e.key === 'Enter') name.blur(); }, oninput: () => { d.n = name.value; fit(); } });
+    const name = el('input', { type: 'text', class: 'name-input', 'aria-label': 'Name', maxLength: 24, value: d.n, autocomplete: 'off', spellcheck: false, enterKeyHint: 'done', onkeydown: e => { if (e.key === 'Enter') name.blur(); }, oninput: () => { d.n = name.value; fit(); keep(); } });
     const fit = () => name.style.setProperty('--wide', MMA.wide(name.value || 'Name'));
     const list = el('div', { class: 'styles', role: 'radiogroup', 'aria-label': 'Fighting style' }, ...Object.entries(MMA.BACKGROUNDS).map(([k, b]) => el('div', { class: 'style-row', 'data-bg': k }, el('label', {},
-      el('input', { type: 'radio', name: 'c-style', value: k, checked: k === d.from.bg, onchange: () => { const { pot, level } = d.from, t = C.shape(dice(), k); d.from = { bg: k, t, pot, level, s: t.map(x => clamp(level + x * .8, 5, 95)) }; show(); } }), MMA.crest(b.typical), el('span', {}, el('b', {}, b.name), el('small', {}, b.blurb.split('. ')[0] + '.'))))));
-    const from = el('select', { class: 'pick', 'aria-label': 'Nationality', onchange: e => { d.c = +e.target.value; } }, ...MMA.NATIONS.map((n, i) => el('option', { value: i, selected: i === d.c }, n.name)));
-    const roll = el('button', { type: 'button', class: 'roll', 'data-k': 'roll', onclick: () => { d.from = C.prospect(dice(), d.from.bg); show(); } }, icon('dice'), el('span', {}, 'New talent'));
-    const all = el('button', { type: 'button', class: 'roll', 'data-k': 'all', onclick: () => { fresh(); render(); } }, icon('dice'), el('span', {}, 'New person'));
+      el('input', { type: 'radio', name: 'c-style', value: k, checked: k === d.from.bg, onchange: () => { d.from = C.restyle(d.from, k); show(); } }), MMA.crest(b.typical), el('span', {}, el('b', {}, b.name), el('small', {}, b.blurb.split('. ')[0] + '.'))))));
+    const from = el('select', { class: 'pick', 'aria-label': 'Nationality', onchange: e => { d.c = +e.target.value; keep(); } }, ...MMA.NATIONS.map((n, i) => el('option', { value: i, selected: i === d.c }, n.name)));
+    const roll = el('button', { type: 'button', class: 'roll', 'data-k': 'roll', onclick: () => { if (!d.left) return; d.left--; d.from = C.prospect(dice(), d.from.bg); listen(d); show(); } }, icon('dice'), el('span', {}, ''));
+    const all = el('button', { type: 'button', class: 'roll', 'data-k': 'all', onclick: () => { Object.assign(d, person(dice())); keep(); render(false); } }, icon('dice'), el('span', {}, 'New name'));
     fit();
     return [el('header', { class: 'band' }, el('div', { class: 'band-in' }, el('div', { class: 'band-who' }, el('p', { class: 'band-date' }, '18 years old, no fights'), name, from), art), note, el('div', { class: 'rolls' }, roll, all)),
       el('div', { class: 'c-page' }, el('section', { class: 'block bring' }, el('p', {}, 'Started on another device?'), btn('Import career', pickFile)), block('Style', list)), show];
   }
   function start() {
-    const d = draft, name = d.n.trim() || 'Nobody Special', go = () => { C.begin(W, { n: name, c: d.c, from: d.from }); draft = null; mode = 'hub'; tab = 'home'; view = { org: null, page: 'news' }; save(); render(); };
+    const d = draft, name = d.n.trim() || 'Nobody Special', go = () => { C.begin(W, { n: name, c: d.c, from: d.from }); draft = null; keep(); mode = 'hub'; tab = 'home'; view = { org: null, page: 'news' }; save(); render(); };
     if (W && W.me == null) return go();
     /* the history of the sport, a year at a time */
     mode = 'build'; render();
@@ -118,7 +133,7 @@
     return el('header', { class: 'band' }, el('div', { class: 'band-in' }, el('div', { class: 'band-who' }, el('p', { class: 'band-date' }, p.ret ? `Retired in ${C.year(W, p.ret)}` : C.date(W)), MMA.bigName('h1', p.n),
       el('p', { class: 'band-line' }, `${bg(p)}, ${age(p, p.ret || W.week)}`), el('p', { class: 'band-rec' }, C.record(p)),
       el('p', { class: 'band-line' }, o ? `${p.of || at === 0 ? ordinal(at) + ' in ' : 'New in '}${o.name}` : p.ret ? C.verdict(W, p) : 'No contract')), crest(p, { labels: true })),
-      el('div', { class: 'band-foot' }, longevity(p), el('p', {}, el('b', {}, 'Potential'), el('span', {}, String(Math.round(p.pot))))));
+      el('div', { class: 'band-foot' }, longevity(p), el('p', {}, el('b', {}, 'Potential'), el('span', { class: C.known(W, p) ? '' : 'unknown' }, C.scoutText(W, p)))));
   }
 
   function fightCard(b) {
@@ -164,7 +179,7 @@
   function training(p) {
     const my = W.my, s = C.stats(p), lim = limits(p), set = (k, v) => { my[k] = v; done(); }, hurt = C.hurtNow(W), g = MMA.GYMS[my.gym];
     return block('Training', hurt.length ? el('p', { class: 'warn' }, `Hurt: ${hurt.map(h => `${h.name.replace(/^./, c => c.toLowerCase())}, ${weeks(h.until - W.week)}`).join('; ')}. You learn about half as fast.`) : null,
-      el('div', { class: 'focus', role: 'group', 'aria-label': 'What to work on' }, ...[[-1, 'Everything', ''], ...MMA.STATS.map((x, i) => [i, x.label, `${s[x.key]}`])].map(([i, name, v]) => el('button', { type: 'button', 'aria-pressed': String(my.focus === i), 'data-k': 'f' + i, 'aria-label': i < 0 ? 'Work on everything' : `Work on ${name}, now ${v}, limit ${lim[C.KEYS[i]]}`, onclick: () => set('focus', i) }, el('span', {}, name), v ? el('b', {}, v) : null))),
+      el('div', { class: 'focus', role: 'group', 'aria-label': 'What to work on' }, ...[[-1, 'Everything', ''], ...MMA.STATS.map((x, i) => [i, x.label, `${s[x.key]}`])].map(([i, name, v]) => el('button', { type: 'button', 'aria-pressed': String(my.focus === i), 'data-k': 'f' + i, 'aria-label': i < 0 ? 'Work on everything' : `Work on ${name}, now ${v}, ${sure(p) ? `limit ${lim[C.KEYS[i]]}` : 'limit not known yet'}`, onclick: () => set('focus', i) }, el('span', {}, name), v ? el('b', {}, v) : null))),
       el('div', { class: 'seg', role: 'group', 'aria-label': 'How hard' }, ...Object.entries(MMA.TRAINING).map(([k, t]) => el('button', { type: 'button', 'aria-pressed': String(my.level === k), 'data-k': k, onclick: () => set('level', k) }, t.name))),
       el('p', { class: 'note' }, { light: 'Slow progress, but easy on the body.', normal: 'Steady progress at a normal cost.', hard: 'Learns fastest. More injuries, and it uses up your longevity.' }[my.level]),
       el('button', { type: 'button', class: 'line-btn', onclick: gyms, 'data-k': 'gym' }, el('span', {}, el('b', {}, g.name), el('small', {}, `${g.fee ? `${money(g.fee)} a week` : 'Free'}. You have ${money(my.cash)}.`)), icon('next')));
@@ -284,7 +299,7 @@
 
   /* ---------- fighters ---------- */
   function bars(p) {
-    const s = C.stats(p), lim = p.t ? limits(p) : null, show = p.id === W.me;
+    const s = C.stats(p), lim = p.t ? limits(p) : null, show = p.id === W.me && sure(p);
     return el('div', { class: 'levels' }, ...MMA.STATS.map(x => el('div', { class: 'level' }, el('span', {}, x.label), el('div', { class: 'track' }, el('i', { style: `width:${s[x.key]}%` }), show && lim ? el('u', { style: `left:${lim[x.key]}%` }) : null), el('b', {}, String(s[x.key])))));
   }
   function log(p) {
@@ -296,15 +311,15 @@
   function chart(p) {
     const d = W.my && W.my.line;
     if (!d || d.length < 3) return '';
-    const a = d[0][0], b = d[d.length - 1][0], lo = Math.floor(Math.min(...d.map(x => x[1])) / 10) * 10, hi = Math.ceil(Math.max(...d.map(x => x[1]), p.pot) / 10) * 10, X = w => 26 + 288 * (w - a) / (b - a), Y = v => 104 - 94 * (v - lo) / (hi - lo);
+    const a = d[0][0], b = d[d.length - 1][0], lo = Math.floor(Math.min(...d.map(x => x[1])) / 10) * 10, hi = Math.ceil(Math.max(...d.map(x => x[1]), sure(p) ? p.pot : 0) / 10) * 10, X = w => 26 + 288 * (w - a) / (b - a), Y = v => 104 - 94 * (v - lo) / (hi - lo);
     const t = (x, y, s, anchor) => { const n = svg('text', { x, y, 'text-anchor': anchor || 'start' }); n.textContent = s; return n; };
     return block('Overall through the years', svg('svg', { viewBox: '0 0 320 124', class: 'graph', role: 'img', 'aria-label': `Overall went from ${d[0][1]} to ${d[d.length - 1][1]}` }, ...[lo, (lo + hi) / 2, hi].flatMap(v => [svg('path', { d: `M26 ${Y(v)}H314`, class: 'grid' }), t(20, Y(v) + 4, String(v), 'end')]),
-      svg('path', { d: `M26 ${Y(p.pot)}H314`, class: 'pot' }), svg('path', { d: 'M' + d.map(x => `${X(x[0]).toFixed(1)} ${Y(x[1]).toFixed(1)}`).join('L'), class: 'run' }), t(26, 121, `Age ${Math.floor(C.age(W, p, a))}`), t(314, 121, `Age ${Math.floor(C.age(W, p, b))}`, 'end')), el('p', { class: 'note' }, 'The dashed line is your potential.'));
+      ...(sure(p) ? [svg('path', { d: `M26 ${Y(p.pot)}H314`, class: 'pot' })] : []), svg('path', { d: 'M' + d.map(x => `${X(x[0]).toFixed(1)} ${Y(x[1]).toFixed(1)}`).join('L'), class: 'run' }), t(26, 121, `Age ${Math.floor(C.age(W, p, a))}`), t(314, 121, `Age ${Math.floor(C.age(W, p, b))}`, 'end')), sure(p) ? el('p', { class: 'note' }, 'The dashed line is your potential.') : null);
   }
   const WEAR = { 'chin.legs': 'Legs take kicks worse', 'strike.power': 'Less power in the hands', 'grapple.drive': 'Weaker drive', 'chin.skin': 'Scar tissue, cuts easily', 'chin.jaw': 'Punch resistance is fading' };
   function youPane(p) {
     const my = W.my, wear = Object.entries(my.wear).filter(([, v]) => v >= 1), past = C.pastPrime(W, p);
-    return [el('div', { class: 'col' }, block('Abilities', bars(p), el('p', { class: 'note' }, 'The mark on each bar is your limit. Working on one thing for long enough moves its limit up.')), block('Body', longevity(p), facts([['Shape', p.ret ? 'Retired' : past ? 'Past your best years. The body is slowing down.' : age(p) < 27 ? 'Still growing' : 'In your best years'], ['Injuries', C.hurtNow(W).map(h => `${h.name}, ${weeks(h.until - W.week)}`).join(', ') || 'None'], wear.length && ['Lasting damage', wear.map(([k, v]) => `${WEAR[k]} (−${Math.round(v)})`).join(', ')]])),
+    return [el('div', { class: 'col' }, block('Abilities', bars(p), el('p', { class: 'note' }, sure(p) ? 'The mark on each bar is your limit. Working on one thing for long enough moves its limit up.' : 'You do not know your limits yet. Every fight tells you more, and by 27 you will know. Working on one thing for long enough moves its limit up.')), block('Body', longevity(p), facts([['Shape', p.ret ? 'Retired' : past ? 'Past your best years. The body is slowing down.' : age(p) < 27 ? 'Still growing' : 'In your best years'], ['Injuries', C.hurtNow(W).map(h => `${h.name}, ${weeks(h.until - W.week)}`).join(', ') || 'None'], wear.length && ['Lasting damage', wear.map(([k, v]) => `${WEAR[k]} (−${Math.round(v)})`).join(', ')]])),
       block('Career', facts([['Finishes', `${p.ko} by knockout, ${p.sb} by submission`], ['Titles', p.tt ? `${p.tt} won, ${p.df} defenses` : 'None yet'], ['Money', `${money(my.cash)} now, ${money(my.earned)} earned`], ['From', MMA.NATIONS[p.c].name]]), p.ret ? null : btn('Retire', () => ask('Retire for good?', `${p.n} will never fight again. The world goes on, and you can start over in it at 18.`, 'Retire', () => { C.end(W, 'You walked away on your own terms.'); tab = 'home'; done(true); }))), p.ret ? '' : chart(p)),
     el('div', { class: 'col' }, transfer(), block('Fights', log(p)))];
   }
