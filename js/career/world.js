@@ -132,10 +132,12 @@
     if (open <= 0) return;
     if (o.tier === 1) {
       const back = W.free.map(id => W.people[id]).filter(p => p.id !== W.me && p.was <= 2 && p.st > -4 && C.age(W, p) < 31);
-      while (open-- > 0) C.join(W, back.length && r.chance(.3) ? back.pop() : C.birth(W, { age: r.weighted([[18, 4], [19, 3], [20, 2.5], [21, 2], [22, 1.2], [24, .6]]) + r.next() }), o);
+      const taste = C.taste(W, o), again = taste === MMA.TASTES.chances ? .5 : .3, home = taste === MMA.TASTES.home ? MMA.NATIONS.findIndex(n => n.name === o.nation) : -1;
+      while (open-- > 0) C.join(W, back.length && r.chance(again) ? back.pop() : C.birth(W, { c: home >= 0 && r.chance(.7) ? home : null, age: r.weighted([[18, 4], [19, 3], [20, 2.5], [21, 2], [22, 1.2], [24, .6]]) + r.next() }), o);
       return;
     }
-    const pool = [], eye = (p, x) => pool.push([p, p.elo + 22 * clamp(p.st, 0, 7) + (28 - C.age(W, p)) * 7 - Math.max(0, C.age(W, p) - 31) * 18 + C.ovr(p) * 4 + x + r.gauss(0, 35)]);
+    /* results, form, skill, age, what their scouts believe, and what this organization is looking for */
+    const pool = [], eye = (p, x) => pool.push([p, p.elo + 22 * clamp(p.st, 0, 7) + (28 - C.age(W, p)) * 4 - Math.max(0, C.age(W, p) - 31) * 18 + C.ovr(p) * 4 + 4 * C.future(W, o, p) + 4 * C.like(W, o, p) + x + r.gauss(0, 35)]);
     for (const q of W.orgs) {
       const step = o.tier - q.tier;
       if (step < 1 || step > 2) continue;

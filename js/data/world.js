@@ -55,6 +55,16 @@
     deep: { name: 'Sink or swim', blurb: 'Win twice and you get somebody better, ready or not.', rank: 1.3, gap: 2.6, even: 1.4, build: .1, draw: .7, action: .8, deep: true, keep: .4 }
   };
 
+  /* What an organization looks for when it signs people. like() in matchmaker.js says how much they want somebody. */
+  MMA.TASTES = {
+    talent: { name: 'Young talent', blurb: 'Signs on potential, even when the record is thin.' },
+    winners: { name: 'Proven winners', blurb: 'Wants a great record and a long winning streak.' },
+    names: { name: 'Big names', blurb: 'Signs whoever sells tickets.' },
+    finishers: { name: 'Finishers', blurb: 'Wants knockouts and submissions, not decisions.' },
+    home: { name: 'Home crowd', blurb: 'Looks for fighters from its own country first.' },
+    chances: { name: 'Second chances', blurb: 'Takes veterans and fighters others have let go.' }
+  };
+
   /* A better gym costs more every week and teaches faster. */
   MMA.GYMS = [
     { name: 'Garage gym', fee: 0, pace: .86 }, { name: 'Local gym', fee: 30, pace: .96 }, { name: 'Fight team', fee: 260, pace: 1.06 },

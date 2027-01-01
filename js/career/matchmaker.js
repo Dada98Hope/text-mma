@@ -7,6 +7,29 @@
   const NEED = [0, 62, 66, 70, 75, 80, 86];                 // potential that makes somebody a prospect, by tier
   C.booker = (W, o) => MMA.BOOKERS[KEYS[(o.id * 7 + W.seed) % KEYS.length]];
 
+  /* ---------- who they want to sign ---------- */
+  const WANT = Object.keys(MMA.TASTES), tasteOf = (W, o) => WANT[(o.id * 5 + Math.floor(W.seed / 7)) % (o.tier === 6 ? 4 : WANT.length)];      // the best of the world does not need the last two
+  C.taste = (W, o) => MMA.TASTES[tasteOf(W, o)];
+  /* How much they believe in somebody's future: about 0 for what their level needs, and it stops mattering at 28. */
+  C.future = (W, o, p) => clamp(C.guess(W, o, p) - NEED[o.tier], -14, 18) * clamp((28 - C.age(W, p)) / 8, 0, 1);
+  /* How well somebody fits what they look for, from about -30 to 60. */
+  C.like = function (W, o, p) {
+    const n = p.w + p.l + p.d, age = C.age(W, p);
+    switch (tasteOf(W, o)) {
+      case 'talent': return clamp(4.5 * C.future(W, o, p), -40, 60);
+      case 'winners': return clamp(4 * clamp(p.st, -3, 6) + 220 * ((p.w + 2) / (n + 3) - .68), -40, 60);
+      case 'names': return clamp(1.6 * (C.draw(p) - 45), -40, 60);
+      case 'finishers': return p.w < 2 ? 0 : clamp(110 * ((p.ko + p.sb) / p.w - .55), -30, 50);
+      case 'home': return MMA.NATIONS[p.c].name === o.nation ? 60 : -12;
+      default: return p.org == null ? 60 : age > 30 ? 30 : p.l >= p.w * .6 ? 15 : -5;
+    }
+  };
+  /* Why an offer came, in their words. Empty when it was nothing special. */
+  C.pitch = function (W, o, p) {
+    if (C.like(W, o, p) < (tasteOf(W, o) === 'chances' ? 25 : 12)) return '';
+    return { talent: 'Their scouts see a future in you.', winners: 'They like your record.', names: 'They know you sell tickets.', finishers: 'They love how you finish fights.', home: `They want somebody from ${o.nation}.`, chances: 'They think you deserve another chance.' }[tasteOf(W, o)];
+  };
+
   /* How many tickets somebody sells, 0 to 100: winning, finishing, titles and a name. */
   C.draw = p => clamp(9 * clamp(p.st, 0, 6) + 30 * (p.ko + p.sb) / Math.max(5, p.w) + 7 * Math.min(p.tt, 3) + 5 * Math.min(p.df, 4) + (p.elo - 1000) / 10 + (p.foty ? 10 : 0), 0, 100);
 
@@ -14,9 +37,9 @@
   C.view = function (W, o) {
     const order = C.ranking(W, o), v = { W, o, b: C.booker(W, o), order, info: new Map() };
     order.forEach((p, at) => {
-      const [lo, hi] = C.scout(W, p), age = C.age(W, p);
+      const age = C.age(W, p);
       v.info.set(p.id, { at, draw: C.draw(p), wins: p.st > 0, slide: p.st <= -2, finisher: p.w > 2 && (p.ko + p.sb) / p.w > .6,
-        prospect: age < 26 && (lo + hi) / 2 >= NEED[o.tier] && p.l <= 1 + p.w / 3 && p.st >= 0 && p.id !== o.champ, veteran: age > 31 && p.w + p.l > 14 });
+        prospect: age < 26 && C.guess(W, o, p) >= NEED[o.tier] && p.l <= 1 + p.w / 3 && p.st >= 0 && p.id !== o.champ, veteran: age > 31 && p.w + p.l > 14 });
     });
     const c = o.champ == null ? null : W.people[o.champ], near = o.champ == null || (W.week - o.lastTitle > 6 && c.out < W.week + 12 && !c.bk);
     v.line = C.contenders(v);
@@ -90,8 +113,8 @@
   C.review = function (W, o, p, at, x = p) {
     const run = x.run || '';
     if (p.id === o.champ || !run.endsWith('L')) return '';
-    const B = C.booker(W, o), n = run.length, won = run.split('W').length - 1, lost = run.split('L').length - 1, row = n - run.replace(/L+$/, '').length, [lo, hi] = C.scout(W, p);
-    const liked = (C.draw(x) * B.draw >= 45 || again(o, x) || (B.build >= 1 && C.age(W, p) < 24 && (lo + hi) / 2 >= NEED[o.tier])) ? 1 : 0;
+    const B = C.booker(W, o), n = run.length, won = run.split('W').length - 1, lost = run.split('L').length - 1, row = n - run.replace(/L+$/, '').length;
+    const liked = (C.draw(x) * B.draw >= 45 || again(o, x) || (B.build >= 1 && C.age(W, p) < 24 && C.guess(W, o, p) >= NEED[o.tier])) ? 1 : 0;
     if (row >= 3 + liked || (row >= 2 && x.st <= -4) || (row >= 2 + liked && at > B.keep)) return `${row} losses in a row`;
     if (n >= 4 && !liked && lost >= 3 && lost >= won * 3) return won ? `winning only ${won} of the last ${n}` : `no wins in ${n} fights`;
     if (n >= 6 && lost >= 4 && at > B.keep - .2) return `${lost} losses in the last ${n}`;

@@ -1,6 +1,13 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.5.0', date: 'January 2027', title: 'Scouts and tastes', parts: [
+      ['Organizations', [
+        'Every organization now has its own taste in signings: young talent, proven winners, big names, finishers, fighters from home, or second chances. You see it on every contract offer and on the page of each organization.',
+        'Potential now counts when they sign somebody, but their scouts only have an estimate. They can be far off about the young, and the bigger organizations are right more often.',
+        'Matchmakers no longer know your real potential either. They go by what their own scouts think.'
+      ]]
+    ] },
     { v: '1.4.3', date: 'January 2027', title: 'In form', parts: [
       ['Career', ['Rankings show the last five fights next to every record. Green is a win, red is a loss, grey is a draw, and the newest is on the right.']]
     ] },

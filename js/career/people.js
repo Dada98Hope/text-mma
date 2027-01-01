@@ -50,14 +50,23 @@
     if (age > 30) p.lon = Math.max(0, p.lon - (1.6 + .5 * (age - 30)) * years); p.lon = Math.round(p.lon * 100) / 100;
     if (C.ovr(p) > AVG(p.pk)) p.pk = p.s.map(x => Math.round(x));
   };
-  /* What people can tell about someone's potential. Scouts are less sure the younger a fighter is. */
+  /* What you can read about someone else's potential. Less sure the younger a fighter is. */
   C.scout = function (W, p) {
     const pot = Math.round(p.pot);
     if (p.id === W.me || p.ret || !p.s || C.age(W, p) > 27) return [pot, pot];
     const off = Math.round((27 - C.age(W, p)) * .7) + 1, lean = (p.id * 7919 % 100) / 100;
     return [Math.max(Math.round(C.ovr(p)), Math.round(pot - off * 2 * lean)), Math.min(99, Math.round(pot + off * 2 * (1 - lean)))];
   };
-  /* Your own talent is a secret when you start, even to you. Every fight and every year tells you more, and at 27 you know. Matchmakers use scout(). */
+  /*
+   * What the scouts of one organization believe somebody's potential is. Nobody knows the real number: every organization has its own opinion, sticks
+   * to it, and can be far off about the young. Bigger organizations have better scouts, and the older a fighter gets, the closer everybody is.
+   */
+  C.guess = function (W, o, p) {
+    const h = n => { let x = Math.imul(p.id * 73856093 ^ o.id * 19349663 ^ W.seed ^ n, 0x45d9f3b); x = Math.imul(x ^ x >>> 15, 0x2c1b3c6d); return ((x ^ x >>> 13) >>> 0) / 4294967296; };
+    const miss = clamp(h(1) + h(2) + h(3) + h(4) - 2, -1.4, 1.4) * 1.73, sure = clamp((C.age(W, p) - 18) / 10, 0, 1);
+    return Math.round(clamp(p.pot + miss * (8 - 6.5 * sure) * (1.3 - .09 * o.tier), C.ovr(p), 99));
+  };
+  /* Your own talent is a secret when you start, even to you. Every fight and every year tells you more, and at 27 you know. */
   C.known = function (W, p) {
     if (p.id !== W.me || p.ret || C.age(W, p) >= 27) return p.id === W.me ? [Math.round(p.pot), Math.round(p.pot)] : C.scout(W, p);
     const pot = Math.round(p.pot), n = p.w + p.l + p.d, off = clamp(Math.round(10.5 - n * .25 - (C.age(W, p) - 18) * .5), 1, 10), lean = (p.id * 7919 % 100) / 100;

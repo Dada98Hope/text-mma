@@ -43,6 +43,18 @@ function sound(W, at) {
   }
   for (const f of W.fights) if (!W.people[f[1]] || !W.people[f[2]] || !C.org(W, f[6])) { bad('fight with nobody', `${at} ${f}`); break; }
 }
+/* Who gets signed while the world is watched, by what the organization looks for. */
+const signed = [], join = C.join;
+C.join = (W, p, o) => { if (book.on && o.tier > 1 && p.id !== W.me) signed.push({ taste: C.taste(W, o).name, age: C.age(W, p), up: C.guess(W, o, p) - C.ovr(p), home: MMA.NATIONS[p.c].name === o.nation ? 1 : 0, fin: p.w ? (p.ko + p.sb) / p.w : .5, draw: C.draw(p), win: p.w / Math.max(1, p.w + p.l), old: p.org == null || C.age(W, p) > 30 ? 1 : 0 }); return join(W, p, o); };
+/* Scouts: an opinion that stays the same, misses in both directions, and gets better with age and with the size of the organization. */
+const guesses = [];
+function scouts(W) {
+  for (const o of W.orgs) if (!C.taste(W, o) || (o.tier === 6 && /Home|Second/.test(C.taste(W, o).name))) bad('taste', o.name);
+  for (const p of Object.values(W.people)) if (p.s && !p.ret) for (const o of W.orgs) {
+    const g = C.guess(W, o, p); if (g !== C.guess(W, o, p) || g < Math.floor(C.ovr(p)) || g > 99) bad('scouts', `${o.name} ${p.n} ${g}`);
+    if (p.pot > C.ovr(p) + 15 && p.pot < 85) guesses.push([g - p.pot, C.age(W, p), o.tier]);
+  }
+}
 let files = 0;
 const at0 = W => `world ${W.seed}`;
 const kinds = {}, tally = k => { kinds[k] = (kinds[k] || 0) + 1; };
@@ -155,7 +167,7 @@ function coaches() {
 }
 function run(i, sum) {
   const W = make(i * 31 + 7), at = `world ${W.seed}`;
-  sound(W, at); sum.years.push(W.years.length);
+  sound(W, at); scouts(W); sum.years.push(W.years.length);
   if (W.years.length < 35 || W.years.length > 55 || C.year(W) !== 2027) bad('history length', `${at} ${W.years.length}`);
   for (let t = 1; t <= 6; t++) sum.tiers[t].push(avg(W.orgs.filter(o => o.tier === t).flatMap(o => o.m.map(id => C.ovr(W.people[id])))));
   for (const p of Object.values(W.people)) if (p.drop) sum.drop.push(p.drop);
@@ -169,12 +181,13 @@ function run(i, sum) {
   sum.size.push(C.pack(W).length);
 }
 const blank = () => ({ years: [], drop: [], careers: [], size: [], fights: [], kinds: {}, tiers: [0, [], [], [], [], [], []] });
-if (!isMainThread) { const sum = blank(); if (!workerData) coaches(); for (let i = workerData; i < WORLDS; i += PARTS) run(i, sum); sum.fights = book.all; sum.kinds = kinds; sum.files = files; sum.events = sum0; parentPort.postMessage({ sum, problems }); }
+if (!isMainThread) { const sum = blank(); if (!workerData) coaches(); for (let i = workerData; i < WORLDS; i += PARTS) run(i, sum); sum.fights = book.all; sum.signed = signed; const off = f => { const q = guesses.filter(f).map(g => g[0]); return [q.length, q.reduce((n, x) => n + x, 0), q.reduce((n, x) => n + Math.abs(x), 0), q.filter(x => Math.abs(x) < .6).length]; }; sum.guess = { young: off(g => g[1] < 21), grown: off(g => g[1] > 25), small: off(g => g[1] < 21 && g[2] < 3), big: off(g => g[1] < 21 && g[2] > 4) }; sum.kinds = kinds; sum.files = files; sum.events = sum0; parentPort.postMessage({ sum, problems }); }
 else {
   const all = blank(); let left = PARTS;
   for (let p = 0; p < PARTS; p++) new Worker(__filename, { workerData: p }).on('error', e => { console.error(e); process.exit(1); }).on('message', m => {
     for (const k in m.problems) (problems[k] = problems[k] || []).push(...m.problems[k]);
     for (const k of ['years', 'drop', 'careers', 'size', 'fights']) all[k].push(...m.sum[k]);
+    (all.signed = all.signed || []).push(...m.sum.signed); all.guess = all.guess || {}; for (const k in m.sum.guess) all.guess[k] = m.sum.guess[k].map((x, n) => x + ((all.guess[k] || [])[n] || 0));
     for (let t = 1; t <= 6; t++) all.tiers[t].push(...m.sum.tiers[t]);
     all.files = (all.files || 0) + m.sum.files;
     for (const k in m.sum.kinds) all.kinds[k] = (all.kinds[k] || 0) + m.sum.kinds[k];
@@ -194,6 +207,12 @@ else {
     const part = (a, f) => a.filter(f).length / a.length, fights = all.fights.filter(f => !f.title), safe = s => avg(fights.filter(f => f.safe != null && f.style === s).map(f => f.safe));
     const M = { gap: avg(fights.map(f => f.gap)), contender: part(all.fights.filter(f => f.title), f => f.at <= 5), again: part(fights, f => f.again), clash: part(fights.filter(f => f.hot), f => f.cold), star: safe('Star builder'), deep: safe('Sink or swim') };
     if (M.gap > .2 || M.contender < .85 || M.again > .01 || M.clash > .12 || M.star < M.deep + .04) bad('matchmaking', JSON.stringify(M));
+    /* signings: every taste gets more of what it looks for than the others do */
+    const G = Object.fromEntries(Object.entries(all.guess).map(([k, [n, sum, abs, exact]]) => [k, { lean: sum / n, off: abs / n, exact: exact / n }]));
+    if (Math.abs(G.young.lean) > 1 || G.young.off < 3 || G.young.off > 8 || G.young.exact > .2 || G.grown.off > G.young.off * .6 || G.big.off > G.small.off * .85) bad('scouts', JSON.stringify(G));
+    const want = { 'Young talent': 'up', 'Proven winners': 'win', 'Big names': 'draw', Finishers: 'fin', 'Home crowd': 'home', 'Second chances': 'old' }, told = [];
+    for (const [t, k] of Object.entries(want)) { const a = avg(all.signed.filter(x => x.taste === t).map(x => x[k])), b = avg(all.signed.filter(x => x.taste !== t).map(x => x[k])); told.push(`${t} ${a.toFixed(2)} against ${b.toFixed(2)}`); if (!(a > b * 1.04)) bad('a taste that changes nothing', told[told.length - 1]); }
+    console.log(`Signings: ${all.signed.length}. ${told.join(', ')}. Scouts miss by ${G.young.off.toFixed(1)} under 21 and ${G.grown.off.toFixed(1)} over 25; small organizations ${G.small.off.toFixed(1)}, big ones ${G.big.off.toFixed(1)}.`);
     const never = ['Title shot', 'Title defense', 'For the vacant title', 'Title eliminator', 'Their prospect', 'Building you up', 'Loser leaves', 'Step up', 'Way back', 'Defend your place', 'Crowd pleaser', 'Ranking fight', 'Short notice', 'Rematch'].filter(k => !all.kinds[k]);
     if (never.length) bad('kinds of offers never made', never.join());
     console.log(`Matchmaking: ${all.fights.length} bookings, ${(M.contender * 100).toFixed(0)}% of title fights with a top contender, prospects expected to win ${(M.star * 100).toFixed(0)}% for star builders and ${(M.deep * 100).toFixed(0)}% for sink or swim.`, Object.entries(all.kinds).sort((a, b) => b[1] - a[1]).map(x => x.join(' ')).join(', '));

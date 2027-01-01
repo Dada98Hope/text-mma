@@ -132,8 +132,9 @@
       const elos = x.m.map(id => W.people[id].elo).sort((a, b) => a - b), bar = elos[Math.floor(elos.length * [0, 0, .6, .65, .7, .75, .85][x.tier])] || 1000;
       /* a streak gets you watched, but you also have to be good enough to belong there */
       const able = x.m.map(id => C.ovr(W.people[id])).sort((a, b) => a - b), level = able[Math.floor(able.length * ABLE[x.tier])] || 0;
-      if (C.ovr(p) < level - 1) continue;
-      const want = (p.elo - bar) + 8 * (C.ovr(p) - level) + 16 * clamp(p.st, -3, 5) + (o && o.champ === p.id ? 60 : 0) + (28 - C.age(W, p)) * 2 - (o && x.tier === now + 2 ? 40 : 0);
+      const future = C.future(W, x, p), like = C.like(W, x, p);
+      if (C.ovr(p) < level - 1 - clamp(future / 6, 0, 2)) continue;                     // a little early is fine for somebody they believe in
+      const want = (p.elo - bar) + 8 * (C.ovr(p) - level) + 16 * clamp(p.st, -3, 5) + (o && o.champ === p.id ? 60 : 0) + 1.5 * future + .8 * like - (o && x.tier === now + 2 ? 40 : 0);
       if (want > -15 && r.chance(MMA.sigmoid(want / 45) * (loose ? .9 : .45))) my.deals.push({ org: x.id, pay: Math.round(x.pay * r.range(.9, 1.3) * 100) / 100, until: W.week + 10 });
     }
     /* somebody local always has a spot */
