@@ -44,7 +44,13 @@
   const sure = p => p.ret || C.age(W, p) >= 27;
   const crest = (p, o = {}) => MMA.crest(C.stats(p), Object.assign({ number: true, ghost: p.t && p.id === W.me && sure(p) ? limits(p) : null }, o));
   const ordinal = at => (at === 0 ? 'Champion' : `#${at}`);
-  const link = p => (!p ? 'Unknown' : p.x ? el('span', {}, p.n) : el('button', { type: 'button', class: 'name-link', onclick: () => profile(p), 'data-k': 'p' + p.id }, p.n));
+  const link = (p, rank) => (!p ? 'Unknown' : p.x ? el('span', {}, p.n) : el('button', { type: 'button', class: 'name-link', onclick: () => profile(p), 'data-k': 'p' + p.id }, MMA.rank(rank), p.n));
+  const tag = p => C.rankTag(W, p), rk = p => MMA.rank(tag(p)), isNew = p => (tag(p) ? '' : 'New here');
+  /* The titles somebody has held: where, when, and how often they defended each. */
+  const belts = p => el('ul', { class: 'belts' }, ...C.titles(W, p).map(t => el('li', { class: t.to == null ? 'now' : '' },
+    el('span', {}, el('button', { type: 'button', class: 'name-link', onclick: () => club(t.org), 'data-k': `belt${t.org.id}.${t.from}` }, t.org.name), el('small', {}, `Tier ${t.org.tier}, ${T[t.org.tier].name.toLowerCase()}`)),
+    el('span', {}, el('b', {}, t.df ? `Defended ${t.df === 1 ? 'once' : t.df === 2 ? 'twice' : `${t.df} times`}` : t.to == null ? 'No defense yet' : 'Never defended'), el('small', {}, t.to == null ? `Since ${C.date(W, t.from)}` : `${C.date(W, t.from)} to ${C.date(W, t.to)}`)))));
+  const titleCount = p => { const t = C.titles(W, p), d = t.reduce((n, x) => n + x.df, 0); return t.length ? `${t.length} won, ${d} defense${d === 1 ? '' : 's'}` : ''; };
   /* How much career is left in the body. It only ever goes down. */
   const longevity = (p, label = 'Career longevity') => {
     const v = Math.round(p.lon);
@@ -130,14 +136,14 @@
   /* ---------- the hub ---------- */
   function band(p) {
     const o = C.orgOf(W, p), at = o && C.rank(W, p);
-    return el('header', { class: 'band' }, el('div', { class: 'band-in' }, el('div', { class: 'band-who' }, el('p', { class: 'band-date' }, p.ret ? `Retired in ${C.year(W, p.ret)}` : C.date(W)), MMA.bigName('h1', p.n),
+    return el('header', { class: 'band' }, el('div', { class: 'band-in' }, el('div', { class: 'band-who' }, el('p', { class: 'band-date' }, p.ret ? `Retired in ${C.year(W, p.ret)}` : C.date(W)), MMA.bigName('h1', p.n, tag(p)),
       el('p', { class: 'band-line' }, `${bg(p)}, ${age(p, p.ret || W.week)}`), el('p', { class: 'band-rec' }, C.record(p)),
       el('p', { class: 'band-line' }, o ? `${p.of || at === 0 ? ordinal(at) + ' in ' : 'New in '}${o.name}` : p.ret ? C.verdict(W, p) : 'No contract')), crest(p, { labels: true })),
       el('div', { class: 'band-foot' }, longevity(p), el('p', {}, el('b', {}, 'Potential'), el('span', { class: C.known(W, p) ? '' : 'unknown' }, C.scoutText(W, p)))));
   }
 
   function fightCard(b) {
-    const p = C.me(W), foe = W.people[b.foe], o = C.org(W, b.org), left = b.week - W.week, two = b.red ? [p, foe] : [foe, p], half = (x, i) => el('div', { class: `half ${i ? 'blue' : 'red'}` }, MMA.bigName('p', x.n), el('p', {}, `${bg(x)}, ${C.record(x)}`), el('p', {}, o.champ === x.id ? 'Champion' : `${ordinal(C.rank(W, x))}, overall ${ovr(x)}`));
+    const p = C.me(W), foe = W.people[b.foe], o = C.org(W, b.org), left = b.week - W.week, two = b.red ? [p, foe] : [foe, p], half = (x, i) => el('div', { class: `half ${i ? 'blue' : 'red'}` }, MMA.bigName('p', x.n, tag(x)), el('p', {}, `${bg(x)}, ${C.record(x)}`), el('p', {}, `Overall ${ovr(x)}`));
     return el('section', { class: 'bill' }, el('div', { class: 'bill-sides' }, half(two[0], 0), half(two[1], 1), el('span', { class: 'vs', 'aria-hidden': 'true' }, 'VS')),
       el('div', { class: 'bill-foot' }, el('div', {}, el('b', {}, `${o.name} ${b.ev}`), el('p', {}, `${b.title ? 'For the title. ' : ''}${left <= 0 ? 'Fight week is here' : `${C.date(W, b.week)}, ${weeks(left)} away`}`), el('p', {}, `${money(b.pay)}, and the same again if you win`), job() ? el('p', { class: 'warn' }, job()) : null),
         onCard(o, b),
@@ -156,7 +162,7 @@
     const o = C.orgOf(W, C.me(W)), my = W.my;
     return block(my.offers.length > 1 ? 'They let you choose' : 'They want you to fight', mood(), el('div', { class: 'offers' }, ...my.offers.map(x => {
       const foe = W.people[x.foe], left = x.week - W.week, no = () => { C.refuse(W, x); done(); };
-      return el('article', { class: 'offer' + (x.title ? ' gold' : '') }, el('p', { class: 'kind' }, KIND[x.kind] || x.kind), el('h3', {}, link(foe)), el('p', {}, `${o.champ === foe.id ? 'Champion' : ordinal(C.rank(W, foe))}, ${C.record(foe)}, ${bg(foe)}, ${age(foe)}`),
+      return el('article', { class: 'offer' + (x.title ? ' gold' : '') }, el('p', { class: 'kind' }, KIND[x.kind] || x.kind), el('h3', {}, link(foe, tag(foe))), el('p', {}, [isNew(foe), C.record(foe), bg(foe), age(foe)].filter(Boolean).join(', ')),
         el('p', {}, `Overall ${ovr(foe)}. At ${o.name} ${o.ev + (x.week > o.next ? 1 : 0)}, in ${weeks(left)}.`), x.why ? el('p', { class: 'why' }, x.why) : null, el('p', { class: 'pay' }, el('b', {}, money(x.pay)), ', and the same again if you win'),
         el('div', { class: 'offer-do' }, btn('Turn it down', () => (!x.soft && x.why && my.offers.length < 2 && ((my.no || 0) > 1 || (o.champ === W.me && my.no)) ? ask(o.champ === W.me ? 'Give up your title?' : 'Lose your contract?', C.mood(W), 'Turn it down', no) : no()), 'plain', 'no' + x.foe), btn('Take the fight', () => { C.accept(W, x); done(true); }, 'plain strong', 'take' + x.foe)));
     })), el('p', { class: 'note' }, `They want an answer within ${weeks(Math.max(1, Math.min(...my.offers.map(x => x.until)) - W.week))}. ${my.offers.some(x => x.why && !x.soft) ? 'No answer counts as a no.' : 'They will not hold it against you if you say no.'}`));
@@ -174,7 +180,7 @@
     const foe = W.people[L.foe], how = L.how === 'KO' ? `by ${/stoppage/.test(L.detail) ? L.detail : 'knockout'} in round ${L.round}` : L.how === 'SUB' ? `by ${L.detail} in round ${L.round}` : L.how === 'DEC' ? 'on the scorecards' : '';
     const moved = L.cut || L.to == null ? null : L.to === 0 ? 'Champion' : L.from === L.to ? `Still ${ordinal(L.to)}` : `${ordinal(L.from)} to ${ordinal(L.to)}`;
     return el('section', { class: 'block after ' + (L.won ? 'up' : L.lost ? 'down' : '') }, el('h2', {}, L.newChamp ? 'You are the champion' : L.lostBelt ? 'You lost the title' : L.won ? (L.title ? 'You keep the title' : 'You won') : L.lost ? 'You lost' : 'A draw'),
-      el('p', {}, L.won ? 'Against ' : L.lost ? 'To ' : 'With ', link(foe), ` ${how}`.trimEnd() + '.'), facts([['Paid', money(L.pay)], moved && ['Ranking', moved], ['Longevity', `−${L.cost}%`], L.hurt.length && ['Injuries', L.hurt.map(h => `${h.name} (${weeks(h.until - L.week)})`).join(', ')], L.cut && ['Contract', `${C.org(W, L.org).name} let you go${typeof L.cut === 'string' ? ` after ${L.cut}` : ''}`]]));
+      el('p', {}, L.won ? 'Against ' : L.lost ? 'To ' : 'With ', link(foe, L.tag), ` ${how}`.trimEnd() + '.'), facts([['Paid', money(L.pay)], moved && ['Ranking', moved], ['Longevity', `−${L.cost}%`], L.hurt.length && ['Injuries', L.hurt.map(h => `${h.name} (${weeks(h.until - L.week)})`).join(', ')], L.cut && ['Contract', `${C.org(W, L.org).name} let you go${typeof L.cut === 'string' ? ` after ${L.cut}` : ''}`]]));
   }
   function training(p) {
     const my = W.my, s = C.stats(p), lim = limits(p), set = (k, v) => { my[k] = v; done(); }, hurt = C.hurtNow(W), g = MMA.GYMS[my.gym];
@@ -199,7 +205,7 @@
   }
   function retired(p) {
     const big = C.log(W, p.id).filter(f => f.res === 'W').sort((a, b) => b.org.tier * (b.title ? 2 : 1) - a.org.tier * (a.title ? 2 : 1))[0];
-    return el('div', { class: 'col' }, el('section', { class: 'block after' }, el('h2', {}, C.verdict(W, p)), el('p', {}, W.my.done ? W.my.done.why : ''), facts([['Record', C.record(p)], ['Finishes', `${p.ko} by knockout, ${p.sb} by submission`], ['Titles', p.tt ? `${p.tt} won, ${p.df} defenses` : 'None'], ['Highest level', T[p.top].name], ['Best overall', String(ovr({ pk: p.pk }))], ['Earned', money(W.my.earned)], big && ['Biggest win', `${big.foe.n}, ${C.year(W, big.week)}`], ['All-time', `#${C.greats(W).indexOf(p) + 1} in history`]])),
+    return el('div', { class: 'col' }, el('section', { class: 'block after' }, el('h2', {}, C.verdict(W, p)), el('p', {}, W.my.done ? W.my.done.why : ''), facts([['Record', C.record(p)], ['Finishes', `${p.ko} by knockout, ${p.sb} by submission`], ['Titles', titleCount(p) || 'None'], ['Highest level', T[p.top].name], ['Best overall', String(ovr({ pk: p.pk }))], ['Earned', money(W.my.earned)], big && ['Biggest win', `${big.foe.n}, ${C.year(W, big.week)}`], ['All-time', `#${C.greats(W).indexOf(p) + 1} in history`]])), p.tt ? block('Titles', belts(p)) : '',
       block('What next', el('div', { class: 'offers' }, btn('New fighter in this world', () => { W.me = null; W.my = null; fresh(); render(); }, 'plain strong'), btn('Start a whole new world', () => ask('Leave this world behind?', 'This world, its history and your career in it will be gone for good.', 'Make a new world', wipe)))), chart(p));
   }
   function wipe() { W = null; try { localStorage.removeItem(KEY); } catch (e) { /* nothing was saved */ } fresh(); render(); }
@@ -235,7 +241,7 @@
     const x = list[0], a = W.people[x.a || x[0]], b = W.people[x.b || x[1]], left = week - W.week, mine = W.my.fight && C.myBout(W) && W.my.fight.org === o.id && week === W.my.fight.week, over = !o.card || o.card.no !== no, belt = over ? (C.resultOf(W, o, week, x[0], x[1]) || [])[7] : x.title;
     return el('button', { type: 'button', class: 'show' + (mine || left === 0 && !over ? ' now' : ''), 'data-k': `e${o.id}.${no}`, onclick: () => openEvent(o, no) },
       el('time', {}, el('b', {}, C.day(W, week).split(' ')[0]), C.day(W, week).split(' ')[1]),
-      el('span', {}, el('b', {}, titleOf(o, no)), el('small', {}, a && b ? `${a.n} vs ${b.n}${belt ? ', for the title' : ''}` : ''), el('small', {}, [`Tier ${o.tier}`, `${list.length} fights`, over ? '' : left <= 0 ? 'tonight' : `in ${weeks(left)}`, mine ? 'you are fighting' : !over && o.card.stop && left > 0 ? 'you will be there' : ''].filter(Boolean).join(', '))), icon('next'));
+      el('span', {}, el('b', {}, titleOf(o, no)), el('small', {}, ...(a && b ? [over ? null : rk(a), `${a.n} vs `, over ? null : rk(b), `${b.n}${belt ? ', for the title' : ''}`].filter(Boolean) : [])), el('small', {}, [`Tier ${o.tier}`, `${list.length} fights`, over ? '' : left <= 0 ? 'tonight' : `in ${weeks(left)}`, mine ? 'you are fighting' : !over && o.card.stop && left > 0 ? 'you will be there' : ''].filter(Boolean).join(', '))), icon('next'));
   }
   function eventsPane(p) {
     const at = view.event && C.org(W, view.event[0]), own = C.orgOf(W, p);
@@ -256,10 +262,10 @@
     const fights = list.map(x => ({ x, a: W.people[x.a], b: W.people[x.b], r: x.done ? C.resultOf(W, o, week, x.a, x.b) : null, slot: C.slot(card, x), mine: live && C.isMine(W, x) && !x.done })).filter(f => f.a && f.b && (!f.x.done || f.r)), main = fights[0];
     if (!main) return null;
     const how = r => ({ K: 'KO', S: 'SUB', D: 'DEC', X: 'DRAW' }[r[4][0]]), end = r => (r[4].length > 1 ? `${W.ends[+r[4].slice(1)] || 'knockout'}, round ${r[5]}, ${MMA.fmt(r[8])}` : r[4] === 'X' ? 'a draw' : 'decision');
-    const rank = p => (p.org === o.id && !p.ret ? (o.champ === p.id ? 'Champion' : ordinal(C.rank(W, p))) : ''), info = p => (live ? [rank(p), C.record(p)].filter(Boolean).join(', ') : bg(p)), side = (f, p, i) => el('div', { class: `who ${i ? 'blue' : 'red'}${f.r && f.r[3] !== i ? ' lost' : ''}` }, el('b', {}, link(p)), el('small', {}, p.x ? '' : info(p)));
+    const here = p => live && p.org === o.id, info = p => (live ? [here(p) ? isNew(p) : '', C.record(p)].filter(Boolean).join(', ') : bg(p)), side = (f, p, i) => el('div', { class: `who ${i ? 'blue' : 'red'}${f.r && f.r[3] !== i ? ' lost' : ''}` }, el('b', {}, link(p, here(p) ? tag(p) : '')), el('small', {}, p.x ? '' : info(p)));
     const row = f => el('li', { class: 'bout' + (f.mine ? ' mine' : '') }, side(f, f.a, 0), el('span', { class: 'mid' }, f.r ? how(f.r) : 'vs'), side(f, f.b, 1),
       f.r || /event/.test(f.slot) || on || (f.x.title && !f.r) ? el('p', { class: 'under' }, el('span', {}, [/event/.test(f.slot) ? f.slot : '', f.x.title || (f.r && f.r[7]) ? 'for the title' : '', f.r ? end(f.r) : ''].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase())), on && !f.x.done ? btn(f.mine ? 'Your fight' : 'Watch', () => watch(o, f.x), 'plain' + (f.mine ? ' strong' : ''), `b${f.x.a}`) : null) : null);
-    const half = (p, i) => el('div', { class: `half ${i ? 'blue' : 'red'}` }, MMA.bigName('p', p.n), el('p', {}, p.x ? '' : bg(p)), live && !p.x ? el('p', {}, info(p)) : null), low = fights.filter(f => f.slot === 'Undercard'), next = on && C.nextBout(live);
+    const half = (p, i) => el('div', { class: `half ${i ? 'blue' : 'red'}` }, MMA.bigName('p', p.n, here(p) ? tag(p) : ''), el('p', {}, p.x ? '' : bg(p)), live && !p.x ? el('p', {}, info(p)) : null), low = fights.filter(f => f.slot === 'Undercard'), next = on && C.nextBout(live);
     const state = on ? (rest.length ? `Tonight. ${rest.length === list.length ? `${list.length} fights` : `${rest.length} of ${list.length} fights to go`}.` : 'Tonight. All fights are done.') : live ? `In ${weeks(left)}. ${list.length} fights.` : `${list.length} fights.`;
     return [el('div', { class: 'col' }, el('button', { type: 'button', class: 'plain back-btn', 'data-k': 'all', onclick: () => { view.event = null; render(true); } }, icon('back'), 'All events'),
       el('section', { class: 'bill' }, el('div', { class: 'bill-sides' }, half(main.a, 0), half(main.b, 1), el('span', { class: 'vs', 'aria-hidden': 'true' }, 'VS')),
@@ -305,7 +311,7 @@
   function log(p) {
     const f = C.log(W, p.id);
     const gone = p.w + p.l + p.d - f.length, rest = gone > 0 ? el('p', { class: 'note' }, `${gone} older fight${gone > 1 ? 's are' : ' is'} no longer on record.`) : null;
-    return f.length ? el('div', {}, el('ol', { class: 'log' }, ...f.map(x => el('li', {}, el('b', { class: 'res ' + x.res }, x.res), el('p', {}, el('span', {}, link(x.foe)), el('small', {}, `${{ KO: up(x.detail || 'knockout'), SUB: up(x.detail), DEC: 'Decision', Draw: 'Draw' }[x.how]}${x.how === 'KO' || x.how === 'SUB' ? `, round ${x.round}` : ''}`)), el('p', {}, el('span', {}, x.org ? x.org.name : ''), el('small', {}, `${C.date(W, x.week)}${x.title ? ', title fight' : ''}`))))), rest) : rest || el('p', { class: 'note' }, 'No fights on record yet.');
+    return f.length ? el('div', {}, el('ol', { class: 'log' }, ...f.map(x => el('li', {}, el('b', { class: 'res ' + x.res }, x.res), el('p', {}, el('span', {}, link(x.foe)), el('small', {}, `${{ KO: up(x.detail || 'knockout'), SUB: up(x.detail), DEC: 'Decision', Draw: 'Draw' }[x.how]}${x.how === 'KO' || x.how === 'SUB' ? `, round ${x.round}` : ''}`)), el('p', {}, el('span', {}, x.org ? x.org.name : ''), el('small', {}, `${C.date(W, x.week)}${x.title ? `, ${{ won: 'won the title', kept: 'defended the title', lost: 'lost the title' }[x.belt] || 'title fight'}` : ''}`))))), rest) : rest || el('p', { class: 'note' }, 'No fights on record yet.');
   }
   /* Overall, four times a year. */
   function chart(p) {
@@ -320,20 +326,20 @@
   function youPane(p) {
     const my = W.my, wear = Object.entries(my.wear).filter(([, v]) => v >= 1), past = C.pastPrime(W, p);
     return [el('div', { class: 'col' }, block('Abilities', bars(p), el('p', { class: 'note' }, sure(p) ? 'The mark on each bar is your limit. Working on one thing for long enough moves its limit up.' : 'You do not know your limits yet. Every fight tells you more, and by 27 you will know. Working on one thing for long enough moves its limit up.')), block('Body', longevity(p), facts([['Shape', p.ret ? 'Retired' : past ? 'Past your best years. The body is slowing down.' : age(p) < 27 ? 'Still growing' : 'In your best years'], ['Injuries', C.hurtNow(W).map(h => `${h.name}, ${weeks(h.until - W.week)}`).join(', ') || 'None'], wear.length && ['Lasting damage', wear.map(([k, v]) => `${WEAR[k]} (−${Math.round(v)})`).join(', ')]])),
-      block('Career', facts([['Finishes', `${p.ko} by knockout, ${p.sb} by submission`], ['Titles', p.tt ? `${p.tt} won, ${p.df} defenses` : 'None yet'], ['Money', `${money(my.cash)} now, ${money(my.earned)} earned`], ['From', MMA.NATIONS[p.c].name]]), p.ret ? null : btn('Retire', () => ask('Retire for good?', `${p.n} will never fight again. The world goes on, and you can start over in it at 18.`, 'Retire', () => { C.end(W, 'You walked away on your own terms.'); tab = 'home'; done(true); }))), p.ret ? '' : chart(p)),
-    el('div', { class: 'col' }, transfer(), block('Fights', log(p)))];
+      block('Career', facts([['Finishes', `${p.ko} by knockout, ${p.sb} by submission`], ['Titles', titleCount(p) || 'None yet'], ['Money', `${money(my.cash)} now, ${money(my.earned)} earned`], ['From', MMA.NATIONS[p.c].name]]), p.ret ? null : btn('Retire', () => ask('Retire for good?', `${p.n} will never fight again. The world goes on, and you can start over in it at 18.`, 'Retire', () => { C.end(W, 'You walked away on your own terms.'); tab = 'home'; done(true); }))), p.ret ? '' : chart(p)),
+    el('div', { class: 'col' }, p.tt ? block('Titles', belts(p)) : '', transfer(), block('Fights', log(p)))];
   }
   function profile(p) {
     if (!p || p.x) return;
     const o = C.orgOf(W, p), at = o && C.rank(W, p), me = W.me != null && C.me(W);
-    sheet(null, [facts([['Record', `${C.record(p)}, ${p.ko} by knockout, ${p.sb} by submission`], ['Organization', o ? `${p.of || at === 0 ? ordinal(at) + ' in ' : ''}${o.name}` : p.ret ? `Retired in ${C.year(W, p.ret)}` : 'Free agent'], ['Titles', p.tt ? `${p.tt} won, ${p.df} defenses` : 'None'], p.foty && ['Fighter of the year', `${p.foty} time${p.foty > 1 ? 's' : ''}`], W.hall.includes(p.id) && ['Honors', 'Hall of Fame'], ['From', MMA.NATIONS[p.c].name]]),
-      p.ret ? null : longevity(p), el('h3', {}, p.ret ? 'At their best' : 'Abilities'), bars(p), el('h3', {}, 'Fights'), log(p)], p, me && p.id === me.id ? 'red' : 'blue');
+    sheet(null, [facts([['Record', `${C.record(p)}, ${p.ko} by knockout, ${p.sb} by submission`], ['Organization', o ? `${p.of || at === 0 ? ordinal(at) + ' in ' : ''}${o.name}` : p.ret ? `Retired in ${C.year(W, p.ret)}` : 'Free agent'], ['Titles', titleCount(p) || 'None'], p.foty && ['Fighter of the year', `${p.foty} time${p.foty > 1 ? 's' : ''}`], W.hall.includes(p.id) && ['Honors', 'Hall of Fame'], ['From', MMA.NATIONS[p.c].name]]),
+      ...(p.tt ? [el('h3', {}, 'Titles'), belts(p)] : []), p.ret ? null : longevity(p), el('h3', {}, p.ret ? 'At their best' : 'Abilities'), bars(p), el('h3', {}, 'Fights'), log(p)], p, me && p.id === me.id ? 'red' : 'blue');
   }
   function sheet(title, kids, p, color = '') {
     const box = $('c-sheet'), close = el('button', { type: 'button', class: 'done', onclick: () => box.close() }, 'Done');
     box.className = 'sheet full c-sheet ' + color; box.setAttribute('aria-label', title || p.n);
     const head = p ? el('div', { class: 'id' }, el('header', { class: 'sheet-top' }, el('h2', {}, `${bg(p)}, ${p.ret ? `retired at ${age(p, p.ret)}` : `${age(p)} years old`}`), close),
-      el('div', { class: 'id-card' }, el('div', {}, MMA.bigName('p', p.n), el('p', { class: 'sub-title' }, `Overall ${ovr(p)}`), el('p', { class: 'sub-title' }, `Potential ${C.scoutText(W, p)}`)), el('div', { class: 'art' }, crest(p, { labels: true })))) : el('header', { class: 'sheet-top' }, el('h2', {}, title), close);
+      el('div', { class: 'id-card' }, el('div', {}, MMA.bigName('p', p.n, tag(p)), el('p', { class: 'sub-title' }, `Overall ${ovr(p)}`), el('p', { class: 'sub-title' }, `Potential ${C.scoutText(W, p)}`)), el('div', { class: 'art' }, crest(p, { labels: true })))) : el('header', { class: 'sheet-top' }, el('h2', {}, title), close);
     const body = el('div', { class: 'sheet-body' }, ...kids.filter(Boolean));
     box.replaceChildren(head, body);
     if (!box.open) box.showModal();

@@ -11,8 +11,8 @@
   const ORD = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 
   class Fight {
-    constructor({ fighters, rules, seed, career = false, billing = '' }) {
-      this.career = career; this.billing = billing;       // only for the screens
+    constructor({ fighters, rules, seed, career = false, billing = '', ranks = [] }) {
+      this.career = career; this.billing = billing; this.ranks = ranks;       // only for the screens
       this.seed = (seed != null ? seed : Math.floor(Math.random() * 4294967296)) >>> 0;
       const rng = this.rng = new MMA.RNG(this.seed);
       this.gore = new MMA.RNG(this.seed ^ 0x5bd1e995);      // bloody noses and mouths: they look bad and change nothing, so they get their own dice

@@ -25,9 +25,11 @@
     pen.font = `800 100px ${getComputedStyle(document.documentElement).getPropertyValue('--display')}`;
     return Math.max(1.5, pen.measureText(text).width / 98).toFixed(3);
   };
-  MMA.bigName = function (tag, name) {
+  /* A rank as it stands next to a name: 'C' for a champion or '#3'. */
+  MMA.rank = t => (t ? el('i', { class: 'rk' + (t === 'C' ? ' champ' : ''), role: 'img', 'aria-label': t === 'C' ? 'Champion' : `Ranked ${t.slice(1)}` }, t) : null);
+  MMA.bigName = function (tag, name, rank) {
     const words = name.trim().split(/\s+/), last = words.pop(), first = words.join(' ');
-    return el(tag, { class: 'big-name', style: `--wide:${wide(last.toUpperCase())}` }, first ? el('small', {}, first) : null, last);
+    return el(tag, { class: 'big-name', style: `--wide:${wide(last.toUpperCase())}` }, first || rank ? el('small', {}, MMA.rank(rank), first) : null, last);
   };
 
   const NS = 'http://www.w3.org/2000/svg';

@@ -1,6 +1,14 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.4.0', date: 'January 2027', title: 'Ranks and titles', parts: [
+      ['Career', [
+        'Ranks now stand next to the names: on your next fight, in offers, on fight cards, on profiles and during the fights. C is the champion.',
+        'Profiles list every title a fighter has won: where, when, and how many times they defended it.',
+        'In the list of fights you can see which ones won, defended or lost a title.'
+      ]],
+      ['Look', ['The bodies in the damage view are darker in light mode, and the mat is a little lighter in dark mode.']]
+    ] },
     { v: '1.3.0', date: 'January 2027', title: 'Hidden talent', parts: [
       ['New fighter', [
         'You no longer see how talented a new fighter is. A coach watches you train and tells you what they think.',

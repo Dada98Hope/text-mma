@@ -40,6 +40,10 @@
   };
   /* 0 for the champion, 1 for the top contender, and so on. */
   C.rank = (W, p) => { const o = C.orgOf(W, p); if (!o) return null; const at = C.ranking(W, o).indexOf(p); return o.champ == null ? at + 1 : at; };
+  /* The same, as it stands next to a name: 'C', '#3', or nothing for people who have not fought there yet. */
+  C.rankTag = (W, p) => { const at = p && !p.x && !p.ret ? C.rank(W, p) : null; return at === 0 ? 'C' : at && p.of ? `#${at}` : ''; };
+  /* Every title somebody has held, newest first. to is missing while they still hold it. */
+  C.titles = (W, p) => W.orgs.concat(W.gone).flatMap(o => o.reigns.filter(x => x[0] === p.id).map(([, from, to, df]) => ({ org: o, from, to, df })).concat(o.champ != null && o.champ === p.id ? [{ org: o, from: o.since, to: null, df: o.df }] : [])).sort((a, b) => b.from - a.from);
   C.rules = function (o, title) {
     const t = T[o.tier], n = title ? t.title : 3;
     return Object.assign({ name: o.name, rounds: Array(n).fill(t.round), rest: 60, scoring: 'must' }, o.rules);
@@ -206,8 +210,15 @@
   };
   /* The parts that are not saved as they are: the dice, and the names in use. */
   C.live = (W, rng) => { Object.defineProperty(W, 'rng', { value: rng || new MMA.RNG(W.dice), enumerable: false, configurable: true }); Object.defineProperty(W, 'used', { value: new Set(Object.values(W.people).map(p => p.n)), enumerable: false, configurable: true }); return W; };
-  /* A fighter's fights, newest first. */
-  C.log = (W, id) => W.fights.filter(f => f[1] === id || f[2] === id).reverse().map(f => { const red = f[1] === id, how = { K: 'KO', S: 'SUB', D: 'DEC', X: 'Draw' }[f[4][0]], detail = f[4].length > 1 ? W.ends[+f[4].slice(1)] : ''; return { week: f[0], foe: W.people[red ? f[2] : f[1]], res: f[3] === 2 ? 'D' : (f[3] === 0) === red ? 'W' : 'L', how, detail, round: f[5], org: C.org(W, f[6]), title: !!f[7], sec: f[8] }; });
+  /* A fighter's fights, newest first. belt says what a title fight meant for them: won, kept, lost, or nothing. */
+  C.log = function (W, id) {
+    const held = C.titles(W, { id }), HOW = { K: 'KO', S: 'SUB', D: 'DEC', X: 'Draw' };
+    return W.fights.filter(f => f[1] === id || f[2] === id).reverse().map(f => {
+      const red = f[1] === id, res = f[3] === 2 ? 'D' : (f[3] === 0) === red ? 'W' : 'L', here = f[7] ? held.filter(t => t.org.id === f[6]) : [];
+      const belt = res === 'W' && here.some(t => t.from === f[0]) ? 'won' : res === 'L' ? (here.some(t => t.to === f[0]) ? 'lost' : '') : here.some(t => t.from < f[0] && (t.to == null || f[0] <= t.to)) ? 'kept' : '';
+      return { week: f[0], foe: W.people[red ? f[2] : f[1]], res, how: HOW[f[4][0]], detail: f[4].length > 1 ? W.ends[+f[4].slice(1)] : '', round: f[5], org: C.org(W, f[6]), title: !!f[7], belt, sec: f[8] };
+    });
+  };
   C.greats = W => Object.values(W.people).filter(p => p.leg > 0).sort((a, b) => b.leg - a.leg);
   C.world = W => W.orgs.flatMap(o => o.m.map(id => W.people[id])).filter(p => p.of || p.w > 4).sort((a, b) => b.elo - a.elo);
 })(globalThis.MMA = globalThis.MMA || {});

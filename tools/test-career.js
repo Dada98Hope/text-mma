@@ -15,6 +15,15 @@ function sound(W, at) {
     for (const id of o.m) { const p = W.people[id]; if (!p || p.ret || p.x || p.org !== o.id) bad('roster', `${at} ${o.name} ${id}`); if (seen.has(id)) bad('two contracts', `${at} ${id}`); seen.add(id); }
     for (const x of o.reigns) if (!W.people[x[0]]) bad('forgotten champion', `${at} ${o.name}`);
   }
+  /* titles: one reign for every title won, and the fights say the same */
+  const won = {}; for (const o of W.orgs.concat(W.gone)) for (const id of o.reigns.map(x => x[0]).concat(o.champ == null ? [] : [o.champ])) won[id] = (won[id] || 0) + 1;
+  for (const p of people) if (!p.x && (p.tt || 0) !== (won[p.id] || 0)) bad('titles', `${at} ${p.n} ${p.tt} ${won[p.id]}`);
+  for (const id of W.orgs.map(o => o.champ).concat(W.me).filter(x => x != null)) {
+    const p = W.people[id], all = C.titles(W, p), recent = all.filter(t => t.from > W.week - 2500), fights = C.log(W, id).filter(f => f.title);
+    if (all.length !== p.tt) bad('titles on a profile', `${at} ${p.n}`);
+    for (const t of recent) { const mine = fights.filter(f => f.org === t.org && f.week >= t.from && (t.to == null || f.week <= t.to)); if (mine.filter(f => f.belt === 'won').length !== 1 || mine.filter(f => f.belt === 'kept').length !== t.df) bad('title fights on a profile', `${at} ${p.n} ${t.org.name} ${t.df} ${mine.map(f => f.belt)}`); }
+  }
+  for (const o of W.orgs) { const tags = o.m.map(id => C.rankTag(W, W.people[id])).filter(Boolean); if (new Set(tags).size !== tags.length || tags.includes('C') !== (o.champ != null)) bad('two fighters with one rank', `${at} ${o.name}`); }
   for (const id of W.free) if (seen.has(id) || W.people[id].ret) bad('free agent', `${at} ${id}`);
   /* cards: everybody once, both free and healthy, the title fight on top, and nobody waits for a show that is over */
   const on = new Set();

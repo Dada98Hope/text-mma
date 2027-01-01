@@ -69,13 +69,13 @@
 
     /* ---------- the score bug: name, style, condition ---------- */
     panel(i) {
-      const x = this.fight.f[i], bar = (key, label) => {
+      const x = this.fight.f[i], rank = this.fight.ranks[i], bar = (key, label) => {
         const fill = el('i'), lag = el('i', { class: 'lag' }), val = el('span', { class: 'val' });
         return { key, fill, lag, val, node: el('div', { class: `bar ${key}` }, el('span', {}, label), el('div', { class: 'track' }, lag, fill), val) };
       };
       const bars = [bar('stamina', 'Stamina'), bar('head', 'Head'), bar('body', 'Body'), bar('legs', 'Legs')], tag = el('p', { class: 'tag' });
       $('panel' + i).replaceChildren(
-        el('h2', { class: 'plate-name' }, ...['name', 'short'].map(k => el('span', { class: k === 'name' ? 'full' : 'short', style: `--wide:${MMA.wide(x[k].toUpperCase())}` }, x[k]))),
+        el('h2', { class: 'plate-name' }, ...['name', 'short'].map(k => el('span', { class: k === 'name' ? 'full' : 'short', style: `--wide:${MMA.wide((rank ? rank + 'n' : '') + x[k].toUpperCase())}` }, MMA.rank(rank), x[k]))),
         el('p', { class: 'bg' }, x.bg.name), tag, el('div', { class: 'bars' }, ...bars.map(b => b.node)));
       return { bars, tag };
     }
@@ -230,7 +230,7 @@
       kids.push(el('h3', {}, 'Fight stats'), names(), rows.node);
       $('result').className = 'result ' + (w ? ['red', 'blue'][w.idx] : 'even');
       $('result').replaceChildren(
-        el('header', { class: 'winner' }, el('div', {}, el('p', { class: 'won' }, w ? 'Winner' : 'No winner'), MMA.bigName('h2', w ? w.name : r.method === 'Draw' ? 'Draw' : 'No contest'),
+        el('header', { class: 'winner' }, el('div', {}, el('p', { class: 'won' }, w ? 'Winner' : 'No winner'), MMA.bigName('h2', w ? w.name : r.method === 'Draw' ? 'Draw' : 'No contest', w ? F.ranks[w.idx] : ''),
           el('p', { class: 'how' }, judged ? up(r.detail) : r.method === 'Submission' ? up(r.detail) : `${r.method}, ${r.detail}`), el('p', { class: 'when' }, judged ? `After ${F.rounds.length} round${F.rounds.length > 1 ? 's' : ''}` : `Round ${r.round}, ${MMA.fmt(r.time)}`)), w ? MMA.crest(main, { number: true }) : null),
         el('div', { class: 'report' }, ...kids),
         el('footer', { class: 'result-bar' }, el('button', { type: 'button', class: 'cta', onclick: () => this.onAction('rematch') }, F.career ? 'Continue' : 'Rematch'),

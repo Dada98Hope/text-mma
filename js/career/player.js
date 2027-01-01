@@ -158,14 +158,14 @@
   };
   C.fightConfig = function (W) {
     const b = W.my.fight, p = C.me(W), foe = W.people[b.foe], o = C.org(W, b.org), make = x => ({ name: x.n, background: x.bg, stats: C.stats(x), subs: C.stanceSubs(W, x), carry: x === p ? C.hurtNow(W).filter(h => h.kind !== 'rest').map(h => ({ kind: h.kind, side: h.side, part: h.part, sev: 1 })) : [] });
-    return { fighters: b.red ? [make(p), make(foe)] : [make(foe), make(p)], rules: C.rules(o, b.title), seed: b.seed, career: true, billing: C.billing(o, C.myBout(W), b) };
+    return { fighters: b.red ? [make(p), make(foe)] : [make(foe), make(p)], rules: C.rules(o, b.title), seed: b.seed, career: true, billing: C.billing(o, C.myBout(W), b), ranks: (b.red ? [p, foe] : [foe, p]).map(x => C.rankTag(W, x)) };
   };
   /* Your place on the card, once it is announced. */
   C.myBout = W => { const b = W.my.fight, o = b && C.org(W, b.org); return o && o.card && o.card.week === b.week ? o.card.list.find(x => x.a === W.me || x.b === W.me) || null : null; };
   const WEEKS = { hand: [6, 14, 26], arm: [8, 16, 30], leg: [8, 20, 38], ribs: [5, 9, 14], nose: [3, 5, 9] }, CUT = [2, 4, 9];
   C.settle = function (W, F) {
     const my = W.my, b = my.fight, p = C.me(W), foe = W.people[b.foe], o = C.org(W, b.org), r = W.rng, q = F.result, i = b.red ? 0 : 1, x = F.f[i], y = F.f[1 - i];
-    const before = { rank: C.rank(W, p), elo: p.elo, lon: p.lon, champ: o.champ === p.id }, how = /KO/.test(q.method) ? 'KO' : q.method === 'Submission' ? 'SUB' : q.method === 'Draw' ? 'Draw' : 'DEC';
+    const before = { rank: C.rank(W, p), elo: p.elo, lon: p.lon, champ: o.champ === p.id, tag: C.rankTag(W, foe) }, how = /KO/.test(q.method) ? 'KO' : q.method === 'Submission' ? 'SUB' : q.method === 'Draw' ? 'Draw' : 'DEC';
     const [a, c] = b.red ? [p, foe] : [foe, p];
     W.week = Math.max(W.week, b.week);
     const bout = C.myBout(W); if (bout) bout.done = 1;
@@ -191,7 +191,7 @@
     /* nothing teaches like a real fight */
     p.s = p.s.map((v, k) => Math.round((v + Math.max(0, C.ceiling(p, k) - v) * (KEYS[k] === 'iq' ? .03 : .008)) * 1000) / 1000);
     const champ = o.champ === p.id;
-    my.last = { week: W.week, foe: foe.id, won, lost, how, detail: q.detail, round: q.round, title: b.title, newChamp: champ && !before.champ, lostBelt: before.champ && !champ, pay, hurt, cost: Math.round(cost * 10) / 10, from: before.rank, to: null, org: o.id, elo: Math.round(p.elo - before.elo) };
+    my.last = { week: W.week, foe: foe.id, won, lost, how, detail: q.detail, round: q.round, title: b.title, newChamp: champ && !before.champ, lostBelt: before.champ && !champ, pay, hurt, cost: Math.round(cost * 10) / 10, from: before.rank, to: null, tag: before.tag, org: o.id, elo: Math.round(p.elo - before.elo) };
     if (!b.title || !(champ || before.champ)) C.news(W, `${p.n} ${won ? 'beats' : lost ? 'loses to' : 'draws with'} ${foe.n}${how === 'Draw' ? '' : C.how({ how, round: q.round, detail: q.detail })}.`, 8);
     /* and what people make of it */
     if (p.lon <= 0) { C.end(W, 'The doctors will never clear you again.'); return my.last; }
