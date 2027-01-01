@@ -25,12 +25,12 @@
    * purse: base pay, paid again for a win   title: rounds in a title fight   round: seconds per round
    */
   MMA.TIERS = [null,
-    { name: 'Local', size: 24, orgs: [4, 5], gap: 4, purse: 500, title: 3, round: 180 },
-    { name: 'Regional', size: 24, orgs: [4, 4], gap: 4, purse: 1500, title: 3, round: 300 },
-    { name: 'National', size: 22, orgs: [3, 4], gap: 4, purse: 5000, title: 5, round: 300 },
-    { name: 'Continental', size: 22, orgs: [3, 4], gap: 4, purse: 16000, title: 5, round: 300 },
-    { name: 'International', size: 22, orgs: [3, 3], gap: 3, purse: 50000, title: 5, round: 300 },
-    { name: 'World', size: 40, orgs: [1, 1], gap: 2, purse: 150000, title: 5, round: 300 }
+    { name: 'Local', size: 24, orgs: [4, 5], gap: 10, purse: 500, title: 3, round: 180 },
+    { name: 'Regional', size: 24, orgs: [4, 4], gap: 10, purse: 1500, title: 3, round: 300 },
+    { name: 'National', size: 22, orgs: [3, 4], gap: 10, purse: 5000, title: 5, round: 300 },
+    { name: 'Continental', size: 22, orgs: [3, 4], gap: 10, purse: 16000, title: 5, round: 300 },
+    { name: 'International', size: 22, orgs: [3, 3], gap: 10, purse: 50000, title: 5, round: 300 },
+    { name: 'World', size: 40, orgs: [1, 1], gap: 8, purse: 150000, title: 5, round: 300 }
   ];
   /* {c} a city, {n} a nation, {b} a brand that nobody else has */
   MMA.ORG_NAMES = [null,

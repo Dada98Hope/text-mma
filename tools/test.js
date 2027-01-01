@@ -182,6 +182,8 @@ if (!isMainThread) {
 function versions() {
   const num = x => x.v.split('.').reduce((n, k) => n * 1000 + +k, 0);
   MMA.VERSIONS.forEach((x, i, all) => { if (!/^\d+\.\d+\.\d+$/.test(x.v) || !x.date || !x.title || !x.parts.length || x.parts.some(([a, b]) => !a || !b.length) || (i && num(x) >= num(all[i - 1]))) bad('version list', x.v); });
+  const page = require('fs').readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8');
+  for (const [all, v] of page.matchAll(/(?:src|href)="(?:js|css)\/[^"?]+(?:\?v=([^"]*))?"/g)) if (v !== MMA.VERSIONS[0].v) bad('file address without the current version', all);
 }
 /* Most fights draw some blood, few are a mess, and a bloody nose never changes who wins. */
 function bleeding() {

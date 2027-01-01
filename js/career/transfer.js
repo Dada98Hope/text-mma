@@ -14,7 +14,7 @@
     let file;
     try { file = JSON.parse(text); } catch (e) { return /^\s*\{"game":"text-mma"/.test(text) ? broken : wrong; }
     if (!file || typeof file !== 'object' || file.game !== GAME || !file.career || typeof file.career !== 'object') return wrong;
-    if (file.career.v > 1) return { error: 'This career comes from a newer version of the game. Reload this page to update it, then try again.' };
+    if (file.career.v > 2) return { error: 'This career comes from a newer version of the game. Reload this page to update it, then try again.' };
     try {
       const raw = JSON.stringify(file.career), W = C.unpack(raw);
       if (!W || !sound(W)) return broken;
@@ -31,7 +31,7 @@
     if (!p || !my || !num(W.week) || !num(W.start) || !num(W.dice) || ![W.orgs, W.gone, W.free, W.fights, W.ends, W.news, W.hall, W.years].every(list) || !W.orgs.length) return false;
     if (![my.cash, my.earned, my.gym].every(num) || ![my.offers, my.deals, my.hurt].every(list) || !my.wear || !MMA.GYMS[my.gym]) return false;
     for (const id in W.people) { const x = W.people[id]; if (x.id !== +id || !str(x.n) || (!x.x && (!MMA.BACKGROUNDS[x.bg] || ![x.w, x.l, x.d, x.elo, x.lon, x.b].every(num) || (!x.ret && !(list(x.s) && x.s.length === 8 && x.s.every(num) && list(x.t) && x.t.length === 8))))) return false; }
-    if (!W.orgs.every(o => str(o.name) && MMA.TIERS[o.tier] && list(o.m) && o.m.every(id => W.people[id] && W.people[id].org === o.id) && (o.champ == null || o.m.includes(o.champ)))) return false;
+    if (!W.orgs.every(o => str(o.name) && MMA.TIERS[o.tier] && list(o.m) && o.m.every(id => W.people[id] && W.people[id].org === o.id) && (o.champ == null || o.m.includes(o.champ)) && num(o.next) && list(o.past) && (!o.card || (num(o.card.week) && list(o.card.list) && o.card.list.every(x => W.people[x.a] && W.people[x.b]))))) return false;
     if (p.org != null && !C.orgOf(W, p)) return false;
     return W.fights.every(f => list(f) && W.people[f[1]] && W.people[f[2]] && C.org(W, f[6])) && [...my.offers, ...(my.fight ? [my.fight] : [])].every(x => W.people[x.foe] && num(x.week) && num(x.pay));
   }

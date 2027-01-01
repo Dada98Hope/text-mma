@@ -46,11 +46,16 @@
     return null;
   }
   const note = (W, text) => C.news(W, text, 9);
-  C.pullOut = function (W) { const b = W.my.fight; if (!b) return; const foe = W.people[b.foe]; if (foe) foe.bk = 0; W.my.fight = null; C.me(W).bk = 0; W.my.offers = []; };
+  C.pullOut = function (W) {
+    const b = W.my.fight; if (!b) return;
+    const foe = W.people[b.foe], o = C.org(W, b.org); if (foe) foe.bk = 0; W.my.fight = null; C.me(W).bk = 0; W.my.offers = [];
+    if (o && o.card && C.scratch(W, o, C.me(W)) && foe && !foe.ret) C.replace(W, o, foe, b.title);       // the show goes on
+  };
 
-  /* Runs the world until something needs you: fight week, an injury, new offers, or `most` weeks. Returns why it stopped. */
+  /* Runs the world until something needs you: fight week, a show you want to see, an injury, new offers, or `most` weeks. Returns why it stopped. */
   C.advance = function (W, most = 4) {
     const my = W.my, p = C.me(W);
+    if (p.ret) { for (let n = 0; n < most; n++) { C.tick(W); if (C.tonight(W).length) return 'event'; } return 'time'; }
     for (let n = 0; n < most; n++) {
       if (my.fight && my.fight.week <= W.week) return 'fight';
       C.tick(W);
@@ -60,6 +65,7 @@
       refresh(W);
       if (why) return why;
       if (my.fight && my.fight.week <= W.week) return 'fight';
+      if (C.tonight(W).length) return 'event';
       if (!had && my.offers.length + my.deals.length) return 'offers';
     }
     return 'time';
@@ -68,13 +74,15 @@
   /* ---------- offers ---------- */
   /* The matchmaker calls when there is a fight they want you for (see matchmaker.js). */
   function refresh(W) {
-    const my = W.my, p = C.me(W), o = C.orgOf(W, p);
+    const my = W.my, p = C.me(W), o = C.orgOf(W, p), hole = my.hole != null ? W.people[my.hole] : null;
+    my.hole = null;
     my.deals = my.deals.filter(d => d.until > W.week && W.orgs.some(x => x.id === d.org));
     const real = my.offers.filter(x => !W.people[x.foe].bk && !W.people[x.foe].ret && W.people[x.foe].org === p.org && (o.champ == null || x.title === (o.champ === p.id || o.champ === x.foe))), open = real.filter(x => x.until > W.week);
     if (real.length && !open.length) { note(W, `You never answered about ${W.people[real[0].foe].n}.`); my.offers = real.slice(0, 1); C.refuse(W, real[0]); return; }
     my.offers = open;
     if (!o) { if (!my.deals.length) scout(W, true); return; }
-    if (my.fight || my.offers.length || W.week < p.out - 3 || W.week < (my.wait || 0) || C.healedBy(W) > W.week + 4 || !W.rng.chance(.5)) return;
+    if (hole && !my.fight && !hole.bk && hole.org === p.org && !my.offers.some(x => x.foe === hole.id)) { my.offers.push(C.stepIn(W, hole)); return; }
+    if (my.fight || my.offers.length || W.week < p.out - 5 || W.week < (my.wait || 0) || C.healedBy(W) > W.week + 6 || !W.rng.chance(.6)) return;
     my.offers = C.offersFor(W);
   }
   /* Saying no is your right, and they remember it. Nobody minds if it was short notice or a hopeless mismatch. */
@@ -103,9 +111,10 @@
     return no > 1 ? 'The matchmaker has had enough. Say no once more and your contract is over.' : 'You said no last time. They will take longer to call, and you are further from a title shot.';
   };
   C.accept = function (W, x) {
-    const p = C.me(W), foe = W.people[x.foe], o = C.orgOf(W, p), t = T[o.tier];
-    W.my.fight = { foe: foe.id, org: o.id, week: x.week, title: x.title, pay: x.pay, ev: o.ev + Math.max(0, Math.round((x.week - W.week) / t.gap)), seed: W.rng.int(1, 2 ** 31), red: o.champ === p.id || (o.champ !== foe.id && C.rank(W, p) < C.rank(W, foe)) };
+    const p = C.me(W), foe = W.people[x.foe], o = C.orgOf(W, p);
+    W.my.fight = { foe: foe.id, org: o.id, week: x.week, title: x.title, pay: x.pay, ev: o.ev + (x.week > o.next ? 1 : 0), seed: W.rng.int(1, 2 ** 31), red: o.champ === p.id || (o.champ !== foe.id && C.rank(W, p) < C.rank(W, foe)) };
     foe.bk = 1; p.bk = 1; W.my.offers = [];
+    C.addMine(W);
     if (o.tier >= 3 || x.title) C.news(W, `${p.n} will fight ${foe.n}${x.title ? ` for the ${o.name} title` : ''} in ${C.date(W, x.week)}.`, 8);
   };
 
@@ -148,15 +157,18 @@
   };
   C.fightConfig = function (W) {
     const b = W.my.fight, p = C.me(W), foe = W.people[b.foe], o = C.org(W, b.org), make = x => ({ name: x.n, background: x.bg, stats: C.stats(x), subs: C.stanceSubs(W, x), carry: x === p ? C.hurtNow(W).filter(h => h.kind !== 'rest').map(h => ({ kind: h.kind, side: h.side, part: h.part, sev: 1 })) : [] });
-    return { fighters: b.red ? [make(p), make(foe)] : [make(foe), make(p)], rules: C.rules(o, b.title), seed: b.seed, career: true, billing: `${o.name} ${b.ev}${b.title ? ', for the title' : ''}` };
+    return { fighters: b.red ? [make(p), make(foe)] : [make(foe), make(p)], rules: C.rules(o, b.title), seed: b.seed, career: true, billing: C.billing(o, C.myBout(W), b) };
   };
+  /* Your place on the card, once it is announced. */
+  C.myBout = W => { const b = W.my.fight, o = b && C.org(W, b.org); return o && o.card && o.card.week === b.week ? o.card.list.find(x => x.a === W.me || x.b === W.me) || null : null; };
   const WEEKS = { hand: [6, 14, 26], arm: [8, 16, 30], leg: [8, 20, 38], ribs: [5, 9, 14], nose: [3, 5, 9] }, CUT = [2, 4, 9];
   C.settle = function (W, F) {
     const my = W.my, b = my.fight, p = C.me(W), foe = W.people[b.foe], o = C.org(W, b.org), r = W.rng, q = F.result, i = b.red ? 0 : 1, x = F.f[i], y = F.f[1 - i];
     const before = { rank: C.rank(W, p), elo: p.elo, lon: p.lon, champ: o.champ === p.id }, how = /KO/.test(q.method) ? 'KO' : q.method === 'Submission' ? 'SUB' : q.method === 'Draw' ? 'Draw' : 'DEC';
     const [a, c] = b.red ? [p, foe] : [foe, p];
     W.week = Math.max(W.week, b.week);
-    C.apply(W, o, a, c, { win: q.winner == null ? 2 : q.winner, how, detail: how === 'KO' || how === 'SUB' ? q.detail : '', round: q.round, sec: Math.round(q.time) }, b.title);
+    const bout = C.myBout(W); if (bout) bout.done = 1;
+    C.apply(W, o, a, c, C.outcome(F), b.title);
     foe.mine = 1; my.fight = null; my.offers = []; my.no = 0; my.wait = 0;
     const won = q.winner === i, lost = q.winner === 1 - i, pay = b.pay * (won ? 2 : 1), hurt = [];
     my.cash += pay; my.earned += pay;
@@ -201,10 +213,12 @@
 
   /* ---------- keeping it ---------- */
   C.pack = W => JSON.stringify(Object.assign({}, W, { dice: W.rng.s }));
-  C.unpack = text => { const W = JSON.parse(text); if (!W || W.v !== 1 || !W.orgs || !W.people) return null; if (W.me != null) W.people[W.me].you = 1;
+  C.unpack = text => { const W = JSON.parse(text); if (!W || !(W.v === 1 || W.v === 2) || !W.orgs || !W.people) return null; if (W.me != null) W.people[W.me].you = 1;
     /* saves from before organizations kept an eye on recent results */
     const old = new Map(W.orgs.flatMap(o => o.m).map(id => W.people[id]).filter(p => p.run == null).map(p => [p.id, p]));
     if (old.size) { for (const p of old.values()) p.run = ''; for (const f of W.fights) for (const i of [0, 1]) { const p = old.get(f[1 + i]); if (p && f[6] === p.org && f[0] >= (p.moved || 0)) p.run = (p.run + (f[3] === 2 ? 'D' : f[3] === i ? 'W' : 'L')).slice(-6); } }
-    return C.live(W);
+    C.live(W);
+    if (W.v === 1) C.calendar(W);
+    return W;
   };
 })(globalThis.MMA = globalThis.MMA || {});

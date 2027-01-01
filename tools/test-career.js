@@ -16,12 +16,19 @@ function sound(W, at) {
     for (const x of o.reigns) if (!W.people[x[0]]) bad('forgotten champion', `${at} ${o.name}`);
   }
   for (const id of W.free) if (seen.has(id) || W.people[id].ret) bad('free agent', `${at} ${id}`);
+  /* cards: everybody once, both free and healthy, the title fight on top, and nobody waits for a show that is over */
+  const on = new Set();
+  for (const o of W.orgs) {
+    const c = o.card; if (!c) { if (o.next <= W.week) bad('show forgotten', `${at} ${o.name}`); continue; }
+    if (c.week < W.week || c.week !== o.next || c.no !== o.ev || c.week - W.week > C.LEAD || !c.list.length) bad('card', `${at} ${o.name} ${c.week} ${W.week} ${o.next} ${c.list.length}`);
+    c.list.forEach((x, i) => { for (const id of [x.a, x.b]) { if (on.has(id)) bad('on a card twice', `${at} ${id}`); on.add(id); const p = W.people[id]; if (!x.done && (!p || p.org !== o.id || !p.bk || p.out > c.week && id !== W.me)) bad('cannot be on the card', `${at} ${o.name} ${p && p.n}`); } if (x.title && i) bad('title fight is not the main event', `${at} ${o.name}`); });
+  }
   for (const p of people) {
     if (p.x || p.ret) continue;
     if (!p.s.every(v => v >= 1 && v <= 100) || !(p.lon >= 0 && p.lon <= 100) || !Number.isFinite(p.elo) || !(p.pot >= 40 && p.pot <= 99)) bad('numbers', `${at} ${p.n}`);
     if (p.id !== W.me && !seen.has(p.id) && !W.free.includes(p.id)) bad('lost fighter', `${at} ${p.n}`);
     if (C.age(W, p) < 17.9 || C.age(W, p) > 47) bad('age', `${at} ${p.n} ${C.age(W, p)}`);
-    if (p.bk && p.id !== W.me && !(W.my && W.my.fight && W.my.fight.foe === p.id)) bad('booked with nobody', `${at} ${p.n}`);
+    if (p.bk && !on.has(p.id) && p.id !== W.me && !(W.my && W.my.fight && W.my.fight.foe === p.id)) bad('booked with nobody', `${at} ${p.n}`);
   }
   for (const f of W.fights) if (!W.people[f[1]] || !W.people[f[2]] || !C.org(W, f[6])) { bad('fight with nobody', `${at} ${f}`); break; }
 }
@@ -30,10 +37,13 @@ const at0 = W => `world ${W.seed}`;
 const kinds = {}, tally = k => { kinds[k] = (kinds[k] || 0) + 1; };
 /* What the matchmakers of a whole world did: who met whom, and how good an idea it was. */
 const book = { on: false, all: [] }, bout = C.bout;
+const show = C.show;
+C.show = (W, o) => { if (book.on) { const n = o.card.list.length, k = o.tier + ':' + n; sum0.cards[k] = (sum0.cards[k] || 0) + 1; } return show(W, o); };
 C.bout = (W, o, a, b, title) => {
   if (book.on) {
     const order = C.ranking(W, o), v = C.view(W, o), x = v.info.get(a.id), y = v.info.get(b.id), c = MMA.sigmoid(C.edge(a, b)), rival = a.id === o.champ ? y : x;
     if (a === b || a.org !== o.id || b.org !== o.id) bad('booked somebody else’s fighter', o.name);
+    if (b.id === o.champ || (a.id !== o.champ && order.indexOf(a) > order.indexOf(b))) bad('worse ranked fighter in the red corner', `${o.name} ${a.n} ${b.n}`);
     if (title && o.champ != null && a.id !== o.champ && b.id !== o.champ) bad('title fight without the champion', o.name);
     if (!title && (a.id === o.champ || b.id === o.champ)) bad('champion fights for nothing', o.name);
     book.all.push({ style: C.booker(W, o).name, title, at: rival.at, gap: Math.abs(x.at - y.at) / order.length, again: !title && (a.met || [])[0] === b.id, hot: a.st >= 2 || b.st >= 2, cold: a.st <= -2 || b.st <= -2, safe: x.prospect !== y.prospect ? (x.prospect ? c : 1 - c) : null });
@@ -46,11 +56,22 @@ function transfer(W) {
   if (!/^text-mma-[a-z0-9-]+\.json$/.test(file.name)) bad('file name', file.name);
   if (back.error || C.pack(back.W) !== C.pack(W)) bad('career does not survive the file', `${at0(W)} ${back.error}`);
   for (const [why, f] of Object.entries({
-    'not json': () => 'hello', 'other json': () => '[1,2]', 'empty': () => '', 'cut short': t => t.slice(0, t.length * .7), 'other game': t => t.replace('text-mma', 'chess'), 'newer': t => t.replace('"v":1', '"v":2'),
+    'not json': () => 'hello', 'other json': () => '[1,2]', 'empty': () => '', 'cut short': t => t.slice(0, t.length * .7), 'other game': t => t.replace('text-mma', 'chess'), 'newer': t => t.replace('"v":2', '"v":3'),
     'no fighter': t => { const x = JSON.parse(t); x.career.me = null; return JSON.stringify(x); }, 'lost person': t => { const x = JSON.parse(t); delete x.career.people[x.career.orgs[0].m[0]]; return JSON.stringify(x); },
     'text for money': t => { const x = JSON.parse(t); x.career.my.cash = 'lots'; return JSON.stringify(x); }, 'no stats': t => { const x = JSON.parse(t); x.career.people[x.career.orgs[0].m[0]].s = null; return JSON.stringify(x); }
   })) { let r; try { r = C.fromFile(f(file.text)); } catch (e) { r = null; } if (!r || !r.error || r.W) bad('bad file accepted', why); }
 }
+/* Being there: watched fights are the ones in the record book, and the rest of the night goes on without you. */
+function night(W, at) {
+  for (const o of C.tonight(W)) {
+    const card = o.card, x = C.nextBout(card); if (!x || C.isMine(W, x)) continue;
+    const cfg = C.watchConfig(W, o, x), F = new MMA.Fight(cfg), a = W.people[x.a], n = a.w + a.l + a.d; F.skipToEnd(); C.witness(W, o, x, F); C.witness(W, o, x, F);
+    const rec = C.resultOf(W, o, card.week, x.a, x.b), q = F.result;
+    if (!rec || rec[3] !== (q.winner == null ? 2 : q.winner) || rec[5] !== q.round || a.w + a.l + a.d !== n + 1) bad('watched fight and record differ', at);
+    sum0.watched++;
+  }
+}
+const sum0 = { watched: 0, cards: {}, places: {} };
 /* One whole career, making all sorts of choices. */
 function career(W, seed, out) {
   const r = new MMA.RNG(seed), from = C.prospect(r, r.pick(Object.keys(MMA.BACKGROUNDS))), name = `Test Player${seed}`;
@@ -78,6 +99,7 @@ function career(W, seed, out) {
     if (my.cash < 0) bad('money', `${at} ${my.cash}`);
     if (why === 'fight') {
       const belt = C.orgOf(W, p).champ; if (my.fight.title ? belt != null && belt !== p.id && belt !== my.fight.foe : belt === p.id || belt === my.fight.foe) bad('title on the line without the champion', at);
+      const bout = C.myBout(W), slot = C.slot(C.org(W, my.fight.org).card, bout); sum0.places[slot] = (sum0.places[slot] || 0) + 1;
       const cfg = C.fightConfig(W), b = my.fight, F = new MMA.Fight(cfg), carried = cfg.fighters[b.red ? 0 : 1].carry.length, harms = F.f[b.red ? 0 : 1].harms.length;
       if (carried !== harms) bad('injury not carried into the fight', `${at} ${carried} ${harms}`);
       F.skipToEnd(); if (!F.result) { bad('fight without a result', at); break; }
@@ -89,6 +111,9 @@ function career(W, seed, out) {
       if (L.newChamp && !p.ret && C.orgOf(W, p).champ !== p.id) bad('title', at);
     }
     if (p.lon > life + 1e-9) bad('longevity went up', at); life = p.lon;
+    if (r.chance(.05)) { const o = r.pick(W.orgs.filter(o => o.card)); if (o) o.card.stop = 1; }
+    if (why === 'event' && !C.tonight(W).length) bad('stopped for nothing', at);
+    night(W, at);
     if (n % 40 === 0) sound(W, at);
     if (n === 60) { transfer(W); files++; }
     if (!p.ret && C.age(W, p) > 30 && r.chance(.004)) C.end(W, 'Enough.');
@@ -114,7 +139,7 @@ function run(i, sum) {
   sum.size.push(C.pack(W).length);
 }
 const blank = () => ({ years: [], drop: [], careers: [], size: [], fights: [], kinds: {}, tiers: [0, [], [], [], [], [], []] });
-if (!isMainThread) { const sum = blank(); for (let i = workerData; i < WORLDS; i += PARTS) run(i, sum); sum.fights = book.all; sum.kinds = kinds; sum.files = files; parentPort.postMessage({ sum, problems }); }
+if (!isMainThread) { const sum = blank(); for (let i = workerData; i < WORLDS; i += PARTS) run(i, sum); sum.fights = book.all; sum.kinds = kinds; sum.files = files; sum.events = sum0; parentPort.postMessage({ sum, problems }); }
 else {
   const all = blank(); let left = PARTS;
   for (let p = 0; p < PARTS; p++) new Worker(__filename, { workerData: p }).on('error', e => { console.error(e); process.exit(1); }).on('message', m => {
@@ -123,7 +148,12 @@ else {
     for (let t = 1; t <= 6; t++) all.tiers[t].push(...m.sum.tiers[t]);
     all.files = (all.files || 0) + m.sum.files;
     for (const k in m.sum.kinds) all.kinds[k] = (all.kinds[k] || 0) + m.sum.kinds[k];
+    (all.events = all.events || []).push(m.sum.events);
     if (--left) return;
+    const add = k => all.events.reduce((t, e) => { for (const x in e[k]) t[x] = (t[x] || 0) + e[k][x]; return t; }, {}), sizes = Object.entries(add('cards')).map(([k, n]) => [...k.split(':').map(Number), n]), total = sizes.reduce((t, x) => t + x[2], 0);
+    const mean = t => { const s = sizes.filter(x => x[0] === t); return s.reduce((n, x) => n + x[1] * x[2], 0) / s.reduce((n, x) => n + x[2], 0); }, thin = sizes.filter(x => x[1] < 4).reduce((n, x) => n + x[2], 0) / total, seen = all.events.reduce((n, e) => n + e.watched, 0);
+    if (!seen || thin > .03 || [1, 2, 3, 4, 5, 6].some(t => mean(t) < 5)) bad('cards too thin', `${seen} ${thin}`);
+    console.log(`Events: ${total} shows, fights per card by tier ${[1, 2, 3, 4, 5, 6].map(t => mean(t).toFixed(1)).join(' ')}, ${(thin * 100).toFixed(1)}% with fewer than 4. ${seen} fights watched. Your place: ${Object.entries(add('places')).map(x => x.join(' ')).join(', ')}.`);
     const tiers = all.tiers.slice(1).map(avg);
     if (tiers.some((v, t) => t && v < tiers[t - 1] + 3)) bad('higher tiers are not better', tiers.map(v => v.toFixed(1)).join());
     if (Math.max(...all.drop) - Math.min(...all.drop) < 8) bad('everyone ages alike', '');

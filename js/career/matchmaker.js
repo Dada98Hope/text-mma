@@ -1,6 +1,6 @@
 /*
  * Career mode: the matchmakers. Every organization books the fights that are good for the organization, and your fighter is one of the
- * people on its list. value() says how much it wants a fight. show() in world.js books the night with it, and offersFor() is how you get yours.
+ * people on its list. value() says how much it wants a fight. book() in events.js puts the card together with it, and offersFor() is how you get yours.
  */
 (function (MMA) {
   const C = MMA.Career, clamp = MMA.clamp, T = MMA.TIERS, KEYS = Object.keys(MMA.BOOKERS);
@@ -64,12 +64,12 @@
     return n;
   };
   /* Somebody who has sat around wants a fight, and has to be paid anyway. */
-  const idle = (W, p) => (p.of ? clamp(W.week - p.last - 14, 0, 40) * 1.2 : 20);
+  const idle = (W, p, at = W.week) => (p.of ? clamp(at - p.last - 14, 0, 40) * 1.2 : 20);
 
   /* The fights for one night, best for the organization first: [a, b] pairs. */
-  C.pairs = function (v, ready, n) {
+  C.pairs = function (v, ready, n, at) {
     const { W } = v, r = W.rng, list = [], used = new Set(), out = [];
-    for (let i = 0; i < ready.length; i++) for (let j = i + 1; j < ready.length; j++) list.push([C.value(v, ready[i], ready[j]) + idle(W, ready[i]) + idle(W, ready[j]) + r.range(0, 8), ready[i], ready[j]]);
+    for (let i = 0; i < ready.length; i++) for (let j = i + 1; j < ready.length; j++) list.push([C.value(v, ready[i], ready[j]) + idle(W, ready[i], at) + idle(W, ready[j], at) + r.range(0, 8), ready[i], ready[j]]);
     list.sort((x, y) => y[0] - x[0]);
     for (const [, a, b] of list) { if (out.length >= n) break; if (used.has(a.id) || used.has(b.id)) continue; used.add(a.id); used.add(b.id); out.push([a, b]); }
     return out;
@@ -120,30 +120,47 @@
     if (a.finisher && b.finisher && v.b.action >= .8) return ['Crowd pleaser', 'Two finishers. They do not expect the judges to be needed.', 1.1];
     return ['Ranking fight', p.of ? `${rank(a.at).replace(/^t/, 'T')} against ${rank(b.at)}. The winner moves up.` : 'They want to see what they have signed.', 1];
   }
+  /* Your fights are on the organization's own shows, so the date is the next one you can make. */
+  C.nextDates = function (W, o) {
+    const p = W.people[W.me], from = Math.max(p.out, C.healedBy(W)) + 4;
+    return [o.next, o.next + C.gap(o)].filter(w => w >= from && w - W.week >= 4 && w - W.week <= 14);
+  };
+  /* Somebody lost an opponent, and you are healthy and about as good. */
+  C.canStepIn = function (W, o, q, left) {
+    const p = W.me == null ? null : W.people[W.me], my = W.my;
+    if (!p || p.org !== o.id || !p.of || my.fight || my.offers.length > 1 || my.offers.some(x => x.title) || left < 2 || q.id === o.champ || o.champ === p.id || W.week < p.out || C.healedBy(W) > W.week) return false;
+    return Math.abs(C.rank(W, p) - C.rank(W, q)) <= 10;
+  };
+  C.stepIn = function (W, q) {
+    const v = C.view(W, C.orgOf(W, W.people[W.me])), o = v.o;
+    return offer(v, o.next, q, 'Short notice', `${C.last(q.n)} lost an opponent to injury. They pay extra, and nobody will blame you for saying no.`, 1.5, { soft: true });
+  };
+  function offer(v, week, x, kind, why, more, o2 = {}) {
+    const { W, o } = v, p = W.people[W.me], me = v.info.get(p.id), c = MMA.sigmoid(C.edge(p, x));
+    return { foe: x.id, kind, why, title: !!o2.title, week, until: Math.min(W.week + 5, week - 1), soft: !!o2.soft || (c < .2 && !o2.title),
+      pay: Math.round(T[o.tier].purse * (W.my.pay || 1) * (1 + Math.max(0, 8 - me.at) * .08 + me.draw / 400) * more * (o2.title ? 2.5 : 1) / 50) * 50 };
+  }
   /* What the matchmaker puts in front of you, if anything. Usually one fight. People who sell tickets get a say. */
   C.offersFor = function (W) {
-    const p = W.people[W.me], my = W.my, o = C.orgOf(W, p), r = W.rng, v = C.view(W, o), me = v.info.get(p.id), fit = C.healedBy(W);
-    const date = Math.max(W.week + 7, p.out + 5, fit + 4), open = x => x !== p && !x.bk && x.out <= date + 5, say = me.draw >= 60 && !my.no;
-    const make = (x, kind, why, more, o2 = {}) => {
-      const week = o2.week || Math.max(date, x.out) + r.int(0, 4), c = MMA.sigmoid(C.edge(p, x));
-      return { foe: x.id, kind, why, title: !!o2.title, week, until: Math.min(W.week + 5, week - 1), soft: !!o2.soft || (c < .2 && !o2.title),
-        pay: Math.round(T[o.tier].purse * (my.pay || 1) * (1 + Math.max(0, 8 - me.at) * .08 + me.draw / 400) * more * (o2.title ? 2.5 : 1) / 50) * 50 };
-    };
-    const line = v.line.filter(x => x === p || open(x)), c = o.champ == null ? null : W.people[o.champ], due = W.week - o.lastTitle >= 8;
+    const o = C.orgOf(W, W.people[W.me]), v = C.view(W, o);
+    for (const date of C.nextDates(W, o)) { const list = offersOn(v, date); if (list.length) return list; }
+    return [];
+  };
+  function offersOn(v, date) {
+    const { W, o } = v, p = W.people[W.me], my = W.my, r = W.rng, me = v.info.get(p.id), open = x => x !== p && !x.bk && x.out <= date, say = me.draw >= 60 && !my.no;
+    const make = (x, kind, why, more, o2) => offer(v, date, x, kind, why, more, o2);
+    const line = v.line.filter(x => x === p || open(x)), c = o.champ == null ? null : W.people[o.champ], due = date - o.lastTitle >= 12;
+    if (c === p && !due) return [];
     if (c === p) return line.slice(0, say ? 2 : 1).map((x, i) => make(x, 'Title defense', i ? `Your other option. ${C.last(x.n)} sells tickets too.` : again(o, x) ? `${C.last(x.n)} held the title before and gets a second chance.` : `${C.last(x.n)} is the challenger they picked.`, 1, { title: true }));
     if (c && due && line[0] === p && open(c)) return [make(c, 'Title shot', again(o, p) ? 'You held it long enough to get a rematch.' : me.at > 2 ? 'Others are ranked higher, but you sell more tickets.' : `${p.st > 1 ? `${p.st} wins in a row` : 'You won your last fight'}, and nobody else has a better claim.`, 1, { title: true })];
-    if (!c && line.length > 1 && line.slice(0, 2).includes(p) && p.st > 0 && p.of > 1) return [make(line.find(x => x !== p), 'For the vacant title', 'The title is free, and you two have the best claim to it.', 1, { title: true })];
-    /* somebody got hurt, and they need a body */
-    if (p.of && W.week >= p.out && fit <= W.week && r.chance(.1)) {
-      const list = v.order.filter(x => x !== p && x !== c && !x.bk && x.out <= W.week + 3 && Math.abs(v.info.get(x.id).at - me.at) <= 10), x = list.length && r.pick(list);
-      if (x) { const week = W.week + r.int(2, 4); return [make(x, 'Short notice', `${C.last(x.n)} lost an opponent to injury. They pay extra, and nobody will blame you for saying no.`, 1.5, { week, soft: true })]; }
-    }
+    const taken = o.card && o.card.list.some(x => x.title);                                 // the belt already has a date
+    if (!c && !taken && line.length > 1 && line.slice(0, 2).includes(p) && p.st > 0 && p.of > 1) return [make(line.find(x => x !== p), 'For the vacant title', 'The title is free, and you two have the best claim to it.', 1, { title: true })];
     /* everybody they could give you, minus what that person would be worth against somebody else */
     const can = v.order.filter(x => open(x) && x !== c), worth = can.map(x => {
       let other = 0; for (const y of can) if (y !== x) other = Math.max(other, C.value(v, x, y));
       return [x, C.value(v, p, x) - .4 * Math.max(0, other - 50) + idle(W, x) * .4 + r.range(0, 8)];
     }).sort((x, y) => y[1] - x[1]);
-    if (!worth.length || (worth[0][1] < 28 && W.week < p.out + 8)) return [];             // nothing that makes sense yet
+    if (!worth.length || (worth[0][1] < 28 && date < p.out + 14)) return [];             // nothing that makes sense yet
     return worth.slice(0, say && worth.length > 1 && worth[1][1] > worth[0][1] - 15 ? 2 : 1).map(([x]) => { const [kind, why, more] = reason(v, p, x, o); return make(x, kind, why, more); });
-  };
+  }
 })(globalThis.MMA = globalThis.MMA || {});

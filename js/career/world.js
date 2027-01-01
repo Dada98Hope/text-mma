@@ -1,6 +1,6 @@
 /*
  * Career mode: the sport. Organizations in six tiers, their shows, champions, signings and cuts, one week at a time.
- * An organization: { id, name, tier, city, venue rules, m members, champ, since, df, next show, ev show number, reigns [[id, from, to, defenses]], vac }
+ * An organization: { id, name, tier, city, venue rules, m members, champ, since, df, next show, ev show number, card and past (see events.js), reigns [[id, from, to, defenses]], vac }
  * A fight on record: [week, a, b, 0 a won | 1 b won | 2 draw, how, round, org id, title 0|1, seconds].  a is the red corner
  */
 (function (MMA) {
@@ -17,7 +17,7 @@
     const brands = MMA.BRANDS.filter(b => !taken.some(x => x.includes(b))), pool = brands.length ? brands : MMA.BRANDS;
     let name, city;
     for (let k = 0; k < 20; k++) { city = r.pick(n.cities); name = MMA.fill(r.pick(MMA.ORG_NAMES[tier]), { c: city, n: n.name, b: r.pick(pool) }); if (!taken.includes(name)) break; }
-    const ring = tier > 1 && tier < 6 && r.chance(.22), o = { id: W.next++, name, tier, city, nation: n.name, from: W.week, m: [], champ: null, since: 0, df: 0, vac: W.week, lastTitle: W.week, next: W.week + r.int(1, T[tier].gap), ev: 1, reigns: [], pay: Math.round(r.range(.85, 1.25) * 100) / 100 };
+    const ring = tier > 1 && tier < 6 && r.chance(.22), o = { id: W.next++, name, tier, city, nation: n.name, from: W.week, m: [], champ: null, since: 0, df: 0, vac: W.week, lastTitle: W.week, next: W.week + r.int(1, T[tier].gap), ev: 1, card: null, past: [], reigns: [], pay: Math.round(r.range(.85, 1.25) * 100) / 100 };
     o.rules = { venue: ring ? 'ring' : 'cage', patience: tier === 1 || ring ? 'quick' : 'normal', groundElbows: tier > 1 && !ring, groundKnees: ring, soccerKicks: ring && r.chance(.6) };
     W.orgs.push(o);
     return o;
@@ -71,7 +71,7 @@
       p.last = W.week; p.of++; p.bk = 0; p.run = ((p.run || '') + (won ? 'W' : lost ? 'L' : 'D')).slice(-6);      // what this organization has seen of them
       if (p.id !== W.me) {
         p.lon = Math.max(0, p.lon - r.range(.3, 1.3) - (lost && res.how === 'KO' ? r.range(1.5, 5) : lost ? .7 : 0));
-        p.out = W.week + r.int(8, 15) + (lost ? 2 : 0) + (lost && res.how === 'KO' ? 6 : 0) + (r.chance(.1) ? r.int(8, 30) : 0);
+        p.out = W.week + r.int(7, 13) + (lost ? 2 : 0) + (lost && res.how === 'KO' ? 6 : 0) + (r.chance(.1) ? r.int(8, 30) : 0);
       }
     }
     if (title) {
@@ -93,20 +93,6 @@
   };
   C.how = res => (res.how === 'KO' ? ` by knockout in round ${res.round}` : res.how === 'SUB' ? ` by ${res.detail} in round ${res.round}` : res.how === 'DEC' ? ' on the scorecards' : ' in a draw');
   C.bout = (W, o, a, b, title) => { const t = T[o.tier]; C.apply(W, o, a, b, C.quick(W, a, b, title, title ? t.title : 3, t.round), title); };
-
-  /* One show: a title fight if it is time for one, then the fights the matchmaker wants most. Your own fights are booked with you, in player.js. */
-  C.show = function (W, o) {
-    const t = T[o.tier], v = C.view(W, o), ready = v.order.filter(p => p.id !== W.me && p.out <= W.week && !p.bk), can = new Set(ready), champ = o.champ == null ? null : W.people[o.champ];
-    let n = Math.max(2, Math.round(t.size * 2.9 * t.gap / 104)), card = [];
-    o.next = W.week + t.gap; o.ev++;
-    if (champ) {
-      const rival = v.line.find(p => can.has(p)), first = v.line[0], soon = first && first !== rival && first.id !== W.me && v.b.rank > 1 && first.out <= W.week + 9 && W.week - o.lastTitle < 28;   // worth waiting for
-      if (can.has(champ) && rival && !soon && W.week - o.lastTitle >= 15 && !C.holdTitle(W, o, v.line, o.lastTitle, 1, 21)) card = [champ, rival];
-    } else { const two = v.line.filter(p => can.has(p)).slice(0, 2); if (two.length === 2 && !C.holdTitle(W, o, v.line, o.vac, 2, 8)) card = two; }
-    const rest = C.pairs(v, ready.filter(p => p !== champ && !card.includes(p)), n - (card.length ? 1 : 0));
-    if (card.length) C.bout(W, o, card[0], card[1], true);
-    for (const [a, b] of rest) C.bout(W, o, a, b, false);
-  };
 
   /* ---------- every four weeks: learn, age, cut, retire, sign ---------- */
   C.month = function (W) {
@@ -173,7 +159,7 @@
     for (const o of W.orgs.slice()) {
       if (o.tier === 6 || o.id === mine || W.week - o.from < 156 || !r.chance([0, .05, .045, .035, .025, .015][o.tier])) continue;
       C.vacate(W, o);
-      for (const id of o.m.slice()) { const p = W.people[id]; if (p.bk) p.bk = 0; C.release(W, p); p.was++; }                       // not their fault: same level again
+      for (const id of o.m.slice()) { const p = W.people[id]; if (p.bk) p.bk = 0; C.release(W, p); p.was++; } o.card = null; o.past = [];                       // not their fault: same level again
       W.orgs = W.orgs.filter(x => x !== o); delete o.m; o.to = W.week; W.gone.push(o);
       const fresh = C.found(W, o.tier);
       C.news(W, `${o.name} closes its doors. ${fresh.name} opens in ${fresh.city}.`, o.tier);
@@ -192,16 +178,17 @@
   };
 
   C.tick = function (W) {
+    C.closeNight(W);                                                                     // whatever nobody stayed to watch
     W.week++;
     if (W.week % 52 === 0) C.newYear(W);
     if (W.week % 4 === 0) C.month(W);
-    for (const o of W.orgs) if (o.next <= W.week) C.show(W, o);
+    C.shows(W);
   };
 
   /* ---------- making a world ---------- */
   /* Returns an iterator: every step simulates one more year, so the screen can show it happening. */
   C.create = function* (seed, now) {
-    const r = new MMA.RNG(seed), years = r.int(35, 55), W = { v: 1, seed, start: now - years, years: [], week: 0, next: 1, people: {}, orgs: [], gone: [], free: [], fights: [], ends: [], news: [], hall: [], me: null, my: null };
+    const r = new MMA.RNG(seed), years = r.int(35, 55), W = { v: 2, seed, start: now - years, years: [], week: 0, next: 1, people: {}, orgs: [], gone: [], free: [], fights: [], ends: [], news: [], hall: [], me: null, my: null };
     C.live(W, r);
     for (let tier = 6; tier >= 1; tier--) for (let n = r.int(...T[tier].orgs); n > 0; n--) C.found(W, tier);
     /* the first generation: already grown, sorted into tiers by how good they are */

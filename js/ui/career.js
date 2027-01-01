@@ -1,7 +1,7 @@
-/* Career mode's screens: a new fighter, the world being made, and the hub with its four tabs. Draws what js/career knows. */
+/* Career mode's screens: a new fighter, the world being made, and the hub with its five tabs. Draws what js/career knows. */
 (function (MMA) {
   const { el, $, icon, svg, clamp } = MMA, C = MMA.Career, KEY = 'text-mma-career-1', T = MMA.TIERS;
-  const TABS = [['home', 'home', 'Career'], ['ranks', 'bars', 'Rankings'], ['world', 'globe', 'World'], ['you', 'person', 'Fighter']];
+  const TABS = [['home', 'home', 'Career'], ['ranks', 'bars', 'Rankings'], ['events', 'ticket', 'Events'], ['world', 'globe', 'World'], ['you', 'person', 'Fighter']];
   let W = null, tab = 'home', mode = 'hub', draft = null, view = { org: null, page: 'news' }, play = null, unsaved = false;
 
   /* ---------- saving ---------- */
@@ -125,7 +125,14 @@
     const p = C.me(W), foe = W.people[b.foe], o = C.org(W, b.org), left = b.week - W.week, two = b.red ? [p, foe] : [foe, p], half = (x, i) => el('div', { class: `half ${i ? 'blue' : 'red'}` }, MMA.bigName('p', x.n), el('p', {}, `${bg(x)}, ${C.record(x)}`), el('p', {}, o.champ === x.id ? 'Champion' : `${ordinal(C.rank(W, x))}, overall ${ovr(x)}`));
     return el('section', { class: 'bill' }, el('div', { class: 'bill-sides' }, half(two[0], 0), half(two[1], 1), el('span', { class: 'vs', 'aria-hidden': 'true' }, 'VS')),
       el('div', { class: 'bill-foot' }, el('div', {}, el('b', {}, `${o.name} ${b.ev}`), el('p', {}, `${b.title ? 'For the title. ' : ''}${left <= 0 ? 'Fight week is here' : `${C.date(W, b.week)}, ${weeks(left)} away`}`), el('p', {}, `${money(b.pay)}, and the same again if you win`), job() ? el('p', { class: 'warn' }, job()) : null),
+        onCard(o, b),
         el('div', { class: 'bill-do' }, btn('Look them up', () => profile(foe)), left <= 0 ? btn('Just the result', () => fight(true)) : btn('Pull out', () => ask('Pull out of the fight?', 'You lose the purse, and the matchmaker will hold it against you far more than turning a fight down.' + (o.champ === W.me ? ' They will also take your title away.' : W.my.no ? ' It will end your contract.' : ''), 'Pull out', () => { C.walkOut(W); done(); })))));
+  }
+  /* Where you are on the bill. */
+  function onCard(o, b) {
+    const x = C.myBout(W);
+    return x ? el('button', { type: 'button', class: 'line-btn', 'data-k': 'card', onclick: () => openEvent(o, o.card.no) }, el('span', {}, el('b', {}, C.slot(o.card, x)), el('small', {}, `${o.card.list.length} fights on the card. ${b.week <= W.week ? 'Watch the others too.' : 'See who else is fighting.'}`)), icon('next'))
+      : el('p', { class: 'note' }, 'The full card comes out about a month before.');
   }
   const KIND = { title: 'Title shot', defense: 'Title defense', up: 'Step up', even: 'Even match', down: 'Should win' };      // offers from before there were matchmakers
   const mood = () => { const t = [C.mood(W), job()].filter(Boolean).join(' '); return t ? el('p', { class: 'warn' }, t) : null; };
@@ -135,7 +142,7 @@
     return block(my.offers.length > 1 ? 'They let you choose' : 'They want you to fight', mood(), el('div', { class: 'offers' }, ...my.offers.map(x => {
       const foe = W.people[x.foe], left = x.week - W.week, no = () => { C.refuse(W, x); done(); };
       return el('article', { class: 'offer' + (x.title ? ' gold' : '') }, el('p', { class: 'kind' }, KIND[x.kind] || x.kind), el('h3', {}, link(foe)), el('p', {}, `${o.champ === foe.id ? 'Champion' : ordinal(C.rank(W, foe))}, ${C.record(foe)}, ${bg(foe)}, ${age(foe)}`),
-        el('p', {}, `Overall ${ovr(foe)}. ${weeks(left)} to get ready.`), x.why ? el('p', { class: 'why' }, x.why) : null, el('p', { class: 'pay' }, el('b', {}, money(x.pay)), ', and the same again if you win'),
+        el('p', {}, `Overall ${ovr(foe)}. At ${o.name} ${o.ev + (x.week > o.next ? 1 : 0)}, in ${weeks(left)}.`), x.why ? el('p', { class: 'why' }, x.why) : null, el('p', { class: 'pay' }, el('b', {}, money(x.pay)), ', and the same again if you win'),
         el('div', { class: 'offer-do' }, btn('Turn it down', () => (!x.soft && x.why && my.offers.length < 2 && ((my.no || 0) > 1 || (o.champ === W.me && my.no)) ? ask(o.champ === W.me ? 'Give up your title?' : 'Lose your contract?', C.mood(W), 'Turn it down', no) : no()), 'plain', 'no' + x.foe), btn('Take the fight', () => { C.accept(W, x); done(true); }, 'plain strong', 'take' + x.foe)));
     })), el('p', { class: 'note' }, `They want an answer within ${weeks(Math.max(1, Math.min(...my.offers.map(x => x.until)) - W.week))}. ${my.offers.some(x => x.why && !x.soft) ? 'No answer counts as a no.' : 'They will not hold it against you if you say no.'}`));
   }
@@ -170,8 +177,8 @@
 
   function homePane(p) {
     const my = W.my, L = my.last && W.week - my.last.week < 2 && (p.org == null || p.org === my.last.org) ? my.last : null, o = C.orgOf(W, p), wait = Math.max(p.out, C.healedBy(W)) - W.week;
-    if (p.ret) return [retired(p)];
-    const main = [L ? aftermath(L) : null, my.fight ? fightCard(my.fight) : null, !my.fight && my.deals.length ? deals() : null, o && !my.fight && my.offers.length ? offers() : null,
+    if (p.ret) return [el('div', { class: 'col' }, tonight(), retired(p))];
+    const main = [L ? aftermath(L) : null, tonight(), my.fight ? fightCard(my.fight) : null, !my.fight && my.deals.length ? deals() : null, o && !my.fight && my.offers.length ? offers() : null,
       o && !my.fight && !my.offers.length ? block(wait > 0 ? 'Resting' : 'Waiting for a fight', mood(), el('p', {}, wait > 0 ? `Cleared to fight again in ${weeks(wait)}. Offers come in before then.` : 'The matchmaker will call when there is a fight that makes sense for them.')) : null];
     return [el('div', { class: 'col' }, ...main.filter(Boolean)), el('div', { class: 'col' }, training(p), block('News', news(W.news.filter(mine).slice(0, 6))))];
   }
@@ -197,8 +204,74 @@
   }
   function club(o) {
     const r = C.rules(o), t = C.rules(o, true), champ = W.people[o.champ], past = o.reigns.slice().reverse(), open = !!o.m, line = open ? C.view(W, o).line : [];
-    sheet(o.name, [facts([['Level', `Tier ${o.tier}, ${T[o.tier].name.toLowerCase()}`], ['Home', `${o.city}, ${o.nation}`], ['Founded', String(C.year(W, o.from))], ['Fights', `${r.rounds.length} × ${MMA.fmt(r.rounds[0])} in the ${r.venue}`], ['Title fights', `${t.rounds.length} × ${MMA.fmt(t.rounds[0])}`], open && ['Matchmaking', `${C.booker(W, o).name}. ${C.booker(W, o).blurb}`], line.length && [champ ? 'Next title shot' : 'Title contenders', champ ? line[0].n : line.slice(0, 2).map(p => p.n).join(' and ')], ['On the ground', [o.rules.groundElbows && 'elbows', o.rules.groundKnees && 'knees', o.rules.soccerKicks && 'soccer kicks'].filter(Boolean).join(', ') || 'punches only']]),
+    sheet(o.name, [open && o.card ? el('button', { type: 'button', class: 'line-btn', onclick: () => openEvent(o, o.card.no) }, el('span', {}, el('b', {}, titleOf(o, o.card.no)), el('small', {}, `${C.day(W, o.card.week)}, ${o.card.list.length} fights`)), icon('next')) : null, facts([['Level', `Tier ${o.tier}, ${T[o.tier].name.toLowerCase()}`], ['Home', `${o.city}, ${o.nation}`], ['Founded', String(C.year(W, o.from))], ['Fights', `${r.rounds.length} × ${MMA.fmt(r.rounds[0])} in the ${r.venue}`], ['Title fights', `${t.rounds.length} × ${MMA.fmt(t.rounds[0])}`], open && ['Matchmaking', `${C.booker(W, o).name}. ${C.booker(W, o).blurb}`], line.length && [champ ? 'Next title shot' : 'Title contenders', champ ? line[0].n : line.slice(0, 2).map(p => p.n).join(' and ')], ['On the ground', [o.rules.groundElbows && 'elbows', o.rules.groundKnees && 'knees', o.rules.soccerKicks && 'soccer kicks'].filter(Boolean).join(', ') || 'punches only']]),
       el('h3', {}, 'Champions'), el('ul', { class: 'reigns' }, ...(champ ? [el('li', { class: 'now' }, el('span', {}, link(champ)), el('small', {}, `Since ${C.date(W, o.since)}, ${o.df} defense${o.df === 1 ? '' : 's'}`))] : [el('li', {}, 'The title is vacant')]), ...past.map(([id, a, b, d]) => el('li', {}, el('span', {}, link(W.people[id])), el('small', {}, `${C.year(W, a)}–${C.year(W, b)}, ${d} defense${d === 1 ? '' : 's'}`))))]);
+  }
+
+  /* ---------- events ---------- */
+  const titleOf = (o, no) => `${o.name} ${no}`, open = o => o.card && o.card.week <= W.week && o.card.list.some(x => !x.done);
+  function openEvent(o, no) { for (const d of ['c-sheet', 'c-ask']) if ($(d).open) $(d).close(); tab = 'events'; mode = 'hub'; view.event = [o.id, no]; render(true); }
+  /* Shows that are on right now, for the front page. */
+  function tonight() {
+    const on = C.tonight(W).filter(o => open(o) && !(W.my.fight && W.my.fight.org === o.id));
+    return on.length ? block('On tonight', el('div', { class: 'shows' }, ...on.map(o => show(o, o.card.no, o.card.week, o.card.list)))) : null;
+  }
+  function show(o, no, week, list) {
+    const x = list[0], a = W.people[x.a || x[0]], b = W.people[x.b || x[1]], left = week - W.week, mine = W.my.fight && C.myBout(W) && W.my.fight.org === o.id && week === W.my.fight.week, over = !o.card || o.card.no !== no, belt = over ? (C.resultOf(W, o, week, x[0], x[1]) || [])[7] : x.title;
+    return el('button', { type: 'button', class: 'show' + (mine || left === 0 && !over ? ' now' : ''), 'data-k': `e${o.id}.${no}`, onclick: () => openEvent(o, no) },
+      el('time', {}, el('b', {}, C.day(W, week).split(' ')[0]), C.day(W, week).split(' ')[1]),
+      el('span', {}, el('b', {}, titleOf(o, no)), el('small', {}, a && b ? `${a.n} vs ${b.n}${belt ? ', for the title' : ''}` : ''), el('small', {}, [`Tier ${o.tier}`, `${list.length} fights`, over ? '' : left <= 0 ? 'tonight' : `in ${weeks(left)}`, mine ? 'you are fighting' : !over && o.card.stop && left > 0 ? 'you will be there' : ''].filter(Boolean).join(', '))), icon('next'));
+  }
+  function eventsPane(p) {
+    const at = view.event && C.org(W, view.event[0]), own = C.orgOf(W, p);
+    if (at) { const page = eventPage(at, view.event[1]); if (page) return page; }
+    view.event = null;
+    const past = view.shows === 'past', seg = el('div', { class: 'seg', role: 'group', 'aria-label': 'Events' }, ...[['', 'Coming up'], ['past', 'Results']].map(([k, t]) => el('button', { type: 'button', 'aria-pressed': String(past === !!k), 'data-k': 's' + k, onclick: () => { view.shows = k; render(true); } }, t)));
+    const list = past ? W.orgs.flatMap(o => o.past.map(x => [o, x[0], x[1], x[2]])).filter(x => x[3].length).sort((a, b) => b[2] - a[2] || b[0].tier - a[0].tier) : W.orgs.filter(o => o.card && o.card.list.length).map(o => [o, o.card.no, o.card.week, o.card.list]).sort((a, b) => a[2] - b[2] || b[0].tier - a[0].tier);
+    const mine = list.filter(x => x[0] === own), rest = list.filter(x => x[0] !== own).slice(0, 40), rows = l => el('div', { class: 'shows' }, ...l.map(x => show(...x)));
+    return [el('div', { class: 'col one' }, seg,
+      own ? block(own.name, mine.length ? rows(mine) : el('p', { class: 'note' }, past ? 'No shows on record yet.' : `The next show is ${titleOf(own, own.ev)}, in ${weeks(own.next - W.week)}. The card comes out about a month before.`)) : null,
+      rest.length ? block(own ? 'Everywhere else' : 'All organizations', rows(rest)) : el('p', { class: 'note' }, past ? 'Results show up here after the first shows.' : 'No cards are out yet. Train for a few weeks and look again.'))];
+  }
+  /* One show, from the main event down. */
+  function eventPage(o, no) {
+    const live = o.card && o.card.no === no ? o.card : null, old = live ? null : (o.past || []).find(x => x[0] === no);
+    if (!live && !old) return null;
+    const week = live ? live.week : old[1], list = live ? live.list : old[2].map(([a, b]) => ({ a, b, done: 1 })), left = week - W.week, on = live && left <= 0, rest = list.filter(x => !x.done), card = live || { list };
+    const fights = list.map(x => ({ x, a: W.people[x.a], b: W.people[x.b], r: x.done ? C.resultOf(W, o, week, x.a, x.b) : null, slot: C.slot(card, x), mine: live && C.isMine(W, x) && !x.done })).filter(f => f.a && f.b && (!f.x.done || f.r)), main = fights[0];
+    if (!main) return null;
+    const how = r => ({ K: 'KO', S: 'SUB', D: 'DEC', X: 'DRAW' }[r[4][0]]), end = r => (r[4].length > 1 ? `${W.ends[+r[4].slice(1)] || 'knockout'}, round ${r[5]}, ${MMA.fmt(r[8])}` : r[4] === 'X' ? 'a draw' : 'decision');
+    const rank = p => (p.org === o.id && !p.ret ? (o.champ === p.id ? 'Champion' : ordinal(C.rank(W, p))) : ''), info = p => (live ? [rank(p), C.record(p)].filter(Boolean).join(', ') : bg(p)), side = (f, p, i) => el('div', { class: `who ${i ? 'blue' : 'red'}${f.r && f.r[3] !== i ? ' lost' : ''}` }, el('b', {}, link(p)), el('small', {}, p.x ? '' : info(p)));
+    const row = f => el('li', { class: 'bout' + (f.mine ? ' mine' : '') }, side(f, f.a, 0), el('span', { class: 'mid' }, f.r ? how(f.r) : 'vs'), side(f, f.b, 1),
+      f.r || /event/.test(f.slot) || on || (f.x.title && !f.r) ? el('p', { class: 'under' }, el('span', {}, [/event/.test(f.slot) ? f.slot : '', f.x.title || (f.r && f.r[7]) ? 'for the title' : '', f.r ? end(f.r) : ''].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase())), on && !f.x.done ? btn(f.mine ? 'Your fight' : 'Watch', () => watch(o, f.x), 'plain' + (f.mine ? ' strong' : ''), `b${f.x.a}`) : null) : null);
+    const half = (p, i) => el('div', { class: `half ${i ? 'blue' : 'red'}` }, MMA.bigName('p', p.n), el('p', {}, p.x ? '' : bg(p)), live && !p.x ? el('p', {}, info(p)) : null), low = fights.filter(f => f.slot === 'Undercard'), next = on && C.nextBout(live);
+    const state = on ? (rest.length ? `Tonight. ${rest.length === list.length ? `${list.length} fights` : `${rest.length} of ${list.length} fights to go`}.` : 'Tonight. All fights are done.') : live ? `In ${weeks(left)}. ${list.length} fights.` : `${list.length} fights.`;
+    return [el('div', { class: 'col' }, el('button', { type: 'button', class: 'plain back-btn', 'data-k': 'all', onclick: () => { view.event = null; render(true); } }, icon('back'), 'All events'),
+      el('section', { class: 'bill' }, el('div', { class: 'bill-sides' }, half(main.a, 0), half(main.b, 1), el('span', { class: 'vs', 'aria-hidden': 'true' }, 'VS')),
+        el('div', { class: 'bill-foot' }, el('div', {}, el('b', {}, titleOf(o, no)), el('p', {}, `${C.day(W, week)}, ${o.city}. In the ${o.rules.venue}.`), el('p', {}, state)),
+          on && rest.length ? el('div', { class: 'bill-do' }, C.isMine(W, next) ? null : btn('Skip the next fight', () => { C.decide(W, o, next); done(); }), rest.some(x => !C.isMine(W, x)) ? btn('Results for the rest', () => { for (const x of live.list.slice().reverse()) C.decide(W, o, x); done(); }) : null) : null,
+          live && !on ? el('button', { type: 'button', class: 'plain', 'aria-pressed': String(!!live.stop), 'data-k': 'stop', onclick: () => { live.stop = live.stop ? 0 : 1; done(); } }, live.stop ? 'Time will stop here. Undo' : 'Stop here when the day comes') : null))),
+      el('div', { class: 'col' }, block('Main card', el('ol', { class: 'bouts' }, ...fights.filter(f => f.slot !== 'Undercard').map(row))), low.length ? block('Undercard', el('ol', { class: 'bouts' }, ...low.map(row))) : null)];
+  }
+  function watch(o, x) {
+    if (C.isMine(W, x)) return fight(false);
+    save();                                               // the same fight again if the page is closed halfway
+    play(C.watchConfig(W, o, x), F => { C.witness(W, o, x, F); done(true); });
+  }
+  /* Time runs until the show, unless something needs you first. */
+  function goTo(o) { const card = o.card; card.stop = 1; arrive(C.advance(W, card.week - W.week), o); }
+  function arrive(why, want) {
+    const here = C.tonight(W), o = want && here.includes(want) ? want : why === 'event' ? here.sort((a, b) => b.tier - a.tier)[0] : null;
+    if (o) { tab = 'events'; view.event = [o.id, o.card.no]; } else if (want) { tab = 'home'; view.event = null; }
+    done(true);
+  }
+  /* What the big button does while you look at a show. */
+  function eventAction() {
+    const o = tab === 'events' && view.event && C.org(W, view.event[0]), card = o && o.card && o.card.no === view.event[1] ? o.card : null;
+    if (!card) return null;
+    if (card.week > W.week) return ['Go to event night', () => goTo(o), false];
+    const x = C.nextBout(card); if (!x) return null;
+    return [C.isMine(W, x) ? 'Your fight is next' : card.list.indexOf(x) === 0 ? 'Watch the main event' : card.list.some(y => y.done) ? 'Watch the next fight' : 'Watch from the first fight', () => watch(o, x), true];
   }
 
   /* ---------- the world ---------- */
@@ -256,8 +329,7 @@
   function go() {
     const my = W.my;
     if (my.fight && my.fight.week <= W.week) return fight(false);
-    C.advance(W, my.fight ? 60 : 4);
-    done(true);
+    arrive(C.advance(W, my.fight ? 60 : 4));
   }
   function fight(quick) {
     save();                                               // leaving halfway through changes nothing: it is the same fight again
@@ -279,12 +351,12 @@
       const [head, body, show] = newPane();
       box.replaceChildren(head, body); show(); foot.replaceChildren(el('button', { type: 'button', class: 'cta', onclick: start }, 'Turn professional')); if (top !== false) box.scrollTop = 0;
     } else {
-      const p = C.me(W), my = W.my, ready = my.fight && my.fight.week <= W.week, pane = { home: homePane, ranks: ranksPane, world: worldPane, you: youPane }[tab](p);
+      const p = C.me(W), my = W.my, ready = my.fight && my.fight.week <= W.week, pane = { home: homePane, ranks: ranksPane, events: eventsPane, world: worldPane, you: youPane }[tab](p);
       box.replaceChildren(...(tab === 'home' || tab === 'you' ? [band(p)] : []), ...(unsaved ? [el('p', { class: 'warn c-page' }, 'This browser will not save your career. It is gone when you close the page.')] : []), el('div', { class: 'c-page' + (pane.length > 1 ? ' two' : '') }, ...pane));
       box.scrollTop = top ? 0 : at;
-      const act = p.ret || (!C.orgOf(W, p) && my.deals.length) ? null : ready ? 'Fight night' : my.fight ? 'Train until fight week' : 'Train for 4 weeks';
-      foot.replaceChildren(...(act ? [el('button', { type: 'button', class: 'cta' + (ready ? ' ready' : ''), 'data-k': 'go', onclick: go }, act)] : []),
-        el('nav', { 'aria-label': 'Career' }, ...TABS.map(([k, ic, name]) => el('button', { type: 'button', class: 'key', 'data-k': 'tab' + k, 'aria-current': tab === k ? 'page' : null, onclick: () => { tab = k; render(true); } }, icon(ic), el('span', {}, name)))));
+      const show = eventAction(), act = show ? show[0] : p.ret || (!C.orgOf(W, p) && my.deals.length) ? null : ready ? 'Fight night' : my.fight ? 'Train until fight week' : 'Train for 4 weeks';
+      foot.replaceChildren(...(act ? [el('button', { type: 'button', class: 'cta' + ((show ? show[2] : ready) ? ' ready' : ''), 'data-k': 'go', onclick: show ? show[1] : go }, act)] : []),
+        el('nav', { 'aria-label': 'Career' }, ...TABS.map(([k, ic, name]) => el('button', { type: 'button', class: 'key', 'data-k': 'tab' + k, 'aria-current': tab === k ? 'page' : null, onclick: () => { if (tab === k) view.event = null; tab = k; render(true); } }, icon(ic), el('span', {}, name)))));
     }
     if (hold) { const b = $('career').querySelector(`[data-k="${hold}"]`); if (b) b.focus({ preventScroll: true }); }
   }

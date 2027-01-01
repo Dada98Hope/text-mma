@@ -1,6 +1,18 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.2.0', date: 'January 2027', title: 'Fight nights', parts: [
+      ['Events', [
+        'Every organization now puts on full shows, with a main event, a co-main event, a main card and an undercard.',
+        'Cards come out about a month before. The new Events tab shows what is coming up and the latest results.',
+        'Go to any show in the world and watch all of it, or only the fights you like. What you see is what goes in the record books.',
+        'Your own fight has its place on the card too. Win, and you climb from the undercard to the main event.'
+      ]],
+      ['Career', [
+        'Fighters can get hurt after the card is out. Somebody else steps in, and sometimes that is you.',
+        'The better ranked fighter now gets the red corner in fights for a vacant title too.'
+      ]]
+    ] },
     { v: '1.1.0', date: 'January 2027', title: 'Take your career with you', parts: [
       ['Career', [
         'Download your career as a file and import it on another phone or computer. Both are on the Fighter tab.',
