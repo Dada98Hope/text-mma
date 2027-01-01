@@ -1,6 +1,9 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.8.1', date: 'January 2027', title: 'Save the date', parts: [
+      ['Career', ['Fight offers and your next fight show the date of the fight instead of the week of the year.']]
+    ] },
     { v: '1.8.0', date: 'January 2027', title: 'House rules', parts: [
       ['Career', ['Organizations have their own fight formats now: three-minute, four-minute and five-minute rounds, ten-minute first rounds in the ring, and two rounds with a deciding third if the judges have it even.',
         'Some of them have two-minute breaks, or judges who score the whole fight at once instead of round by round.',
