@@ -1,6 +1,12 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.5.2', date: 'January 2027', title: 'Week by week', parts: [
+      ['Career', [
+        'The top of your career shows which week of the year it is, out of 52. Fight offers and your next fight say how many weeks away they are and in which week.',
+        'Training shows what every ability gained or lost since you last let time run, in green and red.'
+      ]]
+    ] },
     { v: '1.5.1', date: 'January 2027', title: 'On the move', parts: [
       ['Career', [
         'The ranking of an organization shows who went up or down since before its last show, and by how many places.',

@@ -1,6 +1,6 @@
 /*
  * Career mode: your fighter. Training, offers, contracts, injuries and money.
- * W.my = { focus, level, gym, cash, earned, offers, deals, fight (the one booked), hurt (injuries healing), wear (sub-stats lost for good), last (how the latest fight went), log }
+ * W.my = { focus, level, gym, cash, earned, offers, deals, fight (the one booked), hurt (injuries healing), wear (sub-stats lost for good), last (how the latest fight went), from (the week and your stats when time last moved on), log }
  * The fight itself is the full engine. fightConfig() sets it up and settle() writes down what it did to you.
  */
 (function (MMA) {
@@ -57,6 +57,7 @@
   C.advance = function (W, most = 4) {
     const my = W.my, p = C.me(W);
     if (p.ret) { for (let n = 0; n < most; n++) { C.tick(W); if (C.tonight(W).length) return 'event'; } return 'time'; }
+    if (most > 0 && !(my.fight && my.fight.week <= W.week)) my.from = { week: W.week, s: p.s.slice() };
     for (let n = 0; n < most; n++) {
       if (my.fight && my.fight.week <= W.week) return 'fight';
       C.tick(W);
@@ -70,6 +71,12 @@
       if (!had && my.offers.length + my.deals.length) return 'offers';
     }
     return 'time';
+  };
+
+  /* What the last stretch of training did, and the fight after it: { weeks, by: one number for each stat }. Nothing if no time has passed yet. */
+  C.gains = function (W) {
+    const p = C.me(W), f = W.my.from;
+    return f && p.s && W.week > f.week ? { weeks: W.week - f.week, by: p.s.map((x, i) => Math.round((x - f.s[i]) * 10) / 10 || 0) } : null;
   };
 
   /* ---------- offers ---------- */

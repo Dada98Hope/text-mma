@@ -13,6 +13,8 @@
   C.age = (W, p, week = W.week) => (week - p.b) / 52;
   C.year = (W, week = W.week) => W.start + Math.floor(week / 52);
   C.date = (W, week = W.week) => `${'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[Math.min(11, Math.floor((week - Math.floor(week / 52) * 52) / 52 * 12))]} ${C.year(W, week)}`;
+  /* 'week 9/52', with the year when it is not this one. */
+  C.weekOf = (W, week = W.week) => `week ${Math.floor(week) % 52 + 1}/52${C.year(W, week) === C.year(W) ? '' : ` of ${C.year(W, week)}`}`;
   C.day = (W, week) => `${1 + Math.floor((week % 52) / 52 * 12 % 1 * 30)} ${C.date(W, week)}`;
   C.stats = p => Object.fromEntries(KEYS.map((k, i) => [k, Math.round(clamp((p.s || p.pk)[i], 1, 100))]));
   C.ceiling = (p, i) => clamp(p.pot + p.t[i], 5, 99);

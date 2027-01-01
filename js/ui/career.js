@@ -148,7 +148,7 @@
   /* ---------- the hub ---------- */
   function band(p) {
     const o = C.orgOf(W, p), at = o && C.rank(W, p);
-    return el('header', { class: 'band' }, el('div', { class: 'band-in' }, el('div', { class: 'band-who' }, el('p', { class: 'band-date' }, p.ret ? `Retired in ${C.year(W, p.ret)}` : C.date(W)), MMA.bigName('h1', p.n, tag(p)),
+    return el('header', { class: 'band' }, el('div', { class: 'band-in' }, el('div', { class: 'band-who' }, el('p', { class: 'band-date' }, p.ret ? `Retired in ${C.year(W, p.ret)}` : `${C.date(W)}, ${C.weekOf(W)}`), MMA.bigName('h1', p.n, tag(p)),
       el('p', { class: 'band-line' }, `${bg(p)}, ${age(p, p.ret || W.week)}`), el('p', { class: 'band-rec' }, C.record(p)),
       el('p', { class: 'band-line' }, o ? `${p.of || at === 0 ? ordinal(at) + ' in ' : 'New in '}${o.name}` : p.ret ? C.verdict(W, p) : 'No contract')), crest(p, { labels: true })),
       el('div', { class: 'band-foot' }, longevity(p), el('p', {}, el('b', {}, 'Potential'), el('span', { class: C.known(W, p) ? '' : 'unknown' }, C.scoutText(W, p)))));
@@ -157,7 +157,7 @@
   function fightCard(b) {
     const p = C.me(W), foe = W.people[b.foe], o = C.org(W, b.org), left = b.week - W.week, two = b.red ? [p, foe] : [foe, p], half = (x, i) => el('div', { class: `half ${i ? 'blue' : 'red'}` }, MMA.bigName('p', x.n, tag(x)), el('p', {}, `${bg(x)}, ${C.record(x)}`), el('p', {}, `Overall ${ovr(x)}`));
     return el('section', { class: 'bill' }, el('div', { class: 'bill-sides' }, half(two[0], 0), half(two[1], 1), el('span', { class: 'vs', 'aria-hidden': 'true' }, 'VS')),
-      el('div', { class: 'bill-foot' }, el('div', {}, el('b', {}, `${o.name} ${b.ev}`), el('p', {}, `${b.title ? 'For the title. ' : ''}${left <= 0 ? 'Fight week is here' : `${C.date(W, b.week)}, ${weeks(left)} away`}`), el('p', {}, `${money(b.pay)}, and the same again if you win`), job() ? el('p', { class: 'warn' }, job()) : null),
+      el('div', { class: 'bill-foot' }, el('div', {}, el('b', {}, `${o.name} ${b.ev}`), el('p', {}, `${b.title ? 'For the title. ' : ''}${left <= 0 ? 'Fight week is here' : `Fight in ${weeks(left)}, ${C.weekOf(W, b.week)}`}`), el('p', {}, `${money(b.pay)}, and the same again if you win`), job() ? el('p', { class: 'warn' }, job()) : null),
         onCard(o, b),
         el('div', { class: 'bill-do' }, btn('Look them up', () => profile(foe)), left <= 0 ? btn('Just the result', () => fight(true)) : btn('Pull out', () => ask('Pull out of the fight?', 'You lose the purse, and the matchmaker will hold it against you far more than turning a fight down.' + (o.champ === W.me ? ' They will also take your title away.' : W.my.no ? ' It will end your contract.' : ''), 'Pull out', () => { C.walkOut(W); done(); })))));
   }
@@ -175,7 +175,7 @@
     return block(my.offers.length > 1 ? 'They let you choose' : 'They want you to fight', mood(), el('div', { class: 'offers' }, ...my.offers.map(x => {
       const foe = W.people[x.foe], left = x.week - W.week, no = () => { C.refuse(W, x); done(); };
       return el('article', { class: 'offer' + (x.title ? ' gold' : '') }, el('p', { class: 'kind' }, KIND[x.kind] || x.kind), el('h3', {}, link(foe, tag(foe))), el('p', {}, [isNew(foe), C.record(foe), bg(foe), age(foe)].filter(Boolean).join(', ')),
-        el('p', {}, `Overall ${ovr(foe)}. At ${o.name} ${o.ev + (x.week > o.next ? 1 : 0)}, in ${weeks(left)}.`), x.why ? el('p', { class: 'why' }, x.why) : null, el('p', { class: 'pay' }, el('b', {}, money(x.pay)), ', and the same again if you win'),
+        el('p', {}, `Overall ${ovr(foe)}. At ${o.name} ${o.ev + (x.week > o.next ? 1 : 0)}.`), el('p', {}, el('b', {}, `Fight in ${weeks(left)}`), `, ${C.weekOf(W, x.week)}`), x.why ? el('p', { class: 'why' }, x.why) : null, el('p', { class: 'pay' }, el('b', {}, money(x.pay)), ', and the same again if you win'),
         el('div', { class: 'offer-do' }, btn('Turn it down', () => (!x.soft && x.why && my.offers.length < 2 && ((my.no || 0) > 1 || (o.champ === W.me && my.no)) ? ask(o.champ === W.me ? 'Give up your title?' : 'Lose your contract?', C.mood(W), 'Turn it down', no) : no()), 'plain', 'no' + x.foe), btn('Take the fight', () => { C.accept(W, x); done(true); }, 'plain strong', 'take' + x.foe)));
     })), el('p', { class: 'note' }, `They want an answer within ${weeks(Math.max(1, Math.min(...my.offers.map(x => x.until)) - W.week))}. ${my.offers.some(x => x.why && !x.soft) ? 'No answer counts as a no.' : 'They will not hold it against you if you say no.'}`));
   }
@@ -195,9 +195,10 @@
       el('p', {}, L.won ? 'Against ' : L.lost ? 'To ' : 'With ', link(foe, L.tag), ` ${how}`.trimEnd() + '.'), facts([['Paid', money(L.pay)], moved && ['Ranking', moved], ['Longevity', `−${L.cost}%`], L.hurt.length && ['Injuries', L.hurt.map(h => `${h.name} (${weeks(h.until - L.week)})`).join(', ')], L.cut && ['Contract', `${C.org(W, L.org).name} let you go${typeof L.cut === 'string' ? ` after ${L.cut}` : ''}`]]));
   }
   function training(p) {
-    const my = W.my, s = C.stats(p), lim = limits(p), set = (k, v) => { my[k] = v; done(); }, hurt = C.hurtNow(W), g = MMA.GYMS[my.gym];
+    const my = W.my, s = C.stats(p), lim = limits(p), set = (k, v) => { my[k] = v; done(); }, hurt = C.hurtNow(W), g = MMA.GYMS[my.gym], got = C.gains(W), by = i => (got && i >= 0 ? got.by[i] : 0), time = got && (got.weeks === 1 ? 'the last week' : `the last ${got.weeks} weeks`);
     return block('Training', hurt.length ? el('p', { class: 'warn' }, `Hurt: ${hurt.map(h => `${h.name.replace(/^./, c => c.toLowerCase())}, ${weeks(h.until - W.week)}`).join('; ')}. You learn about half as fast.`) : null,
-      el('div', { class: 'focus', role: 'group', 'aria-label': 'What to work on' }, ...[[-1, 'Everything', ''], ...MMA.STATS.map((x, i) => [i, x.label, `${s[x.key]}`])].map(([i, name, v]) => el('button', { type: 'button', 'aria-pressed': String(my.focus === i), 'data-k': 'f' + i, 'aria-label': i < 0 ? 'Work on everything' : `Work on ${name}, now ${v}, ${sure(p) ? `limit ${lim[C.KEYS[i]]}` : 'limit not known yet'}`, onclick: () => set('focus', i) }, el('span', {}, name), v ? el('b', {}, v) : null))),
+      el('div', { class: 'focus', role: 'group', 'aria-label': 'What to work on' }, ...[[-1, 'Everything', ''], ...MMA.STATS.map((x, i) => [i, x.label, `${s[x.key]}`])].map(([i, name, v]) => el('button', { type: 'button', 'aria-pressed': String(my.focus === i), 'data-k': 'f' + i, 'aria-label': i < 0 ? 'Work on everything' : `Work on ${name}, now ${v}, ${sure(p) ? `limit ${lim[C.KEYS[i]]}` : 'limit not known yet'}${by(i) ? `, ${by(i) > 0 ? 'up' : 'down'} ${Math.abs(by(i)).toFixed(1)} in ${time}` : ''}`, onclick: () => set('focus', i) }, el('span', {}, name), v ? el('b', {}, v) : null, by(i) ? el('small', { class: by(i) > 0 ? 'up' : 'down' }, `${by(i) > 0 ? '▲' : '▼'}${Math.abs(by(i)).toFixed(1)}`) : null))),
+      got ? el('p', { class: 'note gains' }, got.by.some(x => x) ? `Arrows show what changed in ${time}.` : `Nothing changed in ${time}.`) : null,
       el('div', { class: 'seg', role: 'group', 'aria-label': 'How hard' }, ...Object.entries(MMA.TRAINING).map(([k, t]) => el('button', { type: 'button', 'aria-pressed': String(my.level === k), 'data-k': k, onclick: () => set('level', k) }, t.name))),
       el('p', { class: 'note' }, { light: 'Slow progress, but easy on the body.', normal: 'Steady progress at a normal cost.', hard: 'Learns fastest. More injuries, and it uses up your longevity.' }[my.level]),
       el('button', { type: 'button', class: 'line-btn', onclick: gyms, 'data-k': 'gym' }, el('span', {}, el('b', {}, g.name), el('small', {}, `${g.fee ? `${money(g.fee)} a week` : 'Free'}. You have ${money(my.cash)}.`)), icon('next')));

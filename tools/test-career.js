@@ -23,6 +23,7 @@ function sound(W, at) {
     if (all.length !== p.tt) bad('titles on a profile', `${at} ${p.n}`);
     for (const t of recent) { const mine = fights.filter(f => f.org === t.org && f.week >= t.from && (t.to == null || f.week <= t.to)); if (mine.filter(f => f.belt === 'won').length !== 1 || mine.filter(f => f.belt === 'kept').length !== t.df) bad('title fights on a profile', `${at} ${p.n} ${t.org.name} ${t.df} ${mine.map(f => f.belt)}`); }
   }
+  const wk = /^week (\d+)\/52$/.exec(C.weekOf(W)), soon = C.weekOf(W, W.week + 52); if (!wk || +wk[1] < 1 || +wk[1] > 52 || (C.year(W) - W.start) * 52 + +wk[1] - 1 !== W.week || soon !== `${C.weekOf(W)} of ${C.year(W) + 1}`) bad('week of the year', `${at} ${C.weekOf(W)} ${soon}`);
   const top = W.orgs[0].m.map(id => W.people[id]), form = C.form(W, top);
   for (const p of top) if (form[p.id].join('') !== C.log(W, p.id).slice(0, 5).reverse().map(f => f.res).join('')) bad('last five fights', `${at} ${p.n} ${form[p.id]}`);
   for (const o of W.orgs) { const tags = o.m.map(id => C.rankTag(W, W.people[id])).filter(Boolean); if (new Set(tags).size !== tags.length || tags.includes('C') !== (o.champ != null)) bad('two fighters with one rank', `${at} ${o.name}`); }
@@ -139,7 +140,8 @@ function career(W, seed, out) {
     if (!my.fight && my.offers.length && r.chance(.85)) { const x = r.pick(my.offers), foe = W.people[x.foe]; if (foe.org !== p.org || foe.ret || foe === p) bad('offer', at); C.accept(W, x); }
     if (my.fight && r.chance(.02)) C.walkOut(W);
     my.gym = [4, 3, 2, 1, 0].find(g => my.cash >= MMA.GYMS[g].fee * 20); my.level = r.pick(['light', 'normal', 'hard']); my.focus = r.int(-1, 7);
-    const why = C.advance(W, my.fight ? 60 : 4);
+    const s0 = p.s.slice(), w0 = W.week, why = C.advance(W, my.fight ? 60 : 4), G = C.gains(W);
+    if (!p.ret && W.week > w0) { if (!G || G.weeks !== W.week - w0 || G.by.some((x, i) => Math.abs(x - (p.s[i] - s0[i])) > .051)) bad('training gains', `${at} ${JSON.stringify(G)}`); else for (const x of G.by) tally(x > 0 ? 'gain' : x < 0 ? 'loss' : 'even'); }
     if (my.cash < 0) bad('money', `${at} ${my.cash}`);
     if (why === 'fight') {
       const belt = C.orgOf(W, p).champ; if (my.fight.title ? belt != null && belt !== p.id && belt !== my.fight.foe : belt === p.id || belt === my.fight.foe) bad('title on the line without the champion', at);
