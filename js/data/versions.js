@@ -1,6 +1,10 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.9.0', date: 'January 2027', title: 'Full screen', parts: [
+      ['Game', ['There is a full screen button next to the light and dark switch and in the fight menu, and the F key does the same.',
+        'Safari on an iPhone does not allow full screen. There the button shows how to put the game on your home screen, where it fills the screen.']]
+    ] },
     { v: '1.8.2', date: 'January 2027', title: 'On your home screen', parts: [
       ['Game', ['Added to the home screen of a phone, the game has its own icon now, the same octagon as in the browser tab.']]
     ] },

@@ -12,9 +12,9 @@
   <meta name="apple-mobile-web-app-title" content="Text MMA">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/style.css?v=1.8.2">
-  <link rel="stylesheet" href="css/career.css?v=1.8.2">
-  <script src="js/ui/theme.js?v=1.8.2"></script>
+  <link rel="stylesheet" href="css/style.css?v=1.9.0">
+  <link rel="stylesheet" href="css/career.css?v=1.9.0">
+  <script src="js/ui/theme.js?v=1.9.0"></script>
 </head>
 <body>
   <!-- ============ The title screen ============ -->
@@ -22,6 +22,7 @@
     <header class="hub-top">
       <h1>Text MMA</h1>
       <button type="button" class="icon-btn theme-switch" data-icon="theme"></button>
+      <button type="button" class="icon-btn full-switch" hidden></button>
     </header>
     <div class="sides">
       <button type="button" class="side red" id="go-career"></button>
@@ -29,6 +30,7 @@
     </div>
     <button type="button" class="version" id="version"></button>
   </main>
+  <dialog id="full-guide" class="sheet" aria-label="Full screen on iPhone"></dialog>
   <dialog id="whats-new" class="sheet full" aria-label="What’s new"></dialog>
 
   <!-- ============ Career mode ============ -->
@@ -38,6 +40,7 @@
       <h1 id="c-title">Career</h1>
       <p class="c-when"><span id="c-date"></span><span id="c-saved"></span></p>
       <button type="button" class="icon-btn theme-switch" data-icon="theme"></button>
+      <button type="button" class="icon-btn full-switch" hidden></button>
     </header>
     <div class="c-body" id="c-body"></div>
     <footer class="c-foot" id="c-foot"></footer>
@@ -51,6 +54,7 @@
       <button type="button" class="icon-btn back to-home" data-icon="back" aria-label="Title screen"></button>
       <h1>One fight</h1>
       <button type="button" class="icon-btn theme-switch" data-icon="theme"></button>
+      <button type="button" class="icon-btn full-switch" hidden></button>
     </header>
     <form id="setup-form" class="poster" novalidate>
       <div class="sides">
@@ -113,59 +117,61 @@
     <button type="button" class="row" id="restart" data-icon="again"><span>Start this fight over</span></button>
     <button type="button" class="row sound-switch" data-icon="sound"><span></span></button>
     <button type="button" class="row theme-switch" data-icon="theme"><span></span></button>
+    <button type="button" class="row full-switch" hidden></button>
     <button type="button" class="row" id="leave" data-icon="leave"><span>Leave the fight</span></button>
   </dialog>
   <div id="shutter" aria-hidden="true" hidden><i></i><i></i></div>
 
   <!-- data -->
-  <script src="js/rng.js?v=1.8.2"></script>
-  <script src="js/data/tuning.js?v=1.8.2"></script>
-  <script src="js/data/stats.js?v=1.8.2"></script>
-  <script src="js/data/backgrounds.js?v=1.8.2"></script>
-  <script src="js/data/rules.js?v=1.8.2"></script>
-  <script src="js/data/strikes.js?v=1.8.2"></script>
-  <script src="js/data/positions.js?v=1.8.2"></script>
-  <script src="js/data/takedowns.js?v=1.8.2"></script>
-  <script src="js/data/transitions.js?v=1.8.2"></script>
-  <script src="js/data/submissions.js?v=1.8.2"></script>
-  <script src="js/data/commentary.js?v=1.8.2"></script>
-  <script src="js/data/gameplans.js?v=1.8.2"></script>
-  <script src="js/data/names.js?v=1.8.2"></script>
-  <script src="js/data/world.js?v=1.8.2"></script>
-  <script src="js/data/coaches.js?v=1.8.2"></script>
-  <script src="js/data/versions.js?v=1.8.2"></script>
+  <script src="js/rng.js?v=1.9.0"></script>
+  <script src="js/data/tuning.js?v=1.9.0"></script>
+  <script src="js/data/stats.js?v=1.9.0"></script>
+  <script src="js/data/backgrounds.js?v=1.9.0"></script>
+  <script src="js/data/rules.js?v=1.9.0"></script>
+  <script src="js/data/strikes.js?v=1.9.0"></script>
+  <script src="js/data/positions.js?v=1.9.0"></script>
+  <script src="js/data/takedowns.js?v=1.9.0"></script>
+  <script src="js/data/transitions.js?v=1.9.0"></script>
+  <script src="js/data/submissions.js?v=1.9.0"></script>
+  <script src="js/data/commentary.js?v=1.9.0"></script>
+  <script src="js/data/gameplans.js?v=1.9.0"></script>
+  <script src="js/data/names.js?v=1.9.0"></script>
+  <script src="js/data/world.js?v=1.9.0"></script>
+  <script src="js/data/coaches.js?v=1.9.0"></script>
+  <script src="js/data/versions.js?v=1.9.0"></script>
   <!-- engine -->
-  <script src="js/engine/fighter.js?v=1.8.2"></script>
-  <script src="js/engine/fight.js?v=1.8.2"></script>
-  <script src="js/engine/injuries.js?v=1.8.2"></script>
-  <script src="js/engine/ai.js?v=1.8.2"></script>
-  <script src="js/engine/gameplan.js?v=1.8.2"></script>
-  <script src="js/engine/striking.js?v=1.8.2"></script>
-  <script src="js/engine/grappling.js?v=1.8.2"></script>
-  <script src="js/engine/submissions.js?v=1.8.2"></script>
-  <script src="js/engine/officials.js?v=1.8.2"></script>
-  <script src="js/engine/booth.js?v=1.8.2"></script>
-  <script src="js/engine/random.js?v=1.8.2"></script>
+  <script src="js/engine/fighter.js?v=1.9.0"></script>
+  <script src="js/engine/fight.js?v=1.9.0"></script>
+  <script src="js/engine/injuries.js?v=1.9.0"></script>
+  <script src="js/engine/ai.js?v=1.9.0"></script>
+  <script src="js/engine/gameplan.js?v=1.9.0"></script>
+  <script src="js/engine/striking.js?v=1.9.0"></script>
+  <script src="js/engine/grappling.js?v=1.9.0"></script>
+  <script src="js/engine/submissions.js?v=1.9.0"></script>
+  <script src="js/engine/officials.js?v=1.9.0"></script>
+  <script src="js/engine/booth.js?v=1.9.0"></script>
+  <script src="js/engine/random.js?v=1.9.0"></script>
   <!-- career mode -->
-  <script src="js/career/people.js?v=1.8.2"></script>
-  <script src="js/career/world.js?v=1.8.2"></script>
-  <script src="js/career/events.js?v=1.8.2"></script>
-  <script src="js/career/matchmaker.js?v=1.8.2"></script>
-  <script src="js/career/player.js?v=1.8.2"></script>
-  <script src="js/career/coach.js?v=1.8.2"></script>
-  <script src="js/career/transfer.js?v=1.8.2"></script>
+  <script src="js/career/people.js?v=1.9.0"></script>
+  <script src="js/career/world.js?v=1.9.0"></script>
+  <script src="js/career/events.js?v=1.9.0"></script>
+  <script src="js/career/matchmaker.js?v=1.9.0"></script>
+  <script src="js/career/player.js?v=1.9.0"></script>
+  <script src="js/career/coach.js?v=1.9.0"></script>
+  <script src="js/career/transfer.js?v=1.9.0"></script>
   <!-- screens -->
-  <script src="js/ui/dom.js?v=1.8.2"></script>
-  <script src="js/ui/store.js?v=1.8.2"></script>
-  <script src="js/ui/setup.js?v=1.8.2"></script>
-  <script src="js/ui/sound.js?v=1.8.2"></script>
-  <script src="js/ui/blood.js?v=1.8.2"></script>
-  <script src="js/ui/arena.js?v=1.8.2"></script>
-  <script src="js/ui/damage.js?v=1.8.2"></script>
-  <script src="js/ui/momentum.js?v=1.8.2"></script>
-  <script src="js/ui/fightview.js?v=1.8.2"></script>
-  <script src="js/ui/career.js?v=1.8.2"></script>
-  <script src="js/ui/whatsnew.js?v=1.8.2"></script>
-  <script src="js/ui/app.js?v=1.8.2"></script>
+  <script src="js/ui/dom.js?v=1.9.0"></script>
+  <script src="js/ui/store.js?v=1.9.0"></script>
+  <script src="js/ui/setup.js?v=1.9.0"></script>
+  <script src="js/ui/sound.js?v=1.9.0"></script>
+  <script src="js/ui/blood.js?v=1.9.0"></script>
+  <script src="js/ui/arena.js?v=1.9.0"></script>
+  <script src="js/ui/damage.js?v=1.9.0"></script>
+  <script src="js/ui/momentum.js?v=1.9.0"></script>
+  <script src="js/ui/fightview.js?v=1.9.0"></script>
+  <script src="js/ui/career.js?v=1.9.0"></script>
+  <script src="js/ui/whatsnew.js?v=1.9.0"></script>
+  <script src="js/ui/fullscreen.js?v=1.9.0"></script>
+  <script src="js/ui/app.js?v=1.9.0"></script>
 </body>
 </html>

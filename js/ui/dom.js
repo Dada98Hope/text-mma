@@ -35,6 +35,7 @@
   const NS = 'http://www.w3.org/2000/svg';
   const svg = MMA.svg = (tag, props, ...kids) => { const n = document.createElementNS(NS, tag); for (const k in props) n.setAttribute(k, props[k]); n.append(...kids); return n; };
   const ICONS = {
+    grow: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5', shrink: 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5',
     play: 'M8 5v14l11-7z', pause: 'M7 5h4v14H7zM13 5h4v14h-4z', skip: 'M5 5v14l8-7zM13 5v14l8-7z',
     menu: 'M4 7h16M4 12h16M4 17h16', close: 'M6 6l12 12M18 6L6 18', edit: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3', next: 'M9 5l7 7-7 7', down: 'M5 9l7 7 7-7',
     sound: 'M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', theme: 'M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18', back: 'M15 5l-7 7 7 7', home: 'M4 11l8-7 8 7v9H4z', bars: 'M5 20v-7M12 20V4M19 20v-11', globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c3.5 3 3.5 15 0 18M12 3c-3.5 3-3.5 15 0 18', person: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21c0-5 4-7 8-7s8 2 8 7', ticket: 'M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zM15 6v2.5M15 10.8v2.4M15 15.5V18', leave: 'M10 4H5v16h5M9 12h11M16 8l4 4-4 4', end: 'M5 5v14l11-7zM18 5v14', undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3', dice: 'M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01', again: 'M5 12a7 7 0 1 0 2.4-5.3M7 3v4h4'

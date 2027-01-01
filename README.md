@@ -20,7 +20,7 @@ The light or dark theme follows the device. The switch is at the top of every sc
 
 On the matchup screen, tap a fighter to change their name, style and stats, or to roll a random one. Tap the rules above the Fight button to change them. The number in each octagon is the average of the fighter's eight main stats.
 
-Keys during a fight: `Space` pauses (when no button is focused), `1`–`5` set the speed.
+Keys during a fight: `Space` pauses (when no button is focused), `1`–`5` set the speed, `M` turns the sound on or off. `F` is full screen, anywhere in the game.
 
 ## Where things live
 
