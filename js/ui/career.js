@@ -224,7 +224,7 @@
   }
   function retired(p) {
     const big = C.log(W, p.id).filter(f => f.res === 'W').sort((a, b) => b.org.tier * (b.title ? 2 : 1) - a.org.tier * (a.title ? 2 : 1))[0];
-    return el('div', { class: 'col' }, el('section', { class: 'block after' }, el('h2', {}, C.verdict(W, p)), el('p', {}, W.my.done ? W.my.done.why : ''), facts([['Record', C.record(p)], ['Finishes', `${p.ko} by knockout, ${p.sb} by submission`], ['Titles', titleCount(p) || 'None'], ['Highest level', T[p.top].name], ['Best overall', String(ovr({ pk: p.pk }))], ['Earned', money(W.my.earned)], big && ['Biggest win', `${big.foe.n}, ${C.year(W, big.week)}`], ['All-time', `#${C.greats(W).indexOf(p) + 1} in history`]])), p.tt ? block('Titles', belts(p)) : '',
+    return el('div', { class: 'col' }, el('section', { class: 'block after' }, el('h2', {}, C.verdict(W, p)), el('p', {}, W.my.done ? W.my.done.why : ''), facts([['Record', C.record(p)], ['Finishes', `${p.ko} by KO, ${p.sb} by SUB`], ['Titles', titleCount(p) || 'None'], ['Highest level', T[p.top].name], ['Best overall', String(ovr({ pk: p.pk }))], ['Earned', money(W.my.earned)], big && ['Biggest win', `${big.foe.n}, ${C.year(W, big.week)}`], ['All-time', `#${C.greats(W).indexOf(p) + 1} in history`]])), p.tt ? block('Titles', belts(p)) : '',
       block('What next', el('div', { class: 'offers' }, btn('New fighter in this world', () => { W.me = null; W.my = null; fresh(); save(); render(); }, 'plain strong'), btn('Start a whole new world', () => ask('Leave this world behind?', 'This world, its history and your career in it will be gone for good.', 'Make a new world', wipe)))), chart(p));
   }
   function wipe() { W = null; saves++; MMA.Store.del(KEY); fresh(); render(); }
@@ -335,7 +335,7 @@
   function log(p) {
     const f = C.log(W, p.id);
     const gone = p.w + p.l + p.d - f.length, rest = gone > 0 ? el('p', { class: 'note' }, `${gone} older fight${gone > 1 ? 's are' : ' is'} no longer on record.`) : null;
-    return f.length ? el('div', {}, el('ol', { class: 'log' }, ...f.map(x => el('li', {}, el('b', { class: 'res ' + x.res }, x.res), el('p', {}, el('span', {}, link(x.foe)), el('small', {}, `${{ KO: up(x.detail || 'knockout'), SUB: up(x.detail), DEC: 'Decision', Draw: 'Draw' }[x.how]}${x.how === 'KO' || x.how === 'SUB' ? `, round ${x.round}` : ''}`)), el('p', {}, el('span', {}, x.org ? x.org.name : ''), el('small', {}, `${C.date(W, x.week)}${x.title ? `, ${{ won: 'won the title', kept: 'defended the title', lost: 'lost the title' }[x.belt] || 'title fight'}` : ''}`))))), rest) : rest || el('p', { class: 'note' }, 'No fights on record yet.');
+    return f.length ? el('div', {}, el('ol', { class: 'log' }, ...f.map(x => el('li', {}, el('b', { class: 'res ' + x.res }, x.res), el('p', {}, el('span', {}, link(x.foe, x.tag)), el('small', {}, `${{ KO: up(x.detail || 'knockout'), SUB: up(x.detail), DEC: 'Decision', Draw: 'Draw' }[x.how]}${x.how === 'KO' || x.how === 'SUB' ? `, round ${x.round}` : ''}`)), el('p', {}, el('span', {}, x.org ? x.org.name : ''), el('small', {}, `${C.date(W, x.week)}${x.title ? `, ${{ won: 'won the title', kept: 'defended the title', lost: 'lost the title' }[x.belt] || 'title fight'}` : ''}`))))), rest) : rest || el('p', { class: 'note' }, 'No fights on record yet.');
   }
   /* Overall, four times a year. */
   function chart(p) {
@@ -350,7 +350,7 @@
   function youPane(p) {
     const my = W.my, wear = Object.entries(my.wear).filter(([, v]) => v >= 1), past = C.pastPrime(W, p);
     return [el('div', { class: 'col' }, block('Abilities', bars(p), el('p', { class: 'note' }, sure(p) ? 'The mark on each bar is your limit. Working on one thing for long enough moves its limit up.' : 'You do not know your limits yet. Every fight tells you more, and by 27 you will know. Working on one thing for long enough moves its limit up.')), block('Body', longevity(p), facts([['Shape', p.ret ? 'Retired' : past ? 'Past your best years. The body is slowing down.' : age(p) < 27 ? 'Still growing' : 'In your best years'], ['Injuries', C.hurtNow(W).map(h => `${h.name}, ${weeks(h.until - W.week)}`).join(', ') || 'None'], wear.length && ['Lasting damage', wear.map(([k, v]) => `${WEAR[k]} (−${Math.round(v)})`).join(', ')]])),
-      block('Career', facts([['Finishes', `${p.ko} by knockout, ${p.sb} by submission`], ['Titles', titleCount(p) || 'None yet'], ['Money', `${money(my.cash)} now, ${money(my.earned)} earned`], ['From', MMA.NATIONS[p.c].name]]), p.ret ? null : btn('Retire', () => ask('Retire for good?', `${p.n} will never fight again. The world goes on, and you can start over in it at 18.`, 'Retire', () => { C.end(W, 'You walked away on your own terms.'); tab = 'home'; done(true); }))), p.ret ? '' : chart(p)),
+      block('Career', facts([['Finishes', `${p.ko} by KO, ${p.sb} by SUB`], ['Titles', titleCount(p) || 'None yet'], ['Money', `${money(my.cash)} now, ${money(my.earned)} earned`], ['From', MMA.NATIONS[p.c].name]]), p.ret ? null : btn('Retire', () => ask('Retire for good?', `${p.n} will never fight again. The world goes on, and you can start over in it at 18.`, 'Retire', () => { C.end(W, 'You walked away on your own terms.'); tab = 'home'; done(true); }))), p.ret ? '' : chart(p)),
     el('div', { class: 'col' }, p.tt ? block('Titles', belts(p)) : '', transfer(), block('Fights', log(p)))];
   }
   /* What your coach makes of somebody. */

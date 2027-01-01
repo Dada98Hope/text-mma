@@ -1,6 +1,9 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.7.3', date: 'January 2027', title: 'Ranked back then', parts: [
+      ['Career', ['Past fights show how the opponent was ranked going into the fight. Only fights from now on have it, because older ones were not written down with a rank.']]
+    ] },
     { v: '1.7.2', date: 'January 2027', title: 'Record first', parts: [
       ['Career', ['The page of a fighter shows their record right under the name.']]
     ] },

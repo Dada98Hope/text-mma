@@ -105,9 +105,12 @@ C.bout = (W, o, a, b, title, top) => {
     if (!title && (a.id === o.champ || b.id === o.champ)) bad('champion fights for nothing', o.name);
     book.all.push({ style: C.booker(W, o).name, title, top, at: rival.at, gap: Math.abs(x.at - y.at) / order.length, again: !title && (a.met || [])[0] === b.id, hot: a.st >= 2 || b.st >= 2, cold: a.st <= -2 || b.st <= -2, safe: x.prospect !== y.prospect ? (x.prospect ? c : 1 - c) : null });
   }
+  const before = (!o.seen || o.seen.no !== o.ev) && [a, b].map(p => C.rankTag(W, p)).join(), had = o.champ, fresh = [a, b].map(p => !p.of);
   bout(W, o, a, b, title, top);
   /* only title and contender fights go past three rounds */
   const f = W.fights[W.fights.length - 1], long = title || top; if (f[5] > (long ? 5 : 3) || (f[4][0] === 'D' && f[5] !== (long ? 5 : 3)) || (title && top) || (top && [a, b].some(p => p.id === o.champ))) bad('rounds', `${title} ${top} ${f}`);
+  /* the record book knows how both were ranked going in */
+  const tags = [b, a].map(p => C.log(W, p.id)[0].tag); if (book.on && (before !== false && tags.join() !== before || fresh.some((x, i) => x !== (tags[i] === '')) || tags.includes('C') !== !!(title && had != null && !fresh[[a.id, b.id].indexOf(had)]))) bad('rank at the time', `${title} ${tags} ${before} ${fresh}`);
 };
 /* To a file and back: the same career, and a damaged file is turned away. */
 function transfer(W) {

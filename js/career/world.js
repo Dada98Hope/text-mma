@@ -89,7 +89,8 @@
     const r = W.rng, sc = res.win === 2 ? .5 : 1 - res.win, ex = 1 / (1 + Math.pow(10, (b.elo - a.elo) / 400)), k = p => (p.w + p.l < 8 ? 56 : 34), bonus = res.how === 'KO' || res.how === 'SUB' ? 1.15 : 1;
     const champ = o.champ, da = (sc - ex) * bonus;
     a.elo = Math.round((a.elo + da * k(a)) * 10) / 10; b.elo = Math.round((b.elo - da * k(b)) * 10) / 10;
-    W.fights.push([W.week, a.id, b.id, res.win, C.code(W, res), res.round, o.id, title ? 1 : 0, res.sec]);
+    const rank = p => { const at = p.of ? o.seen.list.indexOf(p.id) : -1; return at < 0 ? null : at; };   // going into the show: 0 for the champion, null for somebody new
+    W.fights.push([W.week, a.id, b.id, res.win, C.code(W, res), res.round, o.id, title ? 1 : 0, res.sec, rank(a), rank(b)]);
     for (const [p, won] of [[a, res.win === 0], [b, res.win === 1]]) {
       p.met = [p === a ? b.id : a.id, ...(p.met || [])].slice(0, 3);                    // so nobody books it again too soon
       const lost = res.win !== 2 && !won;
@@ -239,9 +240,9 @@
   C.log = function (W, id) {
     const held = C.titles(W, { id }), HOW = { K: 'KO', S: 'SUB', D: 'DEC', X: 'Draw' };
     return W.fights.filter(f => f[1] === id || f[2] === id).reverse().map(f => {
-      const red = f[1] === id, res = f[3] === 2 ? 'D' : (f[3] === 0) === red ? 'W' : 'L', here = f[7] ? held.filter(t => t.org.id === f[6]) : [];
+      const red = f[1] === id, at = f[red ? 10 : 9], res = f[3] === 2 ? 'D' : (f[3] === 0) === red ? 'W' : 'L', here = f[7] ? held.filter(t => t.org.id === f[6]) : [];
       const belt = res === 'W' && here.some(t => t.from === f[0]) ? 'won' : res === 'L' ? (here.some(t => t.to === f[0]) ? 'lost' : '') : here.some(t => t.from < f[0] && (t.to == null || f[0] <= t.to)) ? 'kept' : '';
-      return { week: f[0], foe: W.people[red ? f[2] : f[1]], res, how: HOW[f[4][0]], detail: f[4].length > 1 ? W.ends[+f[4].slice(1)] : '', round: f[5], org: C.org(W, f[6]), title: !!f[7], belt, sec: f[8] };
+      return { week: f[0], foe: W.people[red ? f[2] : f[1]], res, how: HOW[f[4][0]], detail: f[4].length > 1 ? W.ends[+f[4].slice(1)] : '', round: f[5], org: C.org(W, f[6]), title: !!f[7], belt, sec: f[8], tag: at == null ? '' : at ? `#${at}` : 'C' };
     });
   };
   /* The last few results of everybody in a list, oldest first: { id: ['W', 'L', 'D'] }. One pass over the record books for the whole list. */
