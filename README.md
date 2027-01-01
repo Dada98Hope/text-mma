@@ -51,6 +51,7 @@ A new career first makes a world: 35 to 55 years of fights, champions, signings 
 
 - **The climb:** about half of all careers reach tier 6, and about one in five wins its title. A better tier only signs you when you have proven yourself where you are and are already as good as a fair part of its roster (`PROVE` and `ABLE` in `js/career/player.js`).
 - **Matchmaking:** every organization books the fights that are good for the organization (`js/career/matchmaker.js`). It looks at the ranking, form, ticket sales, prospects it wants to protect, recent rematches, and who it is saving for the title. Each has one of four styles, set in `MMA.BOOKERS`. Your offers come from the same matchmaker. Turn down too many and you lose your title or your contract. Poor results get people released: a losing streak, or too few wins in the last six fights. Champions are safe, big names and young talent get one more chance, and your fighter is judged by the same rules.
+- **Other devices:** the Fighter tab downloads a career as a file and imports one. `js/career/transfer.js` checks a file before anything is replaced.
 - **Potential** is the overall a fighter can reach. They learn toward it, quickly when young. For other fighters you only see a scouted range until they are 27.
 - **Age** catches up with everybody at their own time, between 28 and 41, about 34 on average. Chin and cardio go first, and IQ keeps growing.
 - **Career longevity** goes from 100 to 0 and never comes back. Damage, knockouts, hard training and years past 30 use it up. At 0 the career is over.

@@ -8,6 +8,31 @@
   function load() { try { const t = localStorage.getItem(KEY); return t ? C.unpack(t) : null; } catch (e) { return null; } }
   function save() { try { localStorage.setItem(KEY, C.pack(W)); unsaved = false; } catch (e) { unsaved = true; } }
 
+  /* ---------- to another device and back ---------- */
+  const fileOf = () => { const f = C.toFile(W); return { name: f.name, blob: new Blob([f.text], { type: 'application/json' }) }; };
+  function download() {
+    const f = fileOf(), a = el('a', { href: URL.createObjectURL(f.blob), download: f.name, hidden: true });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+  /* The phone's own share sheet: AirDrop, messages, files. Only where it takes this kind of file. */
+  const canSend = (() => { try { return matchMedia('(pointer: coarse)').matches && !!navigator.canShare && navigator.canShare({ files: [new File(['{}'], 'career.json', { type: 'application/json' })] }); } catch (e) { return false; } })();
+  function send() { const f = fileOf(); navigator.share({ files: [new File([f.blob], f.name, { type: 'application/json' })] }).catch(e => { if (e.name !== 'AbortError') download(); }); }
+  function pickFile() {
+    const box = el('input', { type: 'file', accept: '.json,application/json', hidden: true, 'data-k': 'file', onchange: () => { const f = box.files[0]; box.remove(); if (f) bring(f); }, oncancel: () => box.remove() });
+    document.body.append(box); box.click();
+  }
+  async function bring(file) {
+    let got;
+    try { got = file.size > 3e7 ? { error: 'This is not a Text MMA career file.' } : C.fromFile(await file.text()); } catch (e) { got = { error: 'The file could not be opened.' }; }
+    if (got.error) return ask('That did not work', got.error + (W ? ' Nothing here has changed.' : ''));
+    const there = got.W, q = C.me(there), put = () => { W = there; draft = null; mode = 'hub'; tab = 'home'; view = { org: null, page: 'news' }; done(true); };
+    if (!W) return put();
+    const p = W.me == null ? null : C.me(W), old = p && there.seed === W.seed && q.id === p.id && there.week < W.week, what = x => `${C.me(x).n}, ${C.record(C.me(x))}, ${C.date(x)}`;
+    ask(old ? 'Go back to an older save?' : 'Replace the career on this device?', p ? `${old ? 'The file is older than what you have here. ' : ''}Here now: ${what(W)}. In the file: ${what(there)}. The one here will be gone unless you download it first.` : `The world on this device will be replaced by ${what(there)}.`, 'Replace it', put);
+  }
+  const transfer = () => block('Play on another device', el('p', {}, 'Download your career, then import the file in this game on the other device. Devices do not update each other, so always take the newest file with you.'),
+    el('div', { class: 'moves' }, btn('Download career', download, 'plain strong'), canSend ? btn('Send career', send) : null, btn('Import career', pickFile)));
+
   /* ---------- small pieces ---------- */
   const money = n => (Math.abs(n) >= 1e6 ? `$${(n / 1e6).toFixed(n >= 1e7 ? 1 : 2)}M` : `$${Math.round(n).toLocaleString('en-US')}`);
   const up = s => s.replace(/^./, c => c.toUpperCase()), weeks = n => (n <= 0 ? 'this week' : n === 1 ? '1 week' : `${n} weeks`);
@@ -27,7 +52,7 @@
   const facts = rows => el('dl', { class: 'facts' }, ...rows.filter(Boolean).flatMap(([a, b]) => [el('dt', {}, a), el('dd', {}, b)]));
   function ask(title, text, action, go) {
     const box = $('c-ask');
-    box.replaceChildren(el('h2', {}, title), el('p', {}, text), el('button', { type: 'button', class: 'cta', onclick: () => { box.close(); go(); } }, action), el('button', { type: 'button', class: 'plain', onclick: () => box.close() }, 'Go back'));
+    box.replaceChildren(el('h2', {}, title), el('p', {}, text), ...(action ? [el('button', { type: 'button', class: 'cta', onclick: () => { box.close(); go(); } }, action)] : []), el('button', { type: 'button', class: 'plain', onclick: () => box.close() }, action ? 'Go back' : 'OK'));
     box.showModal();
   }
 
@@ -65,7 +90,7 @@
     const all = el('button', { type: 'button', class: 'roll', 'data-k': 'all', onclick: () => { fresh(); render(); } }, icon('dice'), el('span', {}, 'New person'));
     fit();
     return [el('header', { class: 'band' }, el('div', { class: 'band-in' }, el('div', { class: 'band-who' }, el('p', { class: 'band-date' }, '18 years old, no fights'), name, from), art), note, el('div', { class: 'rolls' }, roll, all)),
-      el('div', { class: 'c-page' }, block('Style', list)), show];
+      el('div', { class: 'c-page' }, el('section', { class: 'block bring' }, el('p', {}, 'Started on another device?'), btn('Import career', pickFile)), block('Style', list)), show];
   }
   function start() {
     const d = draft, name = d.n.trim() || 'Nobody Special', go = () => { C.begin(W, { n: name, c: d.c, from: d.from }); draft = null; mode = 'hub'; tab = 'home'; view = { org: null, page: 'news' }; save(); render(); };
@@ -208,7 +233,7 @@
     const my = W.my, wear = Object.entries(my.wear).filter(([, v]) => v >= 1), past = C.pastPrime(W, p);
     return [el('div', { class: 'col' }, block('Abilities', bars(p), el('p', { class: 'note' }, 'The mark on each bar is your limit. Working on one thing for long enough moves its limit up.')), block('Body', longevity(p), facts([['Shape', p.ret ? 'Retired' : past ? 'Past your best years. The body is slowing down.' : age(p) < 27 ? 'Still growing' : 'In your best years'], ['Injuries', C.hurtNow(W).map(h => `${h.name}, ${weeks(h.until - W.week)}`).join(', ') || 'None'], wear.length && ['Lasting damage', wear.map(([k, v]) => `${WEAR[k]} (−${Math.round(v)})`).join(', ')]])),
       block('Career', facts([['Finishes', `${p.ko} by knockout, ${p.sb} by submission`], ['Titles', p.tt ? `${p.tt} won, ${p.df} defenses` : 'None yet'], ['Money', `${money(my.cash)} now, ${money(my.earned)} earned`], ['From', MMA.NATIONS[p.c].name]]), p.ret ? null : btn('Retire', () => ask('Retire for good?', `${p.n} will never fight again. The world goes on, and you can start over in it at 18.`, 'Retire', () => { C.end(W, 'You walked away on your own terms.'); tab = 'home'; done(true); }))), p.ret ? '' : chart(p)),
-    el('div', { class: 'col' }, block('Fights', log(p)))];
+    el('div', { class: 'col' }, transfer(), block('Fights', log(p)))];
   }
   function profile(p) {
     if (!p || p.x) return;

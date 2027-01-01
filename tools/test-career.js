@@ -25,6 +25,8 @@ function sound(W, at) {
   }
   for (const f of W.fights) if (!W.people[f[1]] || !W.people[f[2]] || !C.org(W, f[6])) { bad('fight with nobody', `${at} ${f}`); break; }
 }
+let files = 0;
+const at0 = W => `world ${W.seed}`;
 const kinds = {}, tally = k => { kinds[k] = (kinds[k] || 0) + 1; };
 /* What the matchmakers of a whole world did: who met whom, and how good an idea it was. */
 const book = { on: false, all: [] }, bout = C.bout;
@@ -38,6 +40,17 @@ C.bout = (W, o, a, b, title) => {
   }
   return bout(W, o, a, b, title);
 };
+/* To a file and back: the same career, and a damaged file is turned away. */
+function transfer(W) {
+  const file = C.toFile(W), back = C.fromFile(file.text);
+  if (!/^text-mma-[a-z0-9-]+\.json$/.test(file.name)) bad('file name', file.name);
+  if (back.error || C.pack(back.W) !== C.pack(W)) bad('career does not survive the file', `${at0(W)} ${back.error}`);
+  for (const [why, f] of Object.entries({
+    'not json': () => 'hello', 'other json': () => '[1,2]', 'empty': () => '', 'cut short': t => t.slice(0, t.length * .7), 'other game': t => t.replace('text-mma', 'chess'), 'newer': t => t.replace('"v":1', '"v":2'),
+    'no fighter': t => { const x = JSON.parse(t); x.career.me = null; return JSON.stringify(x); }, 'lost person': t => { const x = JSON.parse(t); delete x.career.people[x.career.orgs[0].m[0]]; return JSON.stringify(x); },
+    'text for money': t => { const x = JSON.parse(t); x.career.my.cash = 'lots'; return JSON.stringify(x); }, 'no stats': t => { const x = JSON.parse(t); x.career.people[x.career.orgs[0].m[0]].s = null; return JSON.stringify(x); }
+  })) { let r; try { r = C.fromFile(f(file.text)); } catch (e) { r = null; } if (!r || !r.error || r.W) bad('bad file accepted', why); }
+}
 /* One whole career, making all sorts of choices. */
 function career(W, seed, out) {
   const r = new MMA.RNG(seed), from = C.prospect(r, r.pick(Object.keys(MMA.BACKGROUNDS))), name = `Test Player${seed}`;
@@ -77,9 +90,11 @@ function career(W, seed, out) {
     }
     if (p.lon > life + 1e-9) bad('longevity went up', at); life = p.lon;
     if (n % 40 === 0) sound(W, at);
+    if (n === 60) { transfer(W); files++; }
     if (!p.ret && C.age(W, p) > 30 && r.chance(.004)) C.end(W, 'Enough.');
   }
   if (C.log(W, p.id).length !== p.w + p.l + p.d || p.w + p.l + p.d !== fights) bad('fights on record', `${at} ${C.log(W, p.id).length} ${fights}`);
+  if (seed % 3 === 0) { transfer(W); files++; }                                        // a finished career can move too
   sound(W, at + ' after'); C.verdict(W, p); C.scoutText(W, p);
   out.push({ age: C.age(W, p, p.ret), top: p.top, fights });
 }
@@ -99,13 +114,14 @@ function run(i, sum) {
   sum.size.push(C.pack(W).length);
 }
 const blank = () => ({ years: [], drop: [], careers: [], size: [], fights: [], kinds: {}, tiers: [0, [], [], [], [], [], []] });
-if (!isMainThread) { const sum = blank(); for (let i = workerData; i < WORLDS; i += PARTS) run(i, sum); sum.fights = book.all; sum.kinds = kinds; parentPort.postMessage({ sum, problems }); }
+if (!isMainThread) { const sum = blank(); for (let i = workerData; i < WORLDS; i += PARTS) run(i, sum); sum.fights = book.all; sum.kinds = kinds; sum.files = files; parentPort.postMessage({ sum, problems }); }
 else {
   const all = blank(); let left = PARTS;
   for (let p = 0; p < PARTS; p++) new Worker(__filename, { workerData: p }).on('error', e => { console.error(e); process.exit(1); }).on('message', m => {
     for (const k in m.problems) (problems[k] = problems[k] || []).push(...m.problems[k]);
     for (const k of ['years', 'drop', 'careers', 'size', 'fights']) all[k].push(...m.sum[k]);
     for (let t = 1; t <= 6; t++) all.tiers[t].push(...m.sum.tiers[t]);
+    all.files = (all.files || 0) + m.sum.files;
     for (const k in m.sum.kinds) all.kinds[k] = (all.kinds[k] || 0) + m.sum.kinds[k];
     if (--left) return;
     const tiers = all.tiers.slice(1).map(avg);
@@ -113,6 +129,7 @@ else {
     if (Math.max(...all.drop) - Math.min(...all.drop) < 8) bad('everyone ages alike', '');
     if (Math.max(...all.size) > 2.4e6) bad('save too big', Math.max(...all.size));
     const top = all.careers.filter(c => c.top === 6).length; if (top > all.careers.length * .8 || !top) bad('the climb is too easy or impossible', `${top} of ${all.careers.length} reached tier 6`);
+    if (!all.files) bad('career files', 'never tested');
     /* matchmaking: close in the ranking, real contenders, few repeats, and a style you can tell from the results */
     const part = (a, f) => a.filter(f).length / a.length, fights = all.fights.filter(f => !f.title), safe = s => avg(fights.filter(f => f.safe != null && f.style === s).map(f => f.safe));
     const M = { gap: avg(fights.map(f => f.gap)), contender: part(all.fights.filter(f => f.title), f => f.at <= 5), again: part(fights, f => f.again), clash: part(fights.filter(f => f.hot), f => f.cold), star: safe('Star builder'), deep: safe('Sink or swim') };
@@ -120,7 +137,7 @@ else {
     const never = ['Title shot', 'Title defense', 'For the vacant title', 'Title eliminator', 'Their prospect', 'Building you up', 'Loser leaves', 'Step up', 'Way back', 'Defend your place', 'Crowd pleaser', 'Ranking fight', 'Short notice', 'Rematch'].filter(k => !all.kinds[k]);
     if (never.length) bad('kinds of offers never made', never.join());
     console.log(`Matchmaking: ${all.fights.length} bookings, ${(M.contender * 100).toFixed(0)}% of title fights with a top contender, prospects expected to win ${(M.star * 100).toFixed(0)}% for star builders and ${(M.deep * 100).toFixed(0)}% for sink or swim.`, Object.entries(all.kinds).sort((a, b) => b[1] - a[1]).map(x => x.join(' ')).join(', '));
-    console.log(`${WORLDS} worlds of ${Math.min(...all.years)}-${Math.max(...all.years)} years, ${all.careers.length} careers, ${all.careers.reduce((n, c) => n + c.fights, 0)} fights. Overall by tier ${tiers.map(v => v.toFixed(0)).join(' ')}. ${top} careers reached tier 6. Careers end at ${avg(all.careers.map(c => c.age)).toFixed(1)}. Biggest save ${(Math.max(...all.size) / 1e6).toFixed(2)} MB.`);
+    console.log(`${WORLDS} worlds of ${Math.min(...all.years)}-${Math.max(...all.years)} years, ${all.careers.length} careers, ${all.careers.reduce((n, c) => n + c.fights, 0)} fights. Overall by tier ${tiers.map(v => v.toFixed(0)).join(' ')}. ${top} careers reached tier 6. Careers end at ${avg(all.careers.map(c => c.age)).toFixed(1)}. ${all.files} careers moved by file. Biggest save ${(Math.max(...all.size) / 1e6).toFixed(2)} MB.`);
     for (const k in problems) console.log(`FAIL ${k} ×${problems[k].length}:`, [...new Set(problems[k])].slice(0, 5));
     console.log(Object.keys(problems).length ? 'FAILED' : 'All checks passed.');
     process.exit(Object.keys(problems).length ? 1 : 0);

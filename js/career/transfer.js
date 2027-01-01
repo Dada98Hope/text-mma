@@ -1,0 +1,38 @@
+/* Career mode: taking a career to another device as a file. Nothing is replaced here: the screens decide what to do with what comes back. */
+(function (MMA) {
+  const C = MMA.Career, GAME = 'text-mma';
+  const plain = s => s.normalize('NFD').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase();
+
+  /* The file for a career: its name and what is in it. */
+  C.toFile = function (W) {
+    const p = C.me(W);
+    return { name: `${GAME}-${plain(p.n.normalize('NFD').replace(/[\u0300-\u036f]/g, '')) || 'career'}-${p.w}-${p.l}${p.d ? '-' + p.d : ''}.json`, text: `{"game":"${GAME}","version":"${MMA.VERSIONS[0].v}","career":${C.pack(W)}}` };
+  };
+  /* Reads such a file. Gives { W } or { error } with a sentence for the player. */
+  C.fromFile = function (text) {
+    const wrong = { error: 'This is not a Text MMA career file.' }, broken = { error: 'This career file is damaged. Download it again on the other device.' };
+    let file;
+    try { file = JSON.parse(text); } catch (e) { return /^\s*\{"game":"text-mma"/.test(text) ? broken : wrong; }
+    if (!file || typeof file !== 'object' || file.game !== GAME || !file.career || typeof file.career !== 'object') return wrong;
+    if (file.career.v > 1) return { error: 'This career comes from a newer version of the game. Reload this page to update it, then try again.' };
+    try {
+      const raw = JSON.stringify(file.career), W = C.unpack(raw);
+      if (!W || !sound(W)) return broken;
+      /* live a few weeks in a copy: if something is missing it shows here, and not in the middle of a career */
+      const copy = C.unpack(raw);
+      if (copy.my.fight) new MMA.Fight(C.fightConfig(copy)).advance(5);
+      if (!C.me(copy).ret) C.advance(copy, 5); else for (let n = 0; n < 5; n++) C.tick(copy);
+      return { W };
+    } catch (e) { return broken; }
+  };
+  const num = Number.isFinite, str = x => typeof x === 'string', list = Array.isArray;
+  function sound(W) {
+    const p = W.me == null ? null : W.people[W.me], my = W.my;
+    if (!p || !my || !num(W.week) || !num(W.start) || !num(W.dice) || ![W.orgs, W.gone, W.free, W.fights, W.ends, W.news, W.hall, W.years].every(list) || !W.orgs.length) return false;
+    if (![my.cash, my.earned, my.gym].every(num) || ![my.offers, my.deals, my.hurt].every(list) || !my.wear || !MMA.GYMS[my.gym]) return false;
+    for (const id in W.people) { const x = W.people[id]; if (x.id !== +id || !str(x.n) || (!x.x && (!MMA.BACKGROUNDS[x.bg] || ![x.w, x.l, x.d, x.elo, x.lon, x.b].every(num) || (!x.ret && !(list(x.s) && x.s.length === 8 && x.s.every(num) && list(x.t) && x.t.length === 8))))) return false; }
+    if (!W.orgs.every(o => str(o.name) && MMA.TIERS[o.tier] && list(o.m) && o.m.every(id => W.people[id] && W.people[id].org === o.id) && (o.champ == null || o.m.includes(o.champ)))) return false;
+    if (p.org != null && !C.orgOf(W, p)) return false;
+    return W.fights.every(f => list(f) && W.people[f[1]] && W.people[f[2]] && C.org(W, f[6])) && [...my.offers, ...(my.fight ? [my.fight] : [])].every(x => W.people[x.foe] && num(x.week) && num(x.pay));
+  }
+})(globalThis.MMA = globalThis.MMA || {});
