@@ -1,0 +1,80 @@
+/*
+ * from   : { position: role the attacker must have }
+ * lock   : base chance (logit) to get it locked in; bite : how fast it tightens once there
+ * lose   : where a failed or escaped attempt can leave the attacker  [position, role, chance]
+ * fall   : when a locked attempt from the top fails, the attacker often ends up on the bottom
+ * kind   : 'choke' (can put a fighter to sleep) | 'joint' (can break) | 'crank'
+ */
+(function (MMA) {
+  const S = (name, kind, skill, from, w, lock, bite, go, locked, no, x = {}) =>
+    Object.assign({ name, kind, skill, from, w, lock, bite, go, locked, no }, x);
+  MMA.SUBS = {
+    rnc: S('rear-naked choke', 'choke', 'sub.chokes', { g_back: 'T', g_bodytri: 'T', g_flat: 'T', c_pack: 'T' }, 10, -.85, 7.5,
+      ['{a} slides an arm under the chin.', '{a} fights the hands, hunting for the neck.'],
+      ['The forearm is under the chin. {a} has the rear-naked choke locked!', '{a} gets the arm across the neck and grabs the bicep. This is deep!'],
+      ['{d} tucks the chin and pulls the choking arm down.', '{d} wins the two-on-one and clears the hand.'], { grip: 'the choke' }),
+    crank: S('face crank', 'crank', 'sub.finish', { g_back: 'T', g_bodytri: 'T', g_flat: 'T' }, 1.6, -1.35, 3,
+      ['No neck there, so {a} goes across the jaw.'], ['{a} squeezes across the face. It is not under the chin, but it hurts!'], ['{d} grits through it and peels the arm off the jaw.'], { grip: 'the crank' }),
+    guillotine: S('guillotine choke', 'choke', 'sub.chokes', { c_fronthead: 'T', g_fronthead: 'T', g_closed: 'B', g_butterfly: 'B', g_shield: 'B', g_knees: '*', c_single: 'B', c_hips: 'B' }, 3.4, -1.7, 4,
+      ['{a} wraps the neck, looking for the guillotine.', '{a} snatches the head on the way in.'],
+      ['{a} locks the guillotine and squeezes!', 'The guillotine is in. {a} arches the hips!'], ['{d} pops the head out of the guillotine.', '{d} hand-fights and kills the guillotine grip.'], { grip: 'the guillotine', pull: 'g_closed' }),
+    darce: S("D'Arce choke", 'choke', 'sub.chokes', { g_fronthead: 'T', g_half: 'T', g_dogfight: 'T', g_side: 'T' }, 1, -2, 5,
+      ["{a} threads the arm under the neck for the D'Arce."], ["{a} connects the grip. The D'Arce choke is locked up!"], ["{d} straightens the arm and blocks the D'Arce."], { grip: "the D'Arce" }),
+    anaconda: S('anaconda choke', 'choke', 'sub.chokes', { g_fronthead: 'T', g_turtle: 'T' }, 1.4, -1.9, 5,
+      ['{a} laces an arm through for the anaconda.'], ['{a} tips {d} to a hip with the anaconda choke locked!'], ['{d} blocks the roll and the anaconda slips off.'], { grip: 'the anaconda' }),
+    armTri: S('arm-triangle choke', 'choke', 'sub.chokes', { g_mount: 'T', g_threeq: 'T', g_side: 'T', g_half: 'T' }, 1.7, -1.9, 5,
+      ['{a} pins the arm across the neck and drops a shoulder.'], ['{a} hops to the side and squeezes the arm triangle!', 'Head and arm trapped. {a} walks the hips around to finish the arm triangle!'], ['{d} answers the phone and makes space against the arm triangle.'], { grip: 'the arm triangle' }),
+    nsChoke: S('north-south choke', 'choke', 'sub.chokes', { g_ns: 'T' }, 3, -1.7, 4.5,
+      ['{a} wraps the neck from north-south.'], ['{a} drops the weight back. The north-south choke is on!'], ['{d} turns the head and slips the north-south choke.'], { grip: 'the north-south choke' }),
+    kesaLock: S('scarf hold armlock', 'joint', 'sub.arms', { g_kesa: 'T' }, 3, -1.6, 4,
+      ['{a} feeds the arm down between the legs.'], ['{a} bends the arm over the thigh from the scarf hold!'], ['{d} clasps the hands and saves the arm.'], { grip: 'the armlock', part: 'elbow' }),
+    ezekiel: S('Ezekiel choke', 'choke', 'sub.chokes', { g_mount: 'T' }, .5, -2.1, 4,
+      ['{a} feeds a fist under the chin from mount.'], ['{a} has the Ezekiel choke locked up from mount!'], ['{d} strips the wrist and kills the Ezekiel.'], { grip: 'the Ezekiel' }),
+    triangle: S('triangle choke', 'choke', 'sub.setup', { g_closed: 'B', g_open: 'B', g_high: 'B' }, 3.2, -2.0, 4.6,
+      ['{a} controls a wrist and throws the legs up.', '{a} pushes an arm inside and shoots for the triangle.'],
+      ['The triangle is locked! {a} pulls down on the head.', '{a} cuts the angle and figure-fours the legs. That triangle is tight!'], ['{d} postures up before the triangle can close.', '{d} stacks and slips out of the triangle attempt.'], { grip: 'the triangle', lose: [['g_side', 'B', .12]] }),
+    mountTri: S('mounted triangle', 'choke', 'sub.setup', { g_highmount: 'T' }, 1.6, -2.0, 5,
+      ['{a} slides a knee over the shoulder from high mount and hunts the triangle.'], ['{a} locks the triangle from on top and pulls up on the head!'], ['{d} gets the elbow back inside and blocks the mounted triangle.'], { grip: 'the mounted triangle', fall: [['g_closed', 'B', .6]] }),
+    armbar: S('armbar', 'joint', 'sub.arms', { g_closed: 'B', g_high: 'B', g_mount: 'T', g_highmount: 'T', g_side: 'T', g_back: 'T', g_kob: 'T' }, 3.2, -1.95, 6,
+      ['{a} isolates an arm and swings the leg over.', '{a} pivots the hips for the armbar.'],
+      ['The arm is extended! {a} has the armbar!', '{a} falls back with the arm and breaks the grip!'], ['{d} pulls the elbow out of the armbar.', '{d} clasps the hands and stacks out of the armbar.'], { grip: 'the armbar', part: 'elbow', lose: [['g_closed', 'B', .2]], fall: [['g_closed', 'B', .5], ['g_open', 'B', .5]] }),
+    kimura: S('kimura', 'joint', 'sub.arms', { g_closed: 'B', g_half: '*', g_shield: 'B', g_dogfight: 'T', g_side: 'T', g_ns: 'T', c_back: 'B', c_single: 'B' }, 1.4, -2, 4,
+      ['{a} gets a figure-four grip on the arm.', '{a} grabs the wrist and threads the kimura grip.'],
+      ['{a} peels the arm off the body and cranks the kimura!'], ['{d} grabs the shorts and saves the arm from the kimura.', '{d} rolls through and frees the arm.'], { grip: 'the kimura', part: 'shoulder' }),
+    americana: S('americana', 'joint', 'sub.arms', { g_mount: 'T', g_threeq: 'T', g_side: 'T' }, 1.4, -1.9, 4,
+      ['{a} pins the wrist to the mat and hunts the americana.'], ['{a} paints the arm toward the hip. The americana is on!'], ['{d} straightens the arm out of the americana.'], { grip: 'the americana', part: 'shoulder' }),
+    omoplata: S('omoplata', 'joint', 'sub.arms', { g_closed: 'B', g_high: 'B', g_open: 'B' }, .9, -2.1, 2.5,
+      ['{a} swings a leg over the shoulder for the omoplata.'], ['{a} sits up on the omoplata and folds the shoulder!'], ['{d} rolls through the omoplata.'], { grip: 'the omoplata', part: 'shoulder', lose: [['g_turtle', 'T', .15]] }),
+    heelHook: S('heel hook', 'joint', 'sub.legs', { g_legs: '*', g_saddle: 'T' }, 5, -1.25, 9,
+      ['{a} digs for the heel.'], ['{a} has the heel! The knee is twisting!', 'Heel hook! {a} bridges into it!'], ['{d} hides the heel and spins with the pressure.', '{d} rolls out of the heel hook.'], { grip: 'the heel hook', part: 'knee', lose: [['g_half', 'B', .3]] }),
+    kneebar: S('kneebar', 'joint', 'sub.legs', { g_legs: '*', g_saddle: 'T' }, 1.6, -1.8, 6,
+      ['{a} hugs the leg and extends the hips.', '{a} turns the hips over for a kneebar.'], ['{a} has the knee straightened out! Kneebar!'], ['{d} bends the knee and pulls it free.'], { grip: 'the kneebar', part: 'knee', lose: [['g_half', 'B', .3]] }),
+    anklelock: S('straight ankle lock', 'joint', 'sub.legs', { g_legs: '*' }, 2, -1.3, 5,
+      ['{a} falls back with the foot tucked under the armpit.'], ['{a} arches on the straight ankle lock!'], ['{d} puts the boot on and stands into the ankle lock.'], { grip: 'the ankle lock', part: 'ankle', lose: [['g_open', 'B', .3]] }),
+    toehold: S('toe hold', 'joint', 'sub.legs', { g_legs: '*', g_saddle: 'T' }, .8, -1.8, 5,
+      ['{a} grabs the toes with a figure-four grip.'], ['{a} cranks the toe hold!'], ['{d} kicks out of the toe hold.'], { grip: 'the toe hold', part: 'ankle', lose: [['g_open', 'B', .25]] }),
+    armIn: S('arm-in guillotine', 'choke', 'sub.chokes', { c_fronthead: 'T', g_fronthead: 'T', g_shield: 'B', g_half: 'B' }, 1.2, -1.95, 4.4,
+      ['{a} wraps the head with an arm trapped inside.'], ['The arm-in guillotine is tight! {a} leans into the shoulder!'], ['{d} pushes the hips flat and drains the arm-in guillotine.'], { grip: 'the arm-in guillotine', pull: 'g_closed' }),
+    mountGuil: S('mounted guillotine', 'choke', 'sub.chokes', { g_mount: 'T' }, .35, -2.1, 6,
+      ['{d} sits up into it, and {a} wraps the neck from mount.'], ['Mounted guillotine! {d} has nowhere to go!'], ['{d} drops back flat and saves the neck.'], { grip: 'the mounted guillotine' }),
+    bulldog: S('bulldog choke', 'choke', 'sub.finish', { g_turtle: 'T', g_wrist: 'T' }, .5, -2, 4.5,
+      ['{a} wraps the head from the side of the turtle.'], ['{a} clamps the bulldog choke and pulls up on the jaw!'], ['{d} pulls the elbow down and slips out of the bulldog choke.'], { grip: 'the bulldog choke' }),
+    peruvian: S('Peruvian necktie', 'choke', 'sub.chokes', { g_fronthead: 'T' }, .4, -2.2, 6,
+      ['{a} steps a leg over the head from the front headlock.'], ['{a} sits back on the Peruvian necktie!'], ['{d} drives forward and shuts down the necktie.'], { grip: 'the necktie', fall: [['g_open', 'B', .6]] }),
+    crucLock: S('straight armlock', 'joint', 'sub.arms', { g_crucifix: 'T' }, 2.4, -1.6, 6,
+      ['{a} straightens the trapped arm across the thigh.'], ['{a} has the arm straight from the crucifix and leans on it!'], ['{d} turns the thumb and bends the arm again.'], { grip: 'the armlock', part: 'elbow' }),
+    crucCrank: S('crucifix neck crank', 'crank', 'sub.finish', { g_crucifix: 'T' }, 1.4, -1.8, 4,
+      ['{a} reaches behind the head from the crucifix.'], ['{a} pulls up on the head with both arms trapped! That is a neck crank!'], ['{d} tucks the chin and shoulders up.'], { grip: 'the neck crank' }),
+    calf: S('calf slicer', 'joint', 'sub.legs', { g_legs: '*', g_saddle: 'T' }, .5, -1.9, 6,
+      ['{a} wedges a shin behind the knee.'], ['{a} pulls the foot in on the calf slicer!'], ['{d} straightens the leg and takes away the calf slicer.'], { grip: 'the calf slicer', part: 'knee' }),
+    gogo: S('gogoplata', 'choke', 'sub.setup', { g_high: 'B' }, .16, -2.4, 6,
+      ['{a} slides a foot across the throat from the high guard.'], ['Gogoplata! {a} pulls the head down onto the shin!'], ['{d} turns the head and pops free of the gogoplata.'], { grip: 'the gogoplata' }),
+    suloev: S('Suloev stretch', 'joint', 'sub.legs', { c_pack: 'B' }, 1, -2.5, 7,
+      ['{a} reaches down between the legs for a hooking foot.'], ['{a} pulls the leg straight and drops forward. That is a Suloev stretch!'], ['{d} pulls the foot back in time.'], { grip: 'the leg', part: 'knee', into: 'g_legs' }),
+    twister: S('twister', 'crank', 'sub.setup', { g_back: 'T' }, .15, -2.6, 5,
+      ['{a} laces a leg and reaches for the head. This looks like a twister setup.'], ['{a} pulls the head one way and the hips the other. That is a twister!'], ['{d} pulls the head free before the twister locks.'], { grip: 'the twister' }),
+    vonFlue: S('Von Flue choke', 'choke', 'sub.chokes', {}, 0, 0, 6, ['{a} keeps the shoulder in the neck.'],
+      ['{d} holds on to the guillotine too long, and {a} drives a shoulder into the neck. Von Flue choke!'], ['{d} lets the grip go and turns away from the shoulder.'], { grip: 'the Von Flue' })
+  };
+  for (const id in MMA.SUBS) MMA.SUBS[id].id = id;
+})(globalThis.MMA = globalThis.MMA || {});

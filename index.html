@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#c42b22">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Text MMA</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M10 2h12l8 8H2z M2 10h28v6H2z' fill='%23c42b22'/%3E%3Cpath d='M2 16h28v6l-8 8H10l-8-8z' fill='%231f55c4'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/career.css">
+  <script src="js/ui/theme.js"></script>
+</head>
+<body>
+  <!-- ============ The title screen ============ -->
+  <main id="home" class="hub home">
+    <header class="hub-top">
+      <h1>Text MMA</h1>
+      <button type="button" class="icon-btn theme-switch" data-icon="theme"></button>
+    </header>
+    <div class="sides">
+      <button type="button" class="side red" id="go-career"></button>
+      <button type="button" class="side blue" id="go-single"></button>
+    </div>
+    <button type="button" class="version" id="version"></button>
+  </main>
+  <dialog id="whats-new" class="sheet full" aria-label="What’s new"></dialog>
+
+  <!-- ============ Career mode ============ -->
+  <main id="career" class="career" hidden>
+    <header class="c-top">
+      <button type="button" class="icon-btn to-home" data-icon="back" aria-label="Title screen"></button>
+      <h1 id="c-title">Career</h1>
+      <button type="button" class="icon-btn theme-switch" data-icon="theme"></button>
+    </header>
+    <div class="c-body" id="c-body"></div>
+    <footer class="c-foot" id="c-foot"></footer>
+  </main>
+  <dialog id="c-sheet" class="sheet full"></dialog>
+  <dialog id="c-ask" class="sheet" aria-label="Are you sure?"></dialog>
+
+  <!-- ============ The matchup ============ -->
+  <main id="setup" class="hub" hidden>
+    <header class="hub-top">
+      <button type="button" class="icon-btn back to-home" data-icon="back" aria-label="Title screen"></button>
+      <h1>One fight</h1>
+      <button type="button" class="icon-btn theme-switch" data-icon="theme"></button>
+    </header>
+    <form id="setup-form" class="poster" novalidate>
+      <div class="sides">
+        <button type="button" class="side red" id="side0"></button>
+        <button type="button" class="side blue" id="side1"></button>
+        <span class="vs" aria-hidden="true">VS</span>
+      </div>
+      <div class="hub-bar">
+        <button type="button" class="rules-btn" id="rules-open"></button>
+        <button type="submit" class="cta">Fight</button>
+      </div>
+    </form>
+  </main>
+
+  <dialog id="editor" class="sheet full" aria-label="Edit fighter"></dialog>
+  <dialog id="rules" class="sheet" aria-label="Rules"></dialog>
+
+  <!-- ============ The fight ============ -->
+  <main id="fight" class="fight" data-view="feed" hidden>
+    <header class="hud">
+      <section class="plate red" id="panel0" aria-label="Red corner"></section>
+      <div class="clock">
+        <strong id="clock">5:00</strong>
+        <span id="round-label">Intro</span>
+        <div class="pips" id="pips" aria-hidden="true"></div>
+      </div>
+      <section class="plate blue" id="panel1" aria-label="Blue corner"></section>
+      <div class="momentum" id="momentum" role="img" aria-label="Momentum: even"><i class="push"></i><i class="flash"></i></div>
+    </header>
+    <div class="call" id="position"></div>
+    <section class="stage">
+      <canvas id="arena" role="img" aria-label="Live view of the fight from above"></canvas>
+      <div class="card" id="card" hidden></div>
+    </section>
+    <section class="deck">
+      <nav class="seg" id="views" aria-label="Fight views">
+        <button type="button" data-view="feed">Live</button>
+        <button type="button" data-view="stats">Stats</button>
+        <button type="button" data-view="plans">Plans</button>
+      </nav>
+      <div class="latest" id="latest" aria-live="polite"></div>
+      <div class="pane feed-wrap"><ol class="feed" id="feed" aria-label="Play-by-play" tabindex="0"></ol></div>
+      <div class="pane scroll" id="compare"></div>
+      <div class="pane scroll" id="plans"></div>
+    </section>
+    <footer class="controls" id="controls">
+      <button type="button" class="key main" id="play"></button>
+      <div class="speeds" role="group" aria-label="Speed" id="speeds"></div>
+      <button type="button" class="key" id="skip"></button>
+      <button type="button" class="key" id="more" aria-haspopup="dialog"></button>
+      <button type="button" class="cta" id="to-result">Back to the result</button>
+    </footer>
+  </main>
+  <section id="result" class="result" tabindex="-1" hidden></section>
+
+  <dialog id="menu" class="sheet menu" aria-label="Paused">
+    <h2>Paused</h2>
+    <button type="button" class="cta" id="resume">Resume</button>
+    <button type="button" class="row" id="skip-end" data-icon="end"><span>Skip to the result</span></button>
+    <button type="button" class="row" id="restart" data-icon="again"><span>Start this fight over</span></button>
+    <button type="button" class="row theme-switch" data-icon="theme"><span></span></button>
+    <button type="button" class="row" id="leave" data-icon="leave"><span>Leave the fight</span></button>
+  </dialog>
+  <div id="shutter" aria-hidden="true" hidden><i></i><i></i></div>
+
+  <!-- data -->
+  <script src="js/rng.js"></script>
+  <script src="js/data/tuning.js"></script>
+  <script src="js/data/stats.js"></script>
+  <script src="js/data/backgrounds.js"></script>
+  <script src="js/data/rules.js"></script>
+  <script src="js/data/strikes.js"></script>
+  <script src="js/data/positions.js"></script>
+  <script src="js/data/takedowns.js"></script>
+  <script src="js/data/transitions.js"></script>
+  <script src="js/data/submissions.js"></script>
+  <script src="js/data/commentary.js"></script>
+  <script src="js/data/gameplans.js"></script>
+  <script src="js/data/names.js"></script>
+  <script src="js/data/world.js"></script>
+  <script src="js/data/versions.js"></script>
+  <!-- engine -->
+  <script src="js/engine/fighter.js"></script>
+  <script src="js/engine/fight.js"></script>
+  <script src="js/engine/injuries.js"></script>
+  <script src="js/engine/ai.js"></script>
+  <script src="js/engine/gameplan.js"></script>
+  <script src="js/engine/striking.js"></script>
+  <script src="js/engine/grappling.js"></script>
+  <script src="js/engine/submissions.js"></script>
+  <script src="js/engine/officials.js"></script>
+  <script src="js/engine/booth.js"></script>
+  <script src="js/engine/random.js"></script>
+  <!-- career mode -->
+  <script src="js/career/people.js"></script>
+  <script src="js/career/world.js"></script>
+  <script src="js/career/matchmaker.js"></script>
+  <script src="js/career/player.js"></script>
+  <!-- screens -->
+  <script src="js/ui/dom.js"></script>
+  <script src="js/ui/setup.js"></script>
+  <script src="js/ui/blood.js"></script>
+  <script src="js/ui/arena.js"></script>
+  <script src="js/ui/damage.js"></script>
+  <script src="js/ui/momentum.js"></script>
+  <script src="js/ui/fightview.js"></script>
+  <script src="js/ui/career.js"></script>
+  <script src="js/ui/whatsnew.js"></script>
+  <script src="js/ui/app.js"></script>
+</body>
+</html>
