@@ -127,7 +127,7 @@
       if (out[0] && out[1]) { x.title = 0; x.top = 1; if (champ < 0) C.news(W, `Nobody makes weight for the ${o.name} title, so it stays vacant.`, me ? 9 : loud, o.id); }
       else if (champ >= 0 && !out[champ]) { x.title = 0; x.top = 1; C.news(W, `${say(two[1 - champ])}, so the ${o.name} title is not on the line against ${two[champ].n}.`, me ? 9 : loud, o.id); }
       else { x.no = two[out[0] ? 0 : 1].id; if (x.took == null) C.news(W, `${say(two[out[0] ? 0 : 1])} and cannot win the vacant ${o.name} title.`, me ? 9 : loud, o.id); }
-    } else if (o.tier >= 5 || me) two.forEach((p, i) => { if (out[i]) C.news(W, `${say(p)} by ${miss[i]} pounds for ${o.name} ${x.ev || o.ev}.`.replace('by 1 pounds', 'by a pound').replace('by 0.5 pounds', 'by half a pound'), p.id === W.me ? 9 : 3, o.id); });
+    } else if (o.tier >= 5 || me) two.forEach((p, i) => { if (out[i]) C.news(W, `${say(p)} by ${C.kg(miss[i])} for ${o.name} ${x.ev || o.ev}.`, p.id === W.me ? 9 : 3, o.id); });
   }
   /* The morning before a show: everybody on the scale. You take your own time. */
   C.scales = function (W, o) {
@@ -137,8 +137,10 @@
   /* They missed weight, so you may say no. Nobody holds it against you, and half the purse is yours. */
   C.sendHome = function (W) { const b = W.my.fight; if (!b || !b.wt || !b.wt.foe.over) return 0; const pay = Math.round(b.pay / 20) * 10; W.my.cash += pay; W.my.earned += pay; W.my.wait = 0;
     const o = C.org(W, b.org), foe = W.people[b.foe]; if (o.card) C.scratch(W, o, C.me(W)); foe.bk = C.me(W).bk = 0; W.my.fight = null;      // too late for anybody else to step in
-    C.news(W, `${C.me(W).n} will not fight ${foe.n}, who missed weight by ${b.wt.foe.over} lb.`, 9, o.id); return pay; };
-  C.lb = n => `${Math.round(n * 10) / 10} lb`;
-  C.kg = n => `${Math.round(n / MMA.LBS * 10) / 10} kg`;
-  C.both = n => `${C.lb(n)} (${C.kg(n)})`;
+    C.news(W, `${C.me(W).n} will not fight ${foe.n}, who missed weight by ${C.kg(b.wt.foe.over)}.`, 9, o.id); return pay; };
+  /* The screens speak kilos. C.less is how much two weights differ, the way they look on the screen. */
+  const kilos = n => Math.round(n / MMA.LBS * 10) / 10;
+  C.kg = n => `${kilos(n)} kg`;
+  C.about = n => `${Math.round(n / MMA.LBS)} kg`;
+  C.less = (a, b) => `${one(kilos(a) - kilos(b))} kg`;
 })(globalThis.MMA = globalThis.MMA || {});

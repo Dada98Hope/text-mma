@@ -1,5 +1,5 @@
 /*
- * Weight classes, bodies, food and weight cuts. Weights are in pounds, and the screens show kilos next to them.
+ * Weight classes, bodies, food and weight cuts. Weights are in pounds, and the screens show kilos (C.kg in js/career/weight.js).
  * Size runs from about -1 (small for the class) to 1 (big for the class). Drain runs from 0 to about 1: what a weight cut takes out of somebody.
  */
 (function (MMA) {

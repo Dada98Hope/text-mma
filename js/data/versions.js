@@ -1,6 +1,9 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.13.1', date: 'January 2027', title: 'Kilograms', parts: [
+      ['Career', ['All weights are in kilograms instead of pounds: classes, your body, the scale, the tale of the tape and the news.']]
+    ] },
     { v: '1.13.0', date: 'January 2027', title: 'Make weight', parts: [
       ['Career', ['Pick a weight class when you start, from flyweight to heavyweight. The whole world fights in it. A career you already have asks you once.',
         'Choose how big you are for the class. Big fighters are stronger and take punches better, but they are slower, tire sooner and have more weight to cut. Small ones are the opposite.',

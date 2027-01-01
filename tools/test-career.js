@@ -265,6 +265,11 @@ function career(W, seed, out) {
   sound(W, at + ' after'); C.verdict(W, p); C.scoutText(W, p);
   out.push({ age: C.age(W, p, p.ret), top: p.top, fights });
 }
+/* News from 1.13.0 said pounds. */
+function kilos() {
+  const old = make(7), say = ['A B misses weight by 3.5 pounds for X 1.', 'A B misses weight by half a pound for X 1.', 'A B will not fight C D, who missed weight by 2 lb.', 'A B misses weight by 1 kg for X 1.']; old.news = say.map(text => ({ w: 1, text, big: 1, org: null }));
+  if (C.unpack(C.pack(old)).news.map(x => x.text.match(/by (.*?)( for|\.$)/)[1]).join() !== '1.6 kg,0.2 kg,0.9 kg,1 kg') bad('pounds in old news', C.unpack(C.pack(old)).news.map(x => x.text).join());
+}
 /* Coaches: right more often than not, never the same line twice, and a new style keeps the person. */
 function coaches() {
   const r = new MMA.RNG(3), all = [...MMA.VERDICTS.flat(), ...Object.values(MMA.TRAITS).flat(2), ...MMA.ODDS.flat(), ...Object.values(MMA.WATCH).flat(), ...Object.values(MMA.HOLES).flat(), ...MMA.NOTAPE, ...Object.values(MMA.AGAIN).flat(), ...MMA.BELT, ...MMA.FIT.flat()];
@@ -296,7 +301,7 @@ function run(i, sum) {
   sum.size.push(C.pack(W).length);
 }
 const blank = () => ({ years: [], drop: [], careers: [], size: [], fights: [], kinds: {}, tiers: [0, [], [], [], [], [], []] });
-if (!isMainThread) { const sum = blank(); if (!workerData) coaches(); for (let i = workerData; i < WORLDS; i += PARTS) run(i, sum); sum.fights = book.all; sum.told = told; sum.reads = reads; sum.signed = signed; const off = f => { const q = guesses.filter(f).map(g => g[0]); return [q.length, q.reduce((n, x) => n + x, 0), q.reduce((n, x) => n + Math.abs(x), 0), q.filter(x => Math.abs(x) < .6).length]; }; sum.guess = { young: off(g => g[1] < 21), grown: off(g => g[1] > 25), small: off(g => g[1] < 21 && g[2] < 3), big: off(g => g[1] < 21 && g[2] > 4) }; sum.kinds = kinds; sum.files = files; sum.events = sum0; sum.hypes = hypes; parentPort.postMessage({ sum, problems }); }
+if (!isMainThread) { const sum = blank(); if (!workerData) { coaches(); kilos(); } for (let i = workerData; i < WORLDS; i += PARTS) run(i, sum); sum.fights = book.all; sum.told = told; sum.reads = reads; sum.signed = signed; const off = f => { const q = guesses.filter(f).map(g => g[0]); return [q.length, q.reduce((n, x) => n + x, 0), q.reduce((n, x) => n + Math.abs(x), 0), q.filter(x => Math.abs(x) < .6).length]; }; sum.guess = { young: off(g => g[1] < 21), grown: off(g => g[1] > 25), small: off(g => g[1] < 21 && g[2] < 3), big: off(g => g[1] < 21 && g[2] > 4) }; sum.kinds = kinds; sum.files = files; sum.events = sum0; sum.hypes = hypes; parentPort.postMessage({ sum, problems }); }
 else {
   const all = blank(); let left = PARTS;
   for (let p = 0; p < PARTS; p++) new Worker(__filename, { workerData: p }).on('error', e => { console.error(e); process.exit(1); }).on('message', m => {

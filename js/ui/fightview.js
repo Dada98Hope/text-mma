@@ -177,7 +177,7 @@
       box.hidden = !key;
       if (key === 'tape' && F.tape) {                                    // a career: only what everybody knows, and what your coach told you
         const rows = MMA.versus([['Record', 'rec'], ['Finishes', 'fin'], ['Age', 'age'], ['Style', 'style'], ['From', 'from'], ...(F.tape[0].wt ? [['Weigh-in', 'scale'], ['Fight night', 'night']] : [])].map(([label, k]) => [label, x => x[k], () => 0]));
-        rows.update(...F.tape.map(x => (x.wt ? { ...x, scale: `${x.wt[0]} lb`, night: `${x.wt[1]} lb` } : x)));
+        rows.update(...F.tape.map(x => (x.wt ? { ...x, scale: MMA.Career.kg(x.wt[0]), night: MMA.Career.about(x.wt[1]) } : x)));
         box.replaceChildren(...(F.billing ? [el('p', { class: 'billing' }, F.billing)] : []), el('h2', {}, 'Tale of the tape'), rows.node, ...(F.word ? [el('div', { class: 'coach' }, el('q', {}, F.word.says), el('p', {}, el('b', {}, F.word.by)))] : []));
       } else if (key === 'tape') {
         const main = F.f.map(x => Object.fromEntries(MMA.STATS.map(s => [s.key, Math.round(x.level(s.key))])));
