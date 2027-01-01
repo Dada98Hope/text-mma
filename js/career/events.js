@@ -73,11 +73,11 @@
   C.isMine = isMine;
   /* The next one to walk out, from the bottom of the card up. */
   C.nextBout = card => { for (let i = card.list.length - 1; i >= 0; i--) if (!card.list[i].done) return card.list[i]; return null; };
-  C.decide = function (W, o, x) { if (x.done || isMine(W, x)) return; x.done = 1; C.bout(W, o, W.people[x.a], W.people[x.b], !!x.title, !!x.top); };
+  C.decide = function (W, o, x) { if (x.done || isMine(W, x)) return; x.done = 1; C.bout(W, o, W.people[x.a], W.people[x.b], !!x.title, !!x.top, x.no); };
   /* The same two people on the same night always give the same fight, so closing the page halfway changes nothing. */
   C.watchConfig = function (W, o, x) {
-    const make = p => ({ name: p.n, background: p.bg, stats: C.stats(p), subs: C.stanceSubs(W, p), carry: [] }), seed = ((W.seed * 31 + o.id) * 131 + o.card.no * 7919 + x.a * 65537 + x.b * 257) % 2147483647;
-    return { fighters: [make(W.people[x.a]), make(W.people[x.b])], rules: C.rules(o, x.title || x.top), seed: Math.abs(Math.round(seed)) + 1, career: true, billing: C.billing(o, x), crowd: C.crowd(W, o, [W.people[x.a], W.people[x.b]]), ranks: [x.a, x.b].map(id => C.rankTag(W, W.people[id])), tape: [x.a, x.b].map(id => C.card(W, W.people[id])) };
+    const make = p => ({ name: p.n, background: p.bg, stats: C.stats(p), subs: C.stanceSubs(W, p), body: C.body(W, p, o.card.week), carry: [] }), seed = ((W.seed * 31 + o.id) * 131 + o.card.no * 7919 + x.a * 65537 + x.b * 257) % 2147483647;
+    return { fighters: [make(W.people[x.a]), make(W.people[x.b])], rules: C.rules(o, x.title || x.top), seed: Math.abs(Math.round(seed)) + 1, career: true, billing: C.billing(o, x), crowd: C.crowd(W, o, [W.people[x.a], W.people[x.b]]), ranks: [x.a, x.b].map(id => C.rankTag(W, W.people[id])), tape: [x.a, x.b].map(id => C.card(W, W.people[id], C.cls(W) && C.cutOf(W, W.people[id], o.card.week))) };
   };
   C.billing = (o, x, b = {}) => `${o.name} ${x ? `${o.card.no}, ${C.slot(o.card, x).toLowerCase()}` : b.ev}${(x || b).title ? ', for the title' : (x || b).top ? ', contender fight' : ''}`;
   /* A finished fight from the engine, in the words the record books use. */
@@ -88,21 +88,21 @@
   C.witness = function (W, o, x, F) {
     if (x.done) return;
     const two = [W.people[x.a], W.people[x.b]]; x.done = 1;
-    C.apply(W, o, two[0], two[1], C.outcome(F), !!x.title);
+    C.apply(W, o, two[0], two[1], C.outcome(F), !!x.title, x.no);
     two.forEach((p, i) => { const f = F.f[i]; p.out = Math.max(p.out, W.week + 7 + Math.round(f.dmg.head / 10) + f.harms.length * 6); });
   };
   /* Decides what is left and closes the book on the show. */
   C.show = function (W, o) {
-    const card = o.card; C.doors(W, o);
+    const card = o.card; C.doors(W, o); C.scales(W, o);
     for (let i = card.list.length - 1; i >= 0; i--) C.decide(W, o, card.list[i]);
-    if (card.list.length) o.past.unshift([card.no, card.week, card.list.filter(x => x.done).map(x => [x.a, x.b]), [card.ven[2], card.ven[0], card.ven[3], card.gate[1], card.gate[0]]]); o.past.length = Math.min(o.past.length, KEEP);
+    if (card.list.length) o.past.unshift([card.no, card.week, card.list.filter(x => x.done).map(x => (x.miss ? [x.a, x.b, x.miss] : [x.a, x.b])), [card.ven[2], card.ven[0], card.ven[3], card.gate[1], card.gate[0]]]); o.past.length = Math.min(o.past.length, KEEP);
     o.card = null; o.ev++; o.next = Math.max(card.week + C.gap(o), W.week + 1);
   };
   /* A week of shows. */
   C.shows = function (W) {
     for (const o of W.orgs) {
       if (o.card) { fallout(W, o); C.talk(W, o); } else if (o.next - W.week <= LEAD) C.book(W, o);
-      if (o.card && o.card.week <= W.week) C.doors(W, o);
+      if (o.card && o.card.week <= W.week) { C.doors(W, o); C.scales(W, o); }
       if (o.card && o.card.week <= W.week && !waits(W, o)) C.show(W, o);
     }
   };

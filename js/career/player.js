@@ -13,10 +13,11 @@
     const t = C.shape(r, bg), pot = clamp(r.gauss(C.TALENT.mid, C.TALENT.wide), 52, 97), level = clamp(r.gauss(42, 2.4), 36, 48);
     return { bg, t, pot, level, s: t.map(x => clamp(level + x * .8, 5, 95)) };
   };
-  C.begin = function (W, { n, c, from, coach }) {
+  C.begin = function (W, { n, c, from, coach, build = 0, cls = null }) {
+    if (W.cls == null && cls != null) W.cls = cls;
     const p = C.birth(W, { n, c, bg: from.bg, age: 18, t: from.t, pot: from.pot, level: from.level });
     p.you = 1; p.work = 1.05; p.lon = 100; W.me = p.id; W.used.add(n);
-    W.my = { focus: -1, level: 'normal', gym: 0, cash: 1000, earned: 0, offers: [], deals: [], fight: null, hurt: [], wear: {}, last: null, since: W.week, line: [] }; if (coach != null) W.my.coach = coach;
+    W.my = { focus: -1, level: 'normal', gym: 0, cash: 1000, earned: 0, offers: [], deals: [], fight: null, hurt: [], wear: {}, last: null, since: W.week, line: [] }; if (coach != null) W.my.coach = coach; if (C.cls(W)) C.pickClass(W, W.cls, build);
     W.my.deals = W.orgs.filter(o => o.tier === 1).map(o => ({ org: o.id, pay: o.pay, until: W.week + 999 }));
     C.news(W, `${n} turns professional at 18.`, 9);
     return p;
@@ -30,7 +31,8 @@
     const p = C.me(W), my = W.my, r = W.rng, L = MMA.TRAINING[my.level], gym = MMA.GYMS[my.gym], out = C.hurtNow(W).length > 0;
     if (p.ret) return null;
     const lost = Math.min(1, my.busy || 0); if (lost) my.busy = Math.round((my.busy - lost) * 10) / 10; C.forget(p);      // cameras instead of training
-    C.develop(W, p, 1 / 52, L.pace * gym.pace * (out ? .45 : 1) * (1 - lost), C.focusWeights(my.focus));
+    const fed = C.table(W);
+    C.develop(W, p, 1 / 52, fed * L.pace * gym.pace * (out ? .45 : 1) * (1 - lost), C.focusWeights(my.focus));
     /* what you work on, you can also take further than you were born for */
     if (my.focus >= 0 && !out && !lost && p.t[my.focus] < 22) { const up = .045 * L.pace; p.t = p.t.map((x, i) => Math.round((i === my.focus ? x + up : x - up / 7) * 1000) / 1000); }
     my.cash -= gym.fee;
@@ -116,6 +118,7 @@
   /* How the matchmaker feels about you. */
   C.mood = function (W) {
     const no = W.my.no || 0, o = C.orgOf(W, C.me(W));
+    if (o && C.me(W).miss) return C.me(W).miss > 1 ? 'You missed weight more than once. Do it again and they will let you go.' : 'You missed weight last time. No title shot until you make it again.';
     if (!no || !o) return '';
     if (o.champ === W.me) return 'You owe them a title defense. Say no again and they take the title away.';
     return no > 1 ? 'The matchmaker has had enough. Say no once more and your contract is over.' : 'You said no last time. They will take longer to call, and you are further from a title shot.';
@@ -167,22 +170,23 @@
     return subs;
   };
   C.fightConfig = function (W) {
-    const b = W.my.fight, p = C.me(W), foe = W.people[b.foe], o = C.org(W, b.org), make = x => ({ name: x.n, background: x.bg, stats: C.stats(x), subs: C.stanceSubs(W, x), carry: x === p ? C.hurtNow(W).filter(h => h.kind !== 'rest').map(h => ({ kind: h.kind, side: h.side, part: h.part, sev: 1 })) : [] });
-    return { fighters: b.red ? [make(p), make(foe)] : [make(foe), make(p)], rules: C.rules(o, b.title || b.top), seed: b.seed, career: true, billing: C.billing(o, C.myBout(W), b), crowd: C.crowd(W, o, b.red ? [p, foe] : [foe, p]), ranks: (b.red ? [p, foe] : [foe, p]).map(x => C.rankTag(W, x)), tape: (b.red ? [p, foe] : [foe, p]).map(x => C.card(W, x)), word: { by: C.coach(W).name, says: C.coachOn(W, b) } };
+    C.weighIn(W);                                                                       // nobody fights without standing on the scale
+    const b = W.my.fight, p = C.me(W), foe = W.people[b.foe], o = C.org(W, b.org), make = x => ({ name: x.n, background: x.bg, stats: C.stats(x), subs: C.stanceSubs(W, x), body: C.body(W, x, b.week), carry: x === p ? C.hurtNow(W).filter(h => h.kind !== 'rest').map(h => ({ kind: h.kind, side: h.side, part: h.part, sev: 1 })) : [] });
+    return { fighters: b.red ? [make(p), make(foe)] : [make(foe), make(p)], rules: C.rules(o, b.title || b.top), seed: b.seed, career: true, billing: C.billing(o, C.myBout(W), b), crowd: C.crowd(W, o, b.red ? [p, foe] : [foe, p]), ranks: (b.red ? [p, foe] : [foe, p]).map(x => C.rankTag(W, x)), tape: (b.red ? [p, foe] : [foe, p]).map(x => C.card(W, x, b.wt && (x === p ? b.wt : b.wt.foe))), word: { by: C.coach(W).name, says: C.coachOn(W, b) } };
   };
   /* Your place on the card, once it is announced. */
   C.myBout = W => { const b = W.my.fight, o = b && C.org(W, b.org); return o && o.card && o.card.week === b.week ? o.card.list.find(x => x.a === W.me || x.b === W.me) || null : null; };
   const WEEKS = { hand: [6, 14, 26], arm: [8, 16, 30], leg: [8, 20, 38], ribs: [5, 9, 14], nose: [3, 5, 9] }, CUT = [2, 4, 9];
   C.settle = function (W, F) {
-    const my = W.my, b = my.fight, p = C.me(W), foe = W.people[b.foe], o = C.org(W, b.org), r = W.rng, q = F.result, i = b.red ? 0 : 1, x = F.f[i], y = F.f[1 - i];
+    const my = W.my, b = my.fight, p = C.me(W), foe = W.people[b.foe], o = C.org(W, b.org), r = W.rng, q = F.result, i = b.red ? 0 : 1, wt = b.wt || C.weighIn(W), x = F.f[i], y = F.f[1 - i];
     const before = { rank: C.rank(W, p), elo: p.elo, lon: p.lon, champ: o.champ === p.id, tag: C.rankTag(W, foe) }, how = /KO/.test(q.method) ? 'KO' : q.method === 'Submission' ? 'SUB' : q.method === 'Draw' ? 'Draw' : 'DEC';
     const [a, c] = b.red ? [p, foe] : [foe, p];
     W.week = Math.max(W.week, b.week);
     const won = q.winner === i, lost = q.winner === 1 - i, sold = C.payoff(W, { won, lost, how });
     const bout = C.myBout(W); if (bout) bout.done = 1;
-    C.apply(W, o, a, c, C.outcome(F), b.title);
-    foe.mine = 1; my.fight = null; my.offers = []; my.no = 0; my.wait = 0;
-    const pay = b.pay * (won ? 2 : 1) + sold.extra, hurt = [];
+    C.apply(W, o, a, c, C.outcome(F), b.title, b.no);
+    foe.mine = 1; my.fight = null; my.offers = []; my.no = 0; my.wait = wt && wt.over ? W.week + 10 : 0;
+    const pay = b.pay * (won ? 2 : 1) + sold.extra + (wt ? (wt.bonus || 0) - (wt.fine || 0) : 0), hurt = [];
     my.cash += pay; my.earned += pay;
     /* what it did to your body */
     const add = (kind, name, weeks, side, part) => { const h = { kind, name, side, part, until: W.week + weeks }; hurt.push(h); my.hurt.push(h); }, wear = (k, v) => { my.wear[k] = Math.round(((my.wear[k] || 0) + v) * 10) / 10; };
@@ -202,7 +206,7 @@
     /* nothing teaches like a real fight */
     p.s = p.s.map((v, k) => Math.round((v + Math.max(0, C.ceiling(p, k) - v) * (KEYS[k] === 'iq' ? .03 : .008)) * 1000) / 1000);
     const champ = o.champ === p.id;
-    my.last = { week: W.week, foe: foe.id, won, lost, how, detail: q.detail, round: q.round, title: b.title, newChamp: champ && !before.champ, lostBelt: before.champ && !champ, pay, hurt, cost: Math.round(cost * 10) / 10, from: before.rank, to: null, tag: before.tag, org: o.id, extra: sold.extra, gate: sold.gate, hype: sold.hype, buzz: sold.buzz, elo: Math.round(p.elo - before.elo) };
+    my.last = { week: W.week, foe: foe.id, won, lost, how, detail: q.detail, round: q.round, title: b.title, newChamp: champ && !before.champ, lostBelt: before.champ && !champ, pay, hurt, cost: Math.round(cost * 10) / 10, from: before.rank, to: null, tag: before.tag, org: o.id, extra: sold.extra, gate: sold.gate, hype: sold.hype, buzz: sold.buzz, wt: wt || null, elo: Math.round(p.elo - before.elo) };
     if (!b.title || !(champ || before.champ)) C.news(W, `${p.n} ${won ? 'beats' : lost ? 'loses to' : 'draws with'} ${foe.n}${how === 'Draw' ? '' : C.how({ how, round: q.round, detail: q.detail })}.`, 8);
     /* and what people make of it */
     if (p.lon <= 0) { C.end(W, 'The doctors will never clear you again.'); return my.last; }
@@ -211,7 +215,7 @@
     else { my.last.to = C.rank(W, p); if (won && (p.st >= 3 || champ || (my.last.to <= 4 && p.st >= 2))) scout(W); }
     return my.last;
   };
-  C.end = function (W, why) { const p = C.me(W); C.pullOut(W); C.retire(W, p, why); p.mine = 1; W.my.done = { why, week: W.week }; C.news(W, `${p.n} retires at ${Math.floor(C.age(W, p))} with a record of ${C.record(p)}.`, 9); };
+  C.end = function (W, why) { const p = C.me(W); C.pullOut(W); if (W.my.body) p.size = Math.round(C.size(W, p) * 100) / 100; C.retire(W, p, why); p.mine = 1; W.my.done = { why, week: W.week }; C.news(W, `${p.n} retires at ${Math.floor(C.age(W, p))} with a record of ${C.record(p)}.`, 9); };
   /* One sentence on what a career amounted to. */
   C.verdict = function (W, p) {
     if (p.leg >= C.HALL * 3) return 'One of the greatest there has ever been.';

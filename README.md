@@ -61,6 +61,7 @@ A new career first makes a world: 35 to 55 years of fights, champions, signings 
 - **Potential** is the overall a fighter can reach. They learn toward it, quickly when young. Your own is hidden at the start: a coach says what they think (`js/data/coaches.js`, `js/career/coach.js`), you get three rerolls, and after your first fight a range that narrows with fights and age until you are 27 (`C.known` in `js/career/people.js`).
 - **Age** catches up with everybody at their own time, between 28 and 41, about 34 on average. Chin and cardio go first, and IQ keeps growing.
 - **Career longevity** goes from 100 to 0 and never comes back. Damage, knockouts, hard training and years past 30 use it up. At 0 the career is over.
+- **Weight:** the whole world fights in one class, picked at the start. How big everybody is for it follows from who they are, and your own body changes with what you eat (`js/career/weight.js`). Classes, size, food and weight cuts are set in `js/data/weights.js`. In the engine it is the optional `body` of a fighter; without it nothing changes.
 - **Hype** comes from names, titles, streaks, personalities and bad blood. It decides which hall a show gets and how many seats are sold. The personalities, lines and halls are in `js/data/hype.js`.
 - **Your fights** use the full engine. Everybody else's use a quick model fitted to 9,000 full fights (`MMA.QUICK`).
 - **Injuries** from your fights and from training take weeks to heal. Fight before they have healed and you start the fight with them.

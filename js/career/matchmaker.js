@@ -75,7 +75,7 @@
       const i = v.info.get(p.id);
       return 60 - 8 * i.at * b.rank + 7 * clamp(p.st, 0, 5) + i.draw * .3 * b.draw + (again(o, p) ? 45 : o.champ != null && C.series(W, o, p, { id: o.champ }) ? -40 : met(p, { id: o.champ }) >= 0 ? -20 : 0) - (p.id === W.me ? 20 * refused : 0);
     };
-    const all = v.order.filter(p => p.id !== o.champ), champ = o.champ == null ? null : W.people[o.champ], fit = p => !champ || C.may(W, o, p, champ, true, o.next);
+    const all = v.order.filter(p => p.id !== o.champ), champ = o.champ == null ? null : W.people[o.champ], fit = p => !p.miss && (!champ || C.may(W, o, p, champ, true, o.next));         // make weight first
     const earned = far => all.filter(p => ((p.of >= 2 && p.st > 0 && v.info.get(p.id).at <= far) || again(o, p)) && fit(p)), near = earned(8), ready = near.length ? near : earned(12);      // somebody new before somebody again
     const rest = all.filter(p => !ready.includes(p) && p.of >= 1 && p.st > -2 && v.info.get(p.id).at <= 8 && fit(p));
     const sort = a => a.map(p => [p, score(p)]).sort((x, y) => y[1] - x[1]).map(x => x[0]);
@@ -103,6 +103,7 @@
     const i = met(a, b);
     if (i >= 0) n -= [60, 40, 25][i];                                                    // seen it, maybe somewhere else
     else if (C.series(v.W, v.o, a, b)) n -= 12;
+    if (a.miss || b.miss) n -= 8;
     if (C.feud(v.W, a, b) >= 30) n += 14 * (.5 + .5 * B.draw);                           // and people want to see them settle it
     const s = v.save.includes(a.id) + v.save.includes(b.id);
     if (s === 1) n -= 30;                                                                // why risk the title fight?
@@ -134,6 +135,7 @@
    */
   C.review = function (W, o, p, at, x = p) {
     const run = x.run || '';
+    if (p.id !== o.champ && (x.miss >= 3 || (x.miss >= 2 && run.endsWith('L')))) return `missing weight ${x.miss === 2 ? 'twice' : `${x.miss} times`} in a row`;
     if (p.id === o.champ || !run.endsWith('L')) return '';
     const B = C.booker(W, o), n = run.length, won = run.split('W').length - 1, lost = run.split('L').length - 1, row = n - run.replace(/L+$/, '').length;
     const liked = (C.draw(x) * B.draw >= 45 || again(o, x) || (B.build >= 1 && C.age(W, p) < 24 && C.guess(W, o, p) >= NEED[o.tier])) ? 1 : 0;
@@ -155,7 +157,7 @@
   /* Why they want this one, in a word and a sentence. */
   function reason(v, p, x, o) {
     const a = v.info.get(p.id), b = v.info.get(x.id), c = MMA.sigmoid(C.edge(p, x)), last = C.last(x.n), rank = i => place(o.champ == null ? i + 1 : i), higher = a.at - b.at;
-    if (met(p, x) >= 0) return ['Rematch', 'You two have unfinished business, and they think people will watch it again.', 1.1];
+    if (met(p, x) >= 0 || C.series(v.W, o, p, x)) return ['Rematch', 'You two have unfinished business, and they think people will watch it again.', 1.1];
     if (C.isTop(v, p, x)) return ['Title eliminator', 'The winner should be next in line for the title.', 1.2];
     if (b.prospect && !a.prospect && c < .55) return ['Their prospect', `They have big plans for ${last} and need a good opponent to beat. That is you.`, 1.2];
     if (C.onTheLine(v.W, p) && C.onTheLine(v.W, x)) return ['Loser leaves', 'Neither of you has been good enough lately. Whoever loses may be let go.', .9];

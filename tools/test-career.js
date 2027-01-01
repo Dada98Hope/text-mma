@@ -2,7 +2,8 @@
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
 const MMA = require('./load.js'), C = MMA.Career, T = MMA.TIERS, WORLDS = 18, PARTS = Math.max(1, Math.min(+process.env.WORKERS || 6, require('os').cpus().length - 2));
 const problems = {}, bad = (k, x) => { (problems[k] = problems[k] || []).push(x); }, avg = a => a.reduce((x, y) => x + y, 0) / a.length;
-const make = seed => { const it = C.create(seed, 2027); let x; while (!(x = it.next()).done); return x.value; };
+/* every weight class, and one world from before there were any */
+const make = seed => { const k = Math.floor(seed / 31) % 9, it = C.create(seed, 2027, k < 8 ? k : null); let x; while (!(x = it.next()).done); return x.value; };
 
 /* Everything that must be true of a world at any moment. */
 function sound(W, at) {
@@ -96,21 +97,22 @@ const kinds = {}, tally = k => { kinds[k] = (kinds[k] || 0) + 1; };
 const book = { on: false, all: [] }, bout = C.bout;
 const show = C.show;
 C.show = (W, o) => { if (book.on) { const n = o.card.list.length, k = o.tier + ':' + n; sum0.cards[k] = (sum0.cards[k] || 0) + 1; } return show(W, o); };
-C.bout = (W, o, a, b, title, top) => {
+C.bout = (W, o, a, b, title, top, no) => {
+  const x = o.card && o.card.list.find(x => x.a === a.id && x.b === b.id), off = !!(x && x.miss); if (off) scales.off++;      // missed weight turns a title fight into an ordinary one
   if (book.on) {
     const order = C.ranking(W, o), v = C.view(W, o), x = v.info.get(a.id), y = v.info.get(b.id), c = MMA.sigmoid(C.edge(a, b)), rival = a.id === o.champ ? y : x;
     if (a === b || a.org !== o.id || b.org !== o.id) bad('booked somebody else’s fighter', o.name);
-    if (b.id === o.champ || (a.id !== o.champ && order.indexOf(a) > order.indexOf(b))) bad('worse ranked fighter in the red corner', `${o.name} ${a.n} ${b.n}`);
+    if (b.id === o.champ || (a.id !== o.champ && order.indexOf(a) > order.indexOf(b) && !off)) bad('worse ranked fighter in the red corner', `${o.name} ${a.n} ${b.n}`);
     if (title && o.champ != null && a.id !== o.champ && b.id !== o.champ) bad('title fight without the champion', o.name);
-    if (!title && (a.id === o.champ || b.id === o.champ)) bad('champion fights for nothing', o.name);
+    if (!title && !off && (a.id === o.champ || b.id === o.champ)) bad('champion fights for nothing', o.name);
     book.all.push({ style: C.booker(W, o).name, title, top, at: rival.at, gap: Math.abs(x.at - y.at) / order.length, again: !title && (a.met || [])[0] === b.id, hot: a.st >= 2 || b.st >= 2, cold: a.st <= -2 || b.st <= -2, safe: x.prospect !== y.prospect ? (x.prospect ? c : 1 - c) : null });
   }
   const before = (!o.seen || o.seen.no !== o.ev) && [a, b].map(p => C.rankTag(W, p)).join(), had = o.champ, fresh = [a, b].map(p => !p.of);
-  bout(W, o, a, b, title, top);
+  bout(W, o, a, b, title, top, no); if (no != null && o.champ === no) bad('won the title after missing weight', `${o.name} ${no}`);
   /* fights go as long as the organization says, and only title and contender fights get the long format */
-  const f = W.fights[W.fights.length - 1], R = C.rules(o, title || top), n = R.rounds.length, judged = 'DX'.includes(f[4][0]), at = R.rounds[f[5] - 1] || (f[5] === n + 1 && R.extra); if (!at || f[8] > at || (judged && (f[5] < n || f[8] !== at)) || (R.scoring === 'whole' && f[3] === 2) || (title && top) || (top && [a, b].some(p => p.id === o.champ))) bad('rounds', `${title} ${top} ${f}`);
+  const f = W.fights[W.fights.length - 1], R = C.rules(o, title || top), n = R.rounds.length, judged = 'DX'.includes(f[4][0]), at = R.rounds[f[5] - 1] || (f[5] === n + 1 && R.extra); if (!at || f[8] > at || (judged && (f[5] < n || f[8] !== at)) || (R.scoring === 'whole' && f[3] === 2) || (title && top) || (top && !off && [a, b].some(p => p.id === o.champ))) bad('rounds', `${title} ${top} ${f}`);
   /* the record book knows how both were ranked going in */
-  const tags = [b, a].map(p => C.log(W, p.id)[0].tag); if (book.on && (before !== false && tags.join() !== before || fresh.some((x, i) => x !== (tags[i] === '')) || tags.includes('C') !== !!(title && had != null && !fresh[[a.id, b.id].indexOf(had)]))) bad('rank at the time', `${title} ${tags} ${before} ${fresh}`);
+  const tags = [b, a].map(p => C.log(W, p.id)[0].tag); if (book.on && (before !== false && tags.join() !== before || fresh.some((x, i) => x !== (tags[i] === '')) || !off && tags.includes('C') !== !!(title && had != null && !fresh[[a.id, b.id].indexOf(had)]))) bad('rank at the time', `${title} ${tags} ${before} ${fresh}`);
 };
 /* No endless rematches, and hype that stays what it is: looking changes nothing, halls are never overfull, and tickets only sell for shows that exist. */
 const hypes = { rows: [], re: 0, n: 0 };
@@ -147,6 +149,7 @@ function transfer(W) {
   for (const [why, f] of Object.entries({
     'not json': () => 'hello', 'other json': () => '[1,2]', 'empty': () => '', 'cut short': t => t.slice(0, t.length * .7), 'other game': t => t.replace('text-mma', 'chess'), 'newer': t => t.replace('"v":2', '"v":3'),
     'no fighter': t => { const x = JSON.parse(t); x.career.me = null; return JSON.stringify(x); }, 'lost person': t => { const x = JSON.parse(t); delete x.career.people[x.career.orgs[0].m[0]]; return JSON.stringify(x); },
+    'nonsense on the scale': t => { const x = JSON.parse(t); if (x.career.my.body) x.career.my.body.fat = 'a lot'; else x.career.cls = 99; return JSON.stringify(x); }, 'no such class': t => { const x = JSON.parse(t); x.career.cls = 'giant'; return JSON.stringify(x); },
     'text for money': t => { const x = JSON.parse(t); x.career.my.cash = 'lots'; return JSON.stringify(x); }, 'no stats': t => { const x = JSON.parse(t); x.career.people[x.career.orgs[0].m[0]].s = null; return JSON.stringify(x); }
   })) { let r; try { r = C.fromFile(f(file.text)); } catch (e) { r = null; } if (!r || !r.error || r.W) bad('bad file accepted', why); }
 }
@@ -169,10 +172,31 @@ function sell(W, r, at) {
   if (x && Math.abs(x.tk - was - got[1]) > .2) bad('selling a fight', `${at} ${k} ${was} ${x.tk} ${got[1]}`); if (W.my.cash > dice || W.my.cash < 0 || C.sell(W, k)) bad('selling twice', at);
   hypes.sold = hypes.sold || {}; hypes.sold[k] = (hypes.sold[k] || 0) + 1;
 }
+/* Weight: bodies stay bodies, nobody eats themselves out of reason, and the scale is the same for everybody. */
+const scales = { n: 0, miss: 0, foe: 0, off: 0, refused: 0, title: 0 };
+function weigh(W, r, at) {
+  const my = W.my, b = my.fight, c = C.cls(W), p = C.me(W), o = C.org(W, b.org), foe = W.people[b.foe];
+  if (!c) { if (C.mustWeigh(W) || C.weighIn(W) || C.fightConfig(W).fighters.some(f => f.body)) bad('weight in a world without classes', at); return true; }
+  const q = C.cuts(W), had = o.champ, title = b.title, lon = p.lon, how = r.pick(['easy', 'hard', 'all']), dice = W.rng.s; if (!C.mustWeigh(W) || C.cuts(W).lb !== q.lb || W.rng.s !== dice) bad('looking at the scale', at);
+  const t = C.weighIn(W, how), odds = (q.list.find(x => x.k === how) || {}).odds; scales.n++;
+  if (!t || C.mustWeigh(W) || C.weighIn(W, how)) { bad('weigh-in', at); return true; }
+  if (t.in > t.lb + .5 || t.night < t.in - 1 || t.drain < 0 || t.drain > 2 || (t.over ? t.in !== q.limit + t.over : t.in > q.limit) || (!q.over && t.drain) || p.lon > lon || (odds === 0 && !t.over) || (odds === 1 && t.over)) bad('the scale', `${at} ${JSON.stringify(t)} ${odds}`);
+  const most = C.limit(W, title); if (t.foe.over ? t.foe.in !== most + t.foe.over : t.foe.in > c.limit) bad('their weight', `${at} ${title} ${JSON.stringify(t.foe)}`);
+  if (!!t.fine !== t.over > 0 || !!t.bonus !== t.foe.over > 0 || (t.fine || 0) > b.pay * .31 + 5) bad('fined for missing weight', at);
+  if (t.over) { scales.miss++; if (!p.miss) bad('missed weight and nobody remembers', at); } else if (p.miss) bad('made weight and still blamed', at); if (t.foe.over) scales.foe++;
+  if (title && (t.over || t.foe.over)) { scales.title++; if (had != null && (had === p.id ? t.over : t.foe.over) && o.champ != null) bad('kept the title without making weight', at); if (b.title && t.over && b.no !== p.id) bad('can win the title after missing weight', at); }
+  const f = C.fightConfig(W).fighters[b.red ? 0 : 1].body; if (f.drain !== t.drain || f.size !== C.size(W, p)) bad('the body in the fight', at);
+  if (t.foe.over && r.chance(.3)) { const cash = my.cash; C.sendHome(W); scales.refused++; if (my.fight || my.cash <= cash || p.bk || foe.bk) bad('sent home', at); return false; }
+  return true;
+}
+function body(W, at) {
+  const c = C.cls(W), x = W.my.body; if (!c) return; const lb = x.lean + x.fat, f = C.fatness(x), s = C.size(W, C.me(W));
+  if (!(lb > c.limit * (c.id === 'heavy' ? .68 : .85) && lb < c.limit * (c.id === 'heavy' ? 1.35 : 1.5)) || !(f > .05 && f < .33) || !(s >= -1.6 && s <= 1.6)) bad('a body out of reason', `${at} ${c.name} ${lb} ${f} ${s}`);
+}
 /* One whole career, making all sorts of choices. */
 function career(W, seed, out) {
   const r = new MMA.RNG(seed), from = C.prospect(r, r.pick(Object.keys(MMA.BACKGROUNDS))), name = `Test Player${seed}`;
-  const p = C.begin(W, { n: name, c: r.int(0, 14), from }), my = W.my, at = `world ${W.seed} career ${seed}`;
+  const p = C.begin(W, { n: name, c: r.int(0, 14), from, build: r.int(-1, 1) }), my = W.my, at = `world ${W.seed} career ${seed}`;
   if (Math.abs(C.age(W, p) - 18) > .01) bad('starting age', at);
   if (!my.deals.length || my.deals.some(d => C.org(W, d.org).tier !== 1)) bad('starting tier', at);
   if (C.known(W, p)) bad('talent known before the first fight', at);
@@ -193,7 +217,7 @@ function career(W, seed, out) {
     }
     if (!my.fight && my.offers.length && r.chance(.85)) { const x = r.pick(my.offers), foe = W.people[x.foe]; if (foe.org !== p.org || foe.ret || foe === p) bad('offer', at); C.accept(W, x); }
     if (my.fight && r.chance(.02)) C.walkOut(W);
-    my.gym = [4, 3, 2, 1, 0].find(g => my.cash >= MMA.GYMS[g].fee * 20); my.level = r.pick(['light', 'normal', 'hard']); my.focus = r.int(-1, 7);
+    my.gym = [4, 3, 2, 1, 0].find(g => my.cash >= MMA.GYMS[g].fee * 20); my.level = r.pick(['light', 'normal', 'hard']); my.focus = r.int(-1, 7); if (my.body) { if (r.chance(.15)) my.eat = r.pick(['auto', 'auto', ...Object.keys(MMA.EATING)]); my.food = my.cash > 9000 ? 2 : my.cash > 1500 ? 1 : 0; body(W, at); }
     /* half of them sell their fights */
     if (my.fight && seed % 2 && r.chance(.7)) sell(W, r, at);
     const slow = n % 9 > 5, s0 = p.s.slice(), w0 = W.week, why = C.advance(W, slow ? 1 : my.fight ? 60 : 4), G = C.gains(W);
@@ -207,6 +231,7 @@ function career(W, seed, out) {
       if (seed % 2) sell(W, r, at);
       const belt = C.orgOf(W, p).champ; if (my.fight.title ? belt != null && belt !== p.id && belt !== my.fight.foe : belt === p.id || belt === my.fight.foe) bad('title on the line without the champion', at);
       const bout = C.myBout(W), slot = C.slot(C.org(W, my.fight.org).card, bout); sum0.places[slot] = (sum0.places[slot] || 0) + 1;
+      if (!weigh(W, r, at)) continue;
       const cfg = C.fightConfig(W), K = cfg.crowd; if (!K || !K.hall || !(K.sold > 0 && K.sold <= K.cap) || K.love.length !== 2 || K.love.some(x => !(x >= .05 && x <= 1))) bad('crowd for the fight', `${at} ${JSON.stringify(K)}`);
       const b = my.fight, F = new MMA.Fight(cfg), carried = cfg.fighters[b.red ? 0 : 1].carry.length, harms = F.f[b.red ? 0 : 1].harms.length;
       if (carried !== harms) bad('injury not carried into the fight', `${at} ${carried} ${harms}`);
@@ -214,10 +239,11 @@ function career(W, seed, out) {
       const n0 = p.w + p.l + p.d, warned = C.onTheLine(W, p), cash = my.cash, L = C.settle(W, F); fights++;
       if (!L.gate || L.gate[1] > L.gate[2] || !(L.extra >= 0 && L.extra <= L.pay * .4) || my.cash !== cash + L.pay || !(Math.abs(p.buzz || 0) <= 14)) bad('ticket sales', `${at} ${JSON.stringify(L.gate)} ${L.extra} ${L.pay} ${p.buzz}`);
       hypes.gate = (hypes.gate || 0) + (L.extra > 0 ? 1 : 0);
-      if (L.cut && (!warned || L.won || p.org != null)) bad('let go without a warning', `${at} ${L.cut}`);
+      if (L.cut && ((!warned || L.won) && !/^missing weight/.test(L.cut) || p.org != null)) bad('let go without a warning', `${at} ${L.cut}`);
       if (L.cut) tally('let go');
       if (!L.cut && !p.ret && /LLLL$/.test(p.run || '')) bad('kept after four losses in a row', at);
       if (p.w + p.l + p.d !== n0 + 1 || (L.won && F.result.winner !== (b.red ? 0 : 1))) bad('record', at);
+      if (b.no === p.id && L.newChamp) bad('won the title after missing weight', at);
       if (L.newChamp && !p.ret && C.orgOf(W, p).champ !== p.id) bad('title', at);
     }
     /* what you know about your talent is never wrong, and only gets sharper */

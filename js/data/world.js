@@ -101,6 +101,7 @@
   };
   /* The quick fight model, fitted to 9,000 fights of the full engine. Weights per point of stat difference, and how each style wins. */
   MMA.QUICK = {
+    size: .1, drain: .47,                                                                // a step of size in the class, and a full drain from the weight cut
     weight: { strike: .0371, clinch: .0269, grapple: .0123, ground: .0285, sub: .0341, iq: .0111, chin: .0165, cardio: .0353 },
     wins: { boxing: [.71, .01], kickboxing: [.64, .02], muaythai: [.53, .01], karate: [.71, .02], wrestling: [.14, .09], judo: [.07, .36], bjj: [.01, .9] },
     /* By round lengths: how fast a format uses up the chance to go the distance, next to three fives, and the round it ends in. 4,000 fights each. */

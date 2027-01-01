@@ -83,6 +83,16 @@ function crowds(part) {
   }
   return seen;
 }
+/* Career bodies: size and a weight cut count, heavy people hit harder, and a body that is average in every way changes nothing. */
+function bodies(part) {
+  const sum = [0, 0, 0, 0, 0, 0], K = [[{ drain: 1 }, {}], [{ pow: .9, gas: .92 }, { pow: .9, gas: .92 }], [{ pow: 1.14, gas: 1.12 }, { pow: 1.14, gas: 1.12 }]];
+  for (let i = part; i < 420; i += PARTS) {
+    const bg = bgs[i % bgs.length], make = body => ({ name: 'Test F', background: bg, stats: MMA.BACKGROUNDS[bg].typical, body }), go = (a, b) => { const f = new MMA.Fight({ fighters: [make(a), make(b)], rules: U, seed: i * 7 + 5 }); f.skipToEnd(); return f; };
+    const all = K.map(([a, b], n) => { const f = go(a, b); if (!f.result || f.f.some(x => !(x.stamina >= 0 && x.stamina <= 100))) bad('a fight with bodies', i); if (/KO/.test(f.result.method)) sum[n + 1]++; if (!n && f.result.winner === 0) sum[0]++; return f; }); sum[4]++; sum[5] += all[0].f[0].level('chin') === all[0].f[1].level('chin') ? 1 : 0;
+    if (i < 40 && replayKey(go(undefined, undefined)).join() !== replayKey(go({}, {})).join()) bad('an average body changes the fight', i);
+  }
+  return sum;
+}
 /* Injuries, checked at the end of every fight: real numbers, real sides, and nothing that heals or hurts for no reason. */
 function injuries(f, i) {
   const pct = (x, k) => { if (!(x >= 0 && x <= 100)) bad('injury out of range', `${k} ${x}`); };
@@ -187,10 +197,10 @@ function run(i) {                                      // each fight has its own
 }
 if (!isMainThread) {
   for (let i = workerData; i < FIGHTS; i += PARTS) run(i);
-  stage(); const blood = arena(workerData), people = crowds(workerData);
-  parentPort.postMessage({ fights, blood, people, problems, seen: [seenPos, seenMove, seenTd, seenSub, seenStrike, seenPlan] });
+  stage(); const blood = arena(workerData), people = crowds(workerData), sizes = bodies(workerData);
+  parentPort.postMessage({ fights, blood, people, sizes, problems, seen: [seenPos, seenMove, seenTd, seenSub, seenStrike, seenPlan] });
 } else {
-  const heard = {}; let left = PARTS, smears = 0, pools = 0;                                     // the cores start on the fights while this one does the rest
+  const heard = {}, sizes = [0, 0, 0, 0, 0, 0]; let left = PARTS, smears = 0, pools = 0;                                     // the cores start on the fights while this one does the rest
   for (let p = 0; p < PARTS; p++) {
     const w = new Worker(__filename, { workerData: p });
     w.on('error', e => { console.error(e); process.exit(1); });
@@ -199,10 +209,11 @@ if (!isMainThread) {
       for (const k in m.problems) (problems[k] = problems[k] || []).push(...m.problems[k]);
       [seenPos, seenMove, seenTd, seenSub, seenStrike, seenPlan].forEach((s, n) => m.seen[n].forEach(x => s.add(x)));
       for (const k in m.people) heard[k] = (heard[k] || 0) + m.people[k];
-      smears += m.blood[0]; pools += m.blood[1];
+      m.sizes.forEach((n, i) => { sizes[i] += n; }); smears += m.blood[0]; pools += m.blood[1];
       if (--left) return;
       for (const k of ['cheer', 'roar', 'gasp', 'groan', 'boo', 'clap', 'chant']) if (!heard[k]) bad('the crowd never does this', k);
       if (!smears || !pools) bad('blood does not pool or smear', `${smears} smears, ${pools} pools`);
+      if (sizes[0] / sizes[4] > .47 || sizes[3] < sizes[2] * 1.5 || sizes[5] !== sizes[4]) bad('bodies do not count', sizes.join());
       report();
     });
   }

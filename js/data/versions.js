@@ -1,6 +1,15 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.13.0', date: 'January 2027', title: 'Make weight', parts: [
+      ['Career', ['Pick a weight class when you start, from flyweight to heavyweight. The whole world fights in it. A career you already have asks you once.',
+        'Choose how big you are for the class. Big fighters are stronger and take punches better, but they are slower, tire sooner and have more weight to cut. Small ones are the opposite.',
+        'Weight and food, under Training: eat big, hold your weight, diet, or let the coach decide. You see what you will weigh in fight week. Better food costs money, protects your muscle and makes the weight cut easier.',
+        'Every fight has a weigh-in. Choose how hard you cut: the more you take off in the last days, the emptier you are on fight night, and doing whatever it takes costs career longevity.',
+        'Miss weight and you lose part of your purse and cannot win the title. A champion who misses loses the belt on the scale. Do it again and again, and they let you go.',
+        'Everybody else cuts weight too, and some of them miss. If your opponent does, you get part of their purse, or you can refuse to fight.']],
+      ['Fights', ['Heavy classes hit harder and tire sooner, so heavyweights get knocked out far more often than flyweights.', 'The tale of the tape shows the weigh-in and the weight on fight night.']]
+    ] },
     { v: '1.12.0', date: 'January 2027', title: 'Make some noise', parts: [
       ['Fights', ['Every fight has a crowd you can hear. It talks when things are slow, gets louder as the fight heats up, gasps at hard shots and roars when somebody goes down.',
         'More people make more noise. In a small hall you hear single voices, and a full arena is one wall of sound with a long echo.',

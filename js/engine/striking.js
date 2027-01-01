@@ -210,7 +210,7 @@
       const pwr = ground ? .55 * a.eff('ground.gnp') + .45 * a.eff('strike.power')
         : s.type === 'kick' ? .55 * a.eff('strike.kicks') + .45 * a.eff('strike.power')
           : s.type === 'knee' || s.type === 'elbow' ? .55 * a.eff(s.skill) + .45 * a.eff('strike.power') : a.eff('strike.power');
-      let shock = s.pow * (.62 + pwr * .0051) * (ground ? MMA.TUNE.groundPow : a.m.pow || 1) * a.snap() * Math.exp(r.gauss(0, .42));
+      let shock = s.pow * (.62 + pwr * .0051) * (ground ? MMA.TUNE.groundPow : a.m.pow || 1) * a.pow * a.snap() * Math.exp(r.gauss(0, .42));
       if (o.counter) shock *= 1.14;
       if (o.pw) shock *= o.pw;
       shock *= a.limb(s, from);

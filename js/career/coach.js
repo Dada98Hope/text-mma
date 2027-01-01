@@ -70,5 +70,5 @@
     return list[(W.week + n) % list.length];
   };
   /* What everybody may know about somebody before a fight. The emblem shows the style, and your own shows you. */
-  C.card = (W, p) => ({ rec: C.record(p), fin: p.ko + p.sb, age: Math.floor(C.age(W, p)), style: MMA.BACKGROUNDS[p.bg].name, from: MMA.NATIONS[p.c].name, mine: p.id === W.me });
+  C.card = (W, p, wt) => ({ wt: wt ? [wt.in, wt.night, wt.over] : null, rec: C.record(p), fin: p.ko + p.sb, age: Math.floor(C.age(W, p)), style: MMA.BACKGROUNDS[p.bg].name, from: MMA.NATIONS[p.c].name, mine: p.id === W.me });
 })(globalThis.MMA = globalThis.MMA || {});

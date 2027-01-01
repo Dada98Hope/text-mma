@@ -36,7 +36,7 @@
     if (!o) return;
     o.m = o.m.filter(id => id !== p.id);
     if (o.champ === p.id) C.vacate(W, o);
-    p.org = null; p.of = 0; p.run = '';
+    p.org = null; p.of = 0; p.run = ''; delete p.miss;
   };
   C.vacate = (W, o) => { if (o.champ == null) return; o.reigns.push([o.champ, o.since, W.week, o.df]); o.champ = null; o.vac = W.week; o.df = 0; };
   C.join = function (W, p, o) { C.leaveOrg(W, p); W.free = W.free.filter(id => id !== p.id); p.org = o.id; p.of = 0; p.run = ''; p.moved = W.week; p.top = Math.max(p.top, o.tier); o.m.push(p.id); };
@@ -84,9 +84,9 @@
   /* Chance that a beats b, by the fitted model. */
   C.edge = (a, b) => MMA.STATS.reduce((x, s, i) => x + (a.s[i] - b.s[i]) * Q.weight[s.key], 0);
   C.quick = function (W, a, b, rules) {
-    const R = rules.rounds, [haste, when] = Q.pace[R.join()], r = W.rng, x = C.edge(a, b), draw = r.chance(rules.scoring === 'whole' ? 0 : rules.extra ? .002 : .011), first = r.chance(MMA.sigmoid(x)), win = first ? a : b, by = first ? x : -x;
+    const R = rules.rounds, [haste, when] = Q.pace[R.join()], r = W.rng, x = C.edge(a, b) + C.shape1(W, a, W.week) - C.shape1(W, b, W.week), draw = r.chance(rules.scoring === 'whole' ? 0 : rules.extra ? .002 : .011), first = r.chance(MMA.sigmoid(x)), win = first ? a : b, by = first ? x : -x;
     const [k, s] = Q.wins[win.bg], level = (C.ovr(a) + C.ovr(b)) / 2, finish = clamp(1 + .1 * by + (60 - level) * .004, .6, 1.25);
-    let ko = k * .78 * finish, sub = s * .68 * finish;
+    let ko = k * .78 * finish * (C.cls(W) ? Math.pow(C.cls(W).pow, 3.8) : 1), sub = s * .68 * finish; if (ko + sub > .93) { const k2 = .93 / (ko + sub); ko *= k2; sub *= k2; }
     const more = (1 - Math.pow(1 - ko - sub, haste)) / (ko + sub); ko *= more; sub *= more;
     const d = r.next(), how = draw ? 'Draw' : d < ko ? 'KO' : d < ko + sub ? 'SUB' : 'DEC';
     const over = how === 'DEC' || how === 'Draw', secs = n => R[n - 1] || rules.extra;
@@ -94,7 +94,8 @@
     return { win: draw ? 2 : first ? 0 : 1, how, detail: how === 'KO' ? r.weighted(C.KOS) : how === 'SUB' ? r.weighted(Q.subs) : '', round, sec: over ? secs(round) : r.int(8, secs(round) - 1) };
   };
   /* Writes a finished fight into the world: records, ratings, belts, wear and time off. */
-  C.apply = function (W, o, a, b, res, title) {
+  C.apply = function (W, o, a, b, res, title, no) {
+    if (title && no != null && (res.win === 2 || (res.win ? b : a).id === no)) title = false;      // missed weight: whoever did cannot win it
     if (!o.seen || o.seen.no !== o.ev) C.remember(W, o);
     const r = W.rng, sc = res.win === 2 ? .5 : 1 - res.win, ex = 1 / (1 + Math.pow(10, (b.elo - a.elo) / 400)), k = p => (p.w + p.l < 8 ? 56 : 34), bonus = res.how === 'KO' || res.how === 'SUB' ? 1.15 : 1;
     const champ = o.champ, da = (sc - ex) * bonus;
@@ -130,7 +131,7 @@
     return res.how[0] + i;
   };
   C.how = res => (res.how === 'KO' ? ` by knockout in round ${res.round}` : res.how === 'SUB' ? ` by ${res.detail} in round ${res.round}` : res.how === 'DEC' ? ' on the scorecards' : ' in a draw');
-  C.bout = (W, o, a, b, title, top) => C.apply(W, o, a, b, C.quick(W, a, b, C.rules(o, title || top)), title);
+  C.bout = (W, o, a, b, title, top, no) => C.apply(W, o, a, b, C.quick(W, a, b, C.rules(o, title || top)), title, no);
 
   /* ---------- every four weeks: learn, age, cut, retire, sign ---------- */
   C.month = function (W) {
@@ -227,8 +228,8 @@
 
   /* ---------- making a world ---------- */
   /* Returns an iterator: every step simulates one more year, so the screen can show it happening. */
-  C.create = function* (seed, now) {
-    const r = new MMA.RNG(seed), years = r.int(35, 55), W = { v: 2, seed, start: now - years, years: [], week: 0, next: 1, people: {}, orgs: [], gone: [], free: [], fights: [], ends: [], news: [], hall: [], me: null, my: null };
+  C.create = function* (seed, now, cls = null) {
+    const r = new MMA.RNG(seed), years = r.int(35, 55), W = { v: 2, seed, start: now - years, years: [], week: 0, next: 1, people: {}, orgs: [], gone: [], free: [], fights: [], ends: [], news: [], hall: [], me: null, my: null }; if (cls != null) W.cls = cls;
     C.live(W, r);
     for (let tier = 6; tier >= 1; tier--) for (let n = r.int(...T[tier].orgs); n > 0; n--) C.found(W, tier);
     /* the first generation: already grown, sorted into tiers by how good they are */
