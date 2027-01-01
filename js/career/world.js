@@ -1,6 +1,6 @@
 /*
  * Career mode: the sport. Organizations in six tiers, their shows, champions, signings and cuts, one week at a time.
- * An organization: { id, name, tier, city, venue rules, m members, champ, since, df, next show, ev show number, card and past (see events.js), reigns [[id, from, to, defenses]], vac }
+ * An organization: { id, name, tier, city, venue rules, m members, champ, since, df, next show, ev show number, card and past (see events.js), seen the ranking before the last show, reigns [[id, from, to, defenses]], vac }
  * A fight on record: [week, a, b, 0 a won | 1 b won | 2 draw, how, round, org id, title 0|1, seconds].  a is the red corner
  */
 (function (MMA) {
@@ -42,6 +42,27 @@
   C.rank = (W, p) => { const o = C.orgOf(W, p); if (!o) return null; const at = C.ranking(W, o).indexOf(p); return o.champ == null ? at + 1 : at; };
   /* The same, as it stands next to a name: 'C', '#3', or nothing for people who have not fought there yet. */
   C.rankTag = (W, p) => { const at = p && !p.x && !p.ret ? C.rank(W, p) : null; return at === 0 ? 'C' : at && p.of ? `#${at}` : ''; };
+  /* The ranking as it was before the first fight of a show. The place in the list is the rank, 0 for the champion, and nobody at 0 means that the title was vacant. */
+  C.remember = function (W, o) { o.seen = { no: o.ev, list: (o.champ == null ? [0] : []).concat(C.ranking(W, o).map(p => p.id)) }; };
+  /*
+   * What changed in a ranking since then, by fighter: { by } places up, or down below zero. Whoever has not fought there yet is new, and that
+   * says where they came from: { from: 'up' | 'down' | 'same' | 'back' | 'first' | '', tier }. 'first' never fought for anybody else.
+   */
+  C.moves = function (W, o) {
+    const out = {}, fresh = new Map(), order = C.ranking(W, o), off = o.champ == null ? 1 : 0;
+    order.forEach((p, i) => {
+      const was = o.seen && p.of ? o.seen.list.indexOf(p.id) : -1;
+      if (was >= 0) out[p.id] = { by: was - i - off };
+      else if (!p.of) { out[p.id] = { from: p.w + p.l + p.d ? '' : 'first' }; if (!out[p.id].from) fresh.set(p.id, p); }
+    });
+    for (let i = W.fights.length - 1; i >= 0 && fresh.size; i--) for (const n of [1, 2]) {
+      const f = W.fights[i], p = fresh.get(f[n]);
+      if (!p || f[0] > p.moved) continue;
+      const old = C.org(W, f[6]); fresh.delete(p.id);
+      if (old) out[p.id] = { from: old === o ? 'back' : old.tier < o.tier ? 'up' : old.tier > o.tier ? 'down' : 'same', tier: old.tier };
+    }
+    return out;
+  };
   /* Every title somebody has held, newest first. to is missing while they still hold it. */
   C.titles = (W, p) => W.orgs.concat(W.gone).flatMap(o => o.reigns.filter(x => x[0] === p.id).map(([, from, to, df]) => ({ org: o, from, to, df })).concat(o.champ != null && o.champ === p.id ? [{ org: o, from: o.since, to: null, df: o.df }] : [])).sort((a, b) => b.from - a.from);
   C.rules = function (o, title) {
@@ -63,6 +84,7 @@
   };
   /* Writes a finished fight into the world: records, ratings, belts, wear and time off. */
   C.apply = function (W, o, a, b, res, title) {
+    if (!o.seen || o.seen.no !== o.ev) C.remember(W, o);
     const r = W.rng, sc = res.win === 2 ? .5 : 1 - res.win, ex = 1 / (1 + Math.pow(10, (b.elo - a.elo) / 400)), k = p => (p.w + p.l < 8 ? 56 : 34), bonus = res.how === 'KO' || res.how === 'SUB' ? 1.15 : 1;
     const champ = o.champ, da = (sc - ex) * bonus;
     a.elo = Math.round((a.elo + da * k(a)) * 10) / 10; b.elo = Math.round((b.elo - da * k(b)) * 10) / 10;
@@ -165,7 +187,7 @@
     for (const o of W.orgs.slice()) {
       if (o.tier === 6 || o.id === mine || W.week - o.from < 156 || !r.chance([0, .05, .045, .035, .025, .015][o.tier])) continue;
       C.vacate(W, o);
-      for (const id of o.m.slice()) { const p = W.people[id]; if (p.bk) p.bk = 0; C.release(W, p); p.was++; } o.card = null; o.past = [];                       // not their fault: same level again
+      for (const id of o.m.slice()) { const p = W.people[id]; if (p.bk) p.bk = 0; C.release(W, p); p.was++; } o.card = null; o.past = []; delete o.seen;                       // not their fault: same level again
       W.orgs = W.orgs.filter(x => x !== o); delete o.m; o.to = W.week; W.gone.push(o);
       const fresh = C.found(W, o.tier);
       C.news(W, `${o.name} closes its doors. ${fresh.name} opens in ${fresh.city}.`, o.tier);

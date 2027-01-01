@@ -224,8 +224,12 @@
 
   /* ---------- rankings ---------- */
   const dots = form => el('span', { class: 'form', role: 'img', 'aria-label': form.length ? `Last ${form.length === 1 ? 'fight' : `${form.length} fights`}, newest last: ${form.map(x => ({ W: 'won', L: 'lost', D: 'draw' }[x])).join(', ')}` : 'No fights yet' }, ...form.map(x => el('i', { class: x })));
-  function table(list, at = i => i + 1, side = p => ovr(p), form = null) {
-    return el('ol', { class: 'table' + (form ? ' with-form' : '') }, ...list.map((p, i) => el('li', {}, el('button', { type: 'button', class: 'tr' + (p.id === W.me ? ' me' : ''), 'data-k': 't' + p.id, onclick: () => profile(p) }, el('span', { class: 'at' }, at(i, p)), el('span', { class: 'nm' }, el('b', {}, p.n), el('small', {}, `${bg(p)}, ${age(p, p.ret || W.week)}`)), form ? dots(form[p.id]) : null, el('span', { class: 'rec' }, C.record(p)), el('span', { class: 'ov' }, side(p))))));
+  /* Under the rank: places won or lost since before the last show, or that somebody is new. */
+  const moved = m => (!m ? null : m.from != null ? el('small', { class: 'mv' }, 'New') : m.by ? el('small', { class: `mv ${m.by > 0 ? 'up' : 'down'}`, role: 'img', 'aria-label': `${m.by > 0 ? 'up' : 'down'} ${Math.abs(m.by)}` }, `${m.by > 0 ? '▲' : '▼'}${Math.abs(m.by)}`) : null);
+  const CAME = { up: 'Promoted from tier ', down: 'Demoted from tier ', same: 'Moved within tier ', back: 'Back here again', first: 'First contract', '': 'Just signed' };
+  const came = m => (m && m.from != null ? el('small', { class: 'came ' + m.from }, CAME[m.from] + (/^(up|down|same)$/.test(m.from) ? m.tier : '')) : null);
+  function table(list, at = i => i + 1, side = p => ovr(p), form = null, moves = {}) {
+    return el('ol', { class: 'table' + (form ? ' with-form' : '') }, ...list.map((p, i) => el('li', {}, el('button', { type: 'button', class: 'tr' + (p.id === W.me ? ' me' : ''), 'data-k': 't' + p.id, onclick: () => profile(p) }, el('span', { class: 'at' }, at(i, p), moved(moves[p.id])), el('span', { class: 'nm' }, el('b', {}, p.n), el('small', {}, `${bg(p)}, ${age(p, p.ret || W.week)}`), came(moves[p.id])), form ? dots(form[p.id]) : null, el('span', { class: 'rec' }, C.record(p)), el('span', { class: 'ov' }, side(p))))));
   }
   function ranksPane(p) {
     const own = C.orgOf(W, p), at = view.org === 'top' ? 'top' : C.org(W, view.org) && W.orgs.find(o => o.id === view.org) || own || W.orgs.find(o => o.tier === 6);
@@ -234,7 +238,7 @@
     if (at === 'top') { const best = C.world(W).slice(0, 50); return [el('div', { class: 'col one' }, pick, table(best, undefined, undefined, C.form(W, best)))]; }
     const order = C.ranking(W, at), champ = at.champ != null;
     return [el('div', { class: 'col one' }, pick, el('button', { type: 'button', class: 'line-btn', onclick: () => club(at), 'data-k': 'club' }, el('span', {}, el('b', {}, `Tier ${at.tier}, ${T[at.tier].name.toLowerCase()}`), el('small', {}, `${at.city}, since ${C.year(W, at.from)}. Past champions and rules.`)), icon('next')),
-      table(order, i => (champ ? (i ? i : 'C') : i + 1), undefined, C.form(W, order)))];
+      at.seen ? el('p', { class: 'note' }, `Arrows show the places won or lost since before ${titleOf(at, at.seen.no)}.`) : null, table(order, i => (champ ? (i ? i : 'C') : i + 1), undefined, C.form(W, order), C.moves(W, at)))];
   }
   function club(o) {
     const r = C.rules(o), t = C.rules(o, true), champ = W.people[o.champ], past = o.reigns.slice().reverse(), open = !!o.m, line = open ? C.view(W, o).line : [];

@@ -1,6 +1,12 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.5.1', date: 'January 2027', title: 'On the move', parts: [
+      ['Career', [
+        'The ranking of an organization shows who went up or down since before its last show, and by how many places.',
+        'New fighters are marked until their first fight there, with where they came from: promoted, demoted, or on their first contract.'
+      ]]
+    ] },
     { v: '1.5.0', date: 'January 2027', title: 'Scouts and tastes', parts: [
       ['Organizations', [
         'Every organization now has its own taste in signings: young talent, proven winners, big names, finishers, fighters from home, or second chances. You see it on every contract offer and on the page of each organization.',

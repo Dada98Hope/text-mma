@@ -55,6 +55,26 @@ function scouts(W) {
     if (p.pot > C.ovr(p) + 15 && p.pot < 85) guesses.push([g - p.pot, C.age(W, p), o.tier]);
   }
 }
+/* Ranking changes: what the game says, against our own notes from before every show and every move. */
+const notes = new WeakMap(), noted = W => { if (!notes.has(W)) notes.set(W, { rank: {}, from: {}, came: {}, kinds: {} }); return notes.get(W); }, apply = C.apply, leave = C.leaveOrg, join2 = C.join;
+C.apply = (W, o, ...rest) => { const n = noted(W); if (!n.rank[o.id] || n.rank[o.id].no !== o.ev) n.rank[o.id] = { no: o.ev, at: Object.fromEntries(o.m.map(id => [id, C.rank(W, W.people[id])])) }; return apply(W, o, ...rest); };
+C.leaveOrg = (W, p) => { if (p.org != null && p.of) noted(W).from[p.id] = p.org; return leave(W, p); };
+C.join = (W, p, o) => { const out = join2(W, p, o), n = noted(W); n.came[p.id] = n.from[p.id]; return out; };
+const told = {};
+function moves(W, at) {
+  const n = noted(W);
+  for (const o of W.orgs) {
+    const before = n.rank[o.id], m = C.moves(W, o); if (!before) continue;               // no show since we started looking
+    for (const id of o.m) {
+      const p = W.people[id], x = m[id], was = p.of ? before.at[id] : null;
+      if (was != null ? x.by !== was - C.rank(W, p) : !x || x.from == null) { bad('ranking change', `${at} ${o.name} ${p.n} ${JSON.stringify(x)} ${was} ${C.rank(W, p)}`); continue; }
+      if (was != null) { told[x.by > 0 ? 'rose' : x.by ? 'fell' : 'stayed'] = (told[x.by > 0 ? 'rose' : x.by ? 'fell' : 'stayed'] || 0) + 1; continue; }
+      told[x.from] = (told[x.from] || 0) + 1;
+      const old = n.came[id] != null && C.org(W, n.came[id]), want = !old ? null : old === o ? 'back' : old.tier < o.tier ? 'up' : old.tier > o.tier ? 'down' : 'same';
+      if (want && (x.from !== want || x.tier !== old.tier) || (x.from === 'first') !== (p.w + p.l + p.d === p.of)) bad('where a new fighter came from', `${at} ${p.n} ${JSON.stringify(x)} ${want}`);
+    }
+  }
+}
 let files = 0;
 const at0 = W => `world ${W.seed}`;
 const kinds = {}, tally = k => { kinds[k] = (kinds[k] || 0) + 1; };
@@ -143,6 +163,7 @@ function career(W, seed, out) {
     if (why === 'event' && !C.tonight(W).length) bad('stopped for nothing', at);
     night(W, at);
     if (n % 40 === 0) sound(W, at);
+    if (n % 10 === 0) moves(W, at);
     if (n === 60) { transfer(W); files++; }
     if (!p.ret && C.age(W, p) > 30 && r.chance(.004)) C.end(W, 'Enough.');
   }
@@ -181,7 +202,7 @@ function run(i, sum) {
   sum.size.push(C.pack(W).length);
 }
 const blank = () => ({ years: [], drop: [], careers: [], size: [], fights: [], kinds: {}, tiers: [0, [], [], [], [], [], []] });
-if (!isMainThread) { const sum = blank(); if (!workerData) coaches(); for (let i = workerData; i < WORLDS; i += PARTS) run(i, sum); sum.fights = book.all; sum.signed = signed; const off = f => { const q = guesses.filter(f).map(g => g[0]); return [q.length, q.reduce((n, x) => n + x, 0), q.reduce((n, x) => n + Math.abs(x), 0), q.filter(x => Math.abs(x) < .6).length]; }; sum.guess = { young: off(g => g[1] < 21), grown: off(g => g[1] > 25), small: off(g => g[1] < 21 && g[2] < 3), big: off(g => g[1] < 21 && g[2] > 4) }; sum.kinds = kinds; sum.files = files; sum.events = sum0; parentPort.postMessage({ sum, problems }); }
+if (!isMainThread) { const sum = blank(); if (!workerData) coaches(); for (let i = workerData; i < WORLDS; i += PARTS) run(i, sum); sum.fights = book.all; sum.told = told; sum.signed = signed; const off = f => { const q = guesses.filter(f).map(g => g[0]); return [q.length, q.reduce((n, x) => n + x, 0), q.reduce((n, x) => n + Math.abs(x), 0), q.filter(x => Math.abs(x) < .6).length]; }; sum.guess = { young: off(g => g[1] < 21), grown: off(g => g[1] > 25), small: off(g => g[1] < 21 && g[2] < 3), big: off(g => g[1] < 21 && g[2] > 4) }; sum.kinds = kinds; sum.files = files; sum.events = sum0; parentPort.postMessage({ sum, problems }); }
 else {
   const all = blank(); let left = PARTS;
   for (let p = 0; p < PARTS; p++) new Worker(__filename, { workerData: p }).on('error', e => { console.error(e); process.exit(1); }).on('message', m => {
@@ -189,7 +210,7 @@ else {
     for (const k of ['years', 'drop', 'careers', 'size', 'fights']) all[k].push(...m.sum[k]);
     (all.signed = all.signed || []).push(...m.sum.signed); all.guess = all.guess || {}; for (const k in m.sum.guess) all.guess[k] = m.sum.guess[k].map((x, n) => x + ((all.guess[k] || [])[n] || 0));
     for (let t = 1; t <= 6; t++) all.tiers[t].push(...m.sum.tiers[t]);
-    all.files = (all.files || 0) + m.sum.files;
+    all.files = (all.files || 0) + m.sum.files; all.told = all.told || {}; for (const k in m.sum.told) all.told[k] = (all.told[k] || 0) + m.sum.told[k];
     for (const k in m.sum.kinds) all.kinds[k] = (all.kinds[k] || 0) + m.sum.kinds[k];
     (all.events = all.events || []).push(m.sum.events);
     if (--left) return;
@@ -207,6 +228,8 @@ else {
     const part = (a, f) => a.filter(f).length / a.length, fights = all.fights.filter(f => !f.title), safe = s => avg(fights.filter(f => f.safe != null && f.style === s).map(f => f.safe));
     const M = { gap: avg(fights.map(f => f.gap)), contender: part(all.fights.filter(f => f.title), f => f.at <= 5), again: part(fights, f => f.again), clash: part(fights.filter(f => f.hot), f => f.cold), star: safe('Star builder'), deep: safe('Sink or swim') };
     if (M.gap > .2 || M.contender < .85 || M.again > .01 || M.clash > .12 || M.star < M.deep + .04) bad('matchmaking', JSON.stringify(M));
+    for (const k of ['rose', 'fell', 'stayed', 'up', 'down', 'same', 'back', 'first']) if (!all.told[k]) bad('ranking change never seen', k);
+    console.log('Ranking changes:', Object.entries(all.told).map(x => x.join(' ')).join(', '));
     /* signings: every taste gets more of what it looks for than the others do */
     const G = Object.fromEntries(Object.entries(all.guess).map(([k, [n, sum, abs, exact]]) => [k, { lean: sum / n, off: abs / n, exact: exact / n }]));
     if (Math.abs(G.young.lean) > 1 || G.young.off < 3 || G.young.off > 8 || G.young.exact > .2 || G.grown.off > G.young.off * .6 || G.big.off > G.small.off * .85) bad('scouts', JSON.stringify(G));
