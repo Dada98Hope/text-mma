@@ -219,9 +219,15 @@
             return el('tr', {}, el('th', { scope: 'row' }, j.name), ...j.cards.map(c => el('td', { class: side(c[0], c[1]) }, `${c[0]}–${c[1]}`)), el('td', { class: 'sum ' + side(t[0], t[1]) }, `${t[0]}–${t[1]}`));
           })))));
       } else if (judged) kids.push(el('h3', {}, 'Judges'), el('ul', { class: 'votes' }, ...F.judges.map(j => el('li', {}, el('span', {}, j.name), el('b', { class: j.pick ? 'blue' : 'red' }, F.f[j.pick].short)))));
+      const names = () => el('div', { class: 'card-names' }, el('b', { class: 'red' }, F.f[0].short), el('b', { class: 'blue' }, F.f[1].short));
+      /* what it did to them: first after a stoppage, and below the scorecards when it went to the judges */
+      const taken = MMA.versus([['head', 'Head damage'], ['body', 'Body damage'], ['legs', 'Leg damage']].map(([k, label]) => [label, x => Math.round(x.dmg[k]) + '%', x => x.dmg[k]]));
+      taken.update(F.f[0], F.f[1]);
+      const damage = [el('h3', {}, 'Damage taken'), names(), el('div', { class: 'hurts' }, ...F.f.map(x => new MMA.DamageView(x).node)), taken.node];
+      if (judged) kids.push(...damage); else kids.unshift(...damage);
       const rows = MMA.versus(STATS);
       rows.update(F.total(0), F.total(1));
-      kids.push(el('h3', {}, 'Fight stats'), el('div', { class: 'card-names' }, el('b', { class: 'red' }, F.f[0].short), el('b', { class: 'blue' }, F.f[1].short)), rows.node);
+      kids.push(el('h3', {}, 'Fight stats'), names(), rows.node);
       $('result').className = 'result ' + (w ? ['red', 'blue'][w.idx] : 'even');
       $('result').replaceChildren(
         el('header', { class: 'winner' }, el('div', {}, el('p', { class: 'won' }, w ? 'Winner' : 'No winner'), MMA.bigName('h2', w ? w.name : r.method === 'Draw' ? 'Draw' : 'No contest'),

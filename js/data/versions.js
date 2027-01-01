@@ -1,6 +1,9 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.2.1', date: 'January 2027', title: 'The damage report', parts: [
+      ['Fights', ['The result screen now shows what the fight did to both fighters: face, body, injuries, and the damage to head, body and legs.']]
+    ] },
     { v: '1.2.0', date: 'January 2027', title: 'Fight nights', parts: [
       ['Events', [
         'Every organization now puts on full shows, with a main event, a co-main event, a main card and an undercard.',
