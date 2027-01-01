@@ -76,6 +76,19 @@ function moves(W, at) {
     }
   }
 }
+/* The coach on opponents: a guess that stays the same, never the exact numbers, mostly right, and looking changes nothing in the world. */
+const reads = { n: 0, in: 0, odds: [0, 0, 0, 0, 0], real: [0, 0, 0, 0, 0] };
+function opinions(W, at) {
+  const p = C.me(W); if (p.ret) return;
+  const was = C.pack(W), o = C.orgOf(W, p) || W.orgs[0];
+  for (const id of o.m) {
+    const q = W.people[id]; if (q === p) continue;
+    const e = C.read(W, q), v = C.ovr(q); if (JSON.stringify(e) !== JSON.stringify(C.read(W, q))) bad('the coach changes their mind', `${at} ${q.n}`);
+    if (!(e.all[1] - e.all[0] >= 4) || e.pot && (e.pot[1] - e.pot[0] < 4 || e.pot[0] < e.all[0]) || e.chance == null) bad('coach gives it away', `${at} ${q.n} ${JSON.stringify(e)}`);
+    reads.n++; if (v >= e.all[0] - .5 && v <= e.all[1] + .5) reads.in++; reads.odds[e.chance]++; reads.real[e.chance] += MMA.sigmoid(C.edge(p, q));
+  }
+  C.fit(W, o); if (C.pack(W) !== was) bad('looking at somebody changed the world', at);
+}
 let files = 0;
 const at0 = W => `world ${W.seed}`;
 const kinds = {}, tally = k => { kinds[k] = (kinds[k] || 0) + 1; };
@@ -125,6 +138,7 @@ function career(W, seed, out) {
   if (C.known(W, p)) bad('talent known before the first fight', at);
   C.signWith(W, my.deals[0]);
   let life = 100, fights = 0, width = 99;
+  const past = {};
   for (let n = 0; !p.ret; n++) {
     if (n > 3000) { bad('career never ends', at); break; }
     const o = C.orgOf(W, p);
@@ -140,7 +154,11 @@ function career(W, seed, out) {
     if (!my.fight && my.offers.length && r.chance(.85)) { const x = r.pick(my.offers), foe = W.people[x.foe]; if (foe.org !== p.org || foe.ret || foe === p) bad('offer', at); C.accept(W, x); }
     if (my.fight && r.chance(.02)) C.walkOut(W);
     my.gym = [4, 3, 2, 1, 0].find(g => my.cash >= MMA.GYMS[g].fee * 20); my.level = r.pick(['light', 'normal', 'hard']); my.focus = r.int(-1, 7);
-    const s0 = p.s.slice(), w0 = W.week, why = C.advance(W, my.fight ? 60 : 4), G = C.gains(W);
+    const slow = n % 9 > 5, s0 = p.s.slice(), w0 = W.week, why = C.advance(W, slow ? 1 : my.fight ? 60 : 4), G = C.gains(W);
+    if (slow) {                                                                         // a week at a time: one week goes by, and the arrows look back a month
+      past[w0] = s0; const was = G && past[W.week - G.weeks]; tally('single week');
+      if (W.week - w0 > 1 || !p.ret && W.week > w0 && (!G || G.weeks < 1 || G.weeks > 4 || was && G.by.some((x, i) => Math.abs(x - (p.s[i] - was[i])) > .051))) bad('one week of training', `${at} ${W.week - w0} ${JSON.stringify(G)}`);
+    } else
     if (!p.ret && W.week > w0) { if (!G || G.weeks !== W.week - w0 || G.by.some((x, i) => Math.abs(x - (p.s[i] - s0[i])) > .051)) bad('training gains', `${at} ${JSON.stringify(G)}`); else for (const x of G.by) tally(x > 0 ? 'gain' : x < 0 ? 'loss' : 'even'); }
     if (my.cash < 0) bad('money', `${at} ${my.cash}`);
     if (why === 'fight') {
@@ -165,7 +183,8 @@ function career(W, seed, out) {
     if (why === 'event' && !C.tonight(W).length) bad('stopped for nothing', at);
     night(W, at);
     if (n % 40 === 0) sound(W, at);
-    if (n % 10 === 0) moves(W, at);
+    if (n % 10 === 0) { moves(W, at); opinions(W, at); }
+    for (const x of my.offers) { const old = (my.said || []).slice(-12), fresh = !x.says, dice = W.rng.s, s = C.coachOn(W, x); if (!s || s !== C.coachOn(W, x) || W.rng.s !== dice) bad('what the coach says', `${at} ${s}`); if (fresh && old.some(l => s.startsWith(l))) bad('the coach repeats a line', `${at} ${s}`); }
     if (n === 60) { transfer(W); files++; }
     if (!p.ret && C.age(W, p) > 30 && r.chance(.004)) C.end(W, 'Enough.');
   }
@@ -176,7 +195,8 @@ function career(W, seed, out) {
 }
 /* Coaches: right more often than not, never the same line twice, and a new style keeps the person. */
 function coaches() {
-  const r = new MMA.RNG(3), all = [...MMA.VERDICTS.flat(), ...Object.values(MMA.TRAITS).flat(2)];
+  const r = new MMA.RNG(3), all = [...MMA.VERDICTS.flat(), ...Object.values(MMA.TRAITS).flat(2), ...MMA.ODDS.flat(), ...Object.values(MMA.WATCH).flat(), ...Object.values(MMA.HOLES).flat(), ...MMA.NOTAPE, ...Object.values(MMA.AGAIN).flat(), ...MMA.BELT, ...MMA.FIT.flat()];
+  for (const s of MMA.STATS) if (!(MMA.WATCH[s.key] || []).length || !(MMA.HOLES[s.key] || []).length) bad('coach lines', s.key);
   if (all.length < 150 || new Set(all).size !== all.length || all.some(x => x.length > 90)) bad('coach lines', all.length);
   for (const c of MMA.COACHES) {
     const by = [[], [], [], [], []];
@@ -204,7 +224,7 @@ function run(i, sum) {
   sum.size.push(C.pack(W).length);
 }
 const blank = () => ({ years: [], drop: [], careers: [], size: [], fights: [], kinds: {}, tiers: [0, [], [], [], [], [], []] });
-if (!isMainThread) { const sum = blank(); if (!workerData) coaches(); for (let i = workerData; i < WORLDS; i += PARTS) run(i, sum); sum.fights = book.all; sum.told = told; sum.signed = signed; const off = f => { const q = guesses.filter(f).map(g => g[0]); return [q.length, q.reduce((n, x) => n + x, 0), q.reduce((n, x) => n + Math.abs(x), 0), q.filter(x => Math.abs(x) < .6).length]; }; sum.guess = { young: off(g => g[1] < 21), grown: off(g => g[1] > 25), small: off(g => g[1] < 21 && g[2] < 3), big: off(g => g[1] < 21 && g[2] > 4) }; sum.kinds = kinds; sum.files = files; sum.events = sum0; parentPort.postMessage({ sum, problems }); }
+if (!isMainThread) { const sum = blank(); if (!workerData) coaches(); for (let i = workerData; i < WORLDS; i += PARTS) run(i, sum); sum.fights = book.all; sum.told = told; sum.reads = reads; sum.signed = signed; const off = f => { const q = guesses.filter(f).map(g => g[0]); return [q.length, q.reduce((n, x) => n + x, 0), q.reduce((n, x) => n + Math.abs(x), 0), q.filter(x => Math.abs(x) < .6).length]; }; sum.guess = { young: off(g => g[1] < 21), grown: off(g => g[1] > 25), small: off(g => g[1] < 21 && g[2] < 3), big: off(g => g[1] < 21 && g[2] > 4) }; sum.kinds = kinds; sum.files = files; sum.events = sum0; parentPort.postMessage({ sum, problems }); }
 else {
   const all = blank(); let left = PARTS;
   for (let p = 0; p < PARTS; p++) new Worker(__filename, { workerData: p }).on('error', e => { console.error(e); process.exit(1); }).on('message', m => {
@@ -212,7 +232,7 @@ else {
     for (const k of ['years', 'drop', 'careers', 'size', 'fights']) all[k].push(...m.sum[k]);
     (all.signed = all.signed || []).push(...m.sum.signed); all.guess = all.guess || {}; for (const k in m.sum.guess) all.guess[k] = m.sum.guess[k].map((x, n) => x + ((all.guess[k] || [])[n] || 0));
     for (let t = 1; t <= 6; t++) all.tiers[t].push(...m.sum.tiers[t]);
-    all.files = (all.files || 0) + m.sum.files; all.told = all.told || {}; for (const k in m.sum.told) all.told[k] = (all.told[k] || 0) + m.sum.told[k];
+    all.files = (all.files || 0) + m.sum.files; all.told = all.told || {}; all.reads = all.reads || { n: 0, in: 0, odds: [0, 0, 0, 0, 0], real: [0, 0, 0, 0, 0] }; all.reads.n += m.sum.reads.n; all.reads.in += m.sum.reads.in; for (const k of ['odds', 'real']) m.sum.reads[k].forEach((x, i) => { all.reads[k][i] += x; }); for (const k in m.sum.told) all.told[k] = (all.told[k] || 0) + m.sum.told[k];
     for (const k in m.sum.kinds) all.kinds[k] = (all.kinds[k] || 0) + m.sum.kinds[k];
     (all.events = all.events || []).push(m.sum.events);
     if (--left) return;
@@ -232,6 +252,9 @@ else {
     if (M.gap > .2 || M.contender < .85 || M.again > .01 || M.clash > .12 || M.star < M.deep + .04) bad('matchmaking', JSON.stringify(M));
     for (const k of ['rose', 'fell', 'stayed', 'up', 'down', 'same', 'back', 'first']) if (!all.told[k]) bad('ranking change never seen', k);
     console.log('Ranking changes:', Object.entries(all.told).map(x => x.join(' ')).join(', '));
+    const R = all.reads, hit = R.in / R.n, real = R.real.map((x, i) => x / R.odds[i]);
+    if (hit < .75 || hit > .98 || real.some((x, i) => !(x > (i ? real[i - 1] + .05 : 0)))) bad('the coach does not know', `${hit} ${real}`);
+    console.log(`Coaches: ${R.n} looks, right about the overall ${(hit * 100).toFixed(0)}% of the time. Real chance from a long shot to easy: ${real.map(x => (x * 100).toFixed(0) + '%').join(' ')}.`);
     /* signings: every taste gets more of what it looks for than the others do */
     const G = Object.fromEntries(Object.entries(all.guess).map(([k, [n, sum, abs, exact]]) => [k, { lean: sum / n, off: abs / n, exact: exact / n }]));
     if (Math.abs(G.young.lean) > 1 || G.young.off < 3 || G.young.off > 8 || G.young.exact > .2 || G.grown.off > G.young.off * .6 || G.big.off > G.small.off * .85) bad('scouts', JSON.stringify(G));

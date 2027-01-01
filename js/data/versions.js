@@ -1,6 +1,15 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.6.0', date: 'January 2027', title: 'In your corner', parts: [
+      ['Career', [
+        'You no longer see the exact abilities of other fighters. Your coach watches the tape and gives you a rough overall, what somebody is best and weakest at, and how they see your chances.',
+        'The coach from your first day stays with you and has something to say about every offer, every fight and every contract. They can be wrong, and some are wrong more often than others.',
+        'The more fights somebody has had, the better the guess. It gets better again once you have fought them yourself.',
+        'Your own numbers are still exact.',
+        'You can now train one week at a time.'
+      ]]
+    ] },
     { v: '1.5.2', date: 'January 2027', title: 'Week by week', parts: [
       ['Career', [
         'The top of your career shows which week of the year it is, out of 52. Fight offers and your next fight say how many weeks away they are and in which week.',

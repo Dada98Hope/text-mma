@@ -21,7 +21,7 @@
       case 'names': return clamp(1.6 * (C.draw(p) - 45), -40, 60);
       case 'finishers': return p.w < 2 ? 0 : clamp(110 * ((p.ko + p.sb) / p.w - .55), -30, 50);
       case 'home': return MMA.NATIONS[p.c].name === o.nation ? 60 : -12;
-      default: return p.org == null ? 60 : age > 30 ? 30 : p.l >= p.w * .6 ? 15 : -5;
+      default: return !n ? 0 : p.org == null ? 60 : age > 30 ? 30 : p.l >= p.w * .6 ? 15 : -5;
     }
   };
   /* Why an offer came, in their words. Empty when it was nothing special. */

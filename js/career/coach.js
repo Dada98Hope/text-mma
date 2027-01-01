@@ -24,4 +24,51 @@
     }
     return out;
   };
+
+  /* ---------- opponents ---------- */
+  /*
+   * You never see another fighter's numbers. Your coach watches the tape and makes a guess, and the guess is off by as much as the coach is.
+   * The more fights there are to watch, the closer it gets, and closer still if you have been in there with them. These dice never touch the world's own.
+   */
+  const dice = (...a) => new MMA.RNG(a.reduce((h, x) => { h = Math.imul(h ^ x, 0x45d9f3b); return h ^ h >>> 15; }, 0x2c1b3c6d) >>> 0);
+  const between = (v, lo, hi) => MMA.clamp(v, lo, hi);
+  /* Something new, or else one of the lines you have not heard for the longest time. */
+  const pick = (r, list, said) => { const left = list.filter(x => !said.includes(x)); return r.pick(left.length ? left : list.slice().sort((a, b) => said.lastIndexOf(a) - said.lastIndexOf(b)).slice(0, Math.ceil(list.length / 3))); };
+  /* The coach who saw you on the first day stays with you. */
+  const which = W => (W.my && MMA.COACHES[W.my.coach] ? W.my.coach : (W.seed + (W.me || 0) * 3) % MMA.COACHES.length);
+  C.coach = W => MMA.COACHES[which(W)];
+  /* How your last fight against somebody went: 'W', 'L', 'D' or nothing. */
+  C.history = function (W, p) {
+    for (let i = W.fights.length - 1; i >= 0 && W.me != null; i--) { const f = W.fights[i]; if (f[1] === W.me && f[2] === p.id || f[2] === W.me && f[1] === p.id) return f[3] === 2 ? 'D' : f[1 + f[3]] === W.me ? 'W' : 'L'; }
+    return '';
+  };
+  /*
+   * The guess: { all: [from, to] overall, pot: [from, to] or nothing for people past 27, best and weak: numbers of stats, chance: 0 a long shot to 4 easy,
+   * or nothing without a fighter of your own, tape: fights there are to watch }.
+   */
+  C.read = function (W, p) {
+    const coach = C.coach(W), me = C.me(W), r = dice(W.seed, p.id, which(W)), tape = p.w + p.l + p.d, g = () => between(r.gauss(0, 1), -2, 2);
+    const off = coach.off * .34 * between(1.3 - tape * .05, .6, 1.3) * (C.history(W, p) ? .6 : 1), all = g() * off, s = (p.s || p.pk).map(x => x + all + g() * off * 1.1), mid = AVG(s), half = between(Math.round(off * 1.3) + 1, 2, 7);
+    const top = p.pot + g() * off * 1.4, wide = half + 2, out = { all: [Math.round(mid) - half, Math.round(mid) + half].map(x => between(x, 1, 99)), pot: null, best: s.indexOf(Math.max(...s)), weak: s.indexOf(Math.min(...s)), chance: null, tape };
+    if (!p.ret && C.age(W, p) < 28) { const lo = Math.min(92, Math.max(out.all[0] + 2, Math.round(top) - wide)); out.pot = [lo, between(Math.round(top) + wide, lo + 4, 99)]; }
+    if (me && me.s && !me.ret && !p.ret && p !== me) { const c = MMA.sigmoid(C.edge(me, { s }) * (coach.flat || 1) + coach.lean * .05); out.chance = c < .22 ? 0 : c < .42 ? 1 : c <= .58 ? 2 : c <= .78 ? 3 : 4; }
+    return out;
+  };
+  /* What the coach says about an offer or a booked fight. Said once and remembered, and nobody repeats themselves for a long time. */
+  C.coachOn = function (W, x) {
+    if (x.says) return x.says;
+    const my = W.my, p = W.people[x.foe], q = C.read(W, p), met = C.history(W, p), r = dice(W.seed, p.id, x.week, C.me(W).w + C.me(W).l), said = my.said || [], out = [pick(r, MMA.ODDS[q.chance], said)];
+    const danger = MMA.WATCH[KEYS[q.best]], hole = MMA.HOLES[KEYS[q.weak]];
+    out.push(pick(r, x.title && r.chance(.4) ? MMA.BELT : met && r.chance(.6) ? MMA.AGAIN[met] : q.tape < 3 && r.chance(.6) ? MMA.NOTAPE : r.chance([.8, .65, .5, .35, .2][q.chance]) ? danger : hole, said));
+    my.said = said.concat(out).slice(-40);
+    return (x.says = out.join(' '));
+  };
+  /* What the coach thinks of an organization for you. n keeps several offers at once from sounding the same. */
+  C.fit = function (W, o, n = 0) {
+    const coach = C.coach(W), r = dice(W.seed, o.id, which(W)), gap = C.ovr(C.me(W)) - AVG(o.m.map(id => C.ovr(W.people[id]))) + between(r.gauss(0, 1), -2, 2) * coach.off * .15 + coach.lean * .2;
+    const list = MMA.FIT[gap < -9 ? 0 : gap < -3.5 ? 1 : gap <= 2.5 ? 2 : gap <= 8 ? 3 : 4];
+    return list[(W.week + n) % list.length];
+  };
+  /* What everybody may know about somebody before a fight. The emblem shows the style, and your own shows you. */
+  C.card = (W, p) => ({ rec: C.record(p), fin: p.ko + p.sb, age: Math.floor(C.age(W, p)), style: MMA.BACKGROUNDS[p.bg].name, from: MMA.NATIONS[p.c].name, mine: p.id === W.me });
 })(globalThis.MMA = globalThis.MMA || {});

@@ -173,7 +173,11 @@
       this.cardKey = key;
       const box = $('card'), names = () => el('div', { class: 'card-names' }, el('b', { class: 'red' }, F.f[0].short), el('b', { class: 'blue' }, F.f[1].short));
       box.hidden = !key;
-      if (key === 'tape') {
+      if (key === 'tape' && F.tape) {                                    // a career: only what everybody knows, and what your coach told you
+        const rows = MMA.versus([['Record', 'rec'], ['Finishes', 'fin'], ['Age', 'age'], ['Style', 'style'], ['From', 'from']].map(([label, k]) => [label, x => x[k], () => 0]));
+        rows.update(...F.tape);
+        box.replaceChildren(...(F.billing ? [el('p', { class: 'billing' }, F.billing)] : []), el('h2', {}, 'Tale of the tape'), rows.node, ...(F.word ? [el('div', { class: 'coach' }, el('q', {}, F.word.says), el('p', {}, el('b', {}, F.word.by)))] : []));
+      } else if (key === 'tape') {
         const main = F.f.map(x => Object.fromEntries(MMA.STATS.map(s => [s.key, Math.round(x.level(s.key))])));
         const rows = MMA.versus(MMA.STATS.map(s => [s.label, m => m[s.key], m => m[s.key]]));
         rows.update(...main);
@@ -209,7 +213,7 @@
     showResult() {
       this.shown = true;
       const F = this.fight, r = F.result, w = r.winner == null ? null : F.f[r.winner], judged = r.method === 'Decision' || r.method === 'Draw', whole = F.rules.scoring === 'whole';
-      const up = s => s.replace(/^./, c => c.toUpperCase()), main = w && Object.fromEntries(MMA.STATS.map(s => [s.key, Math.round(w.level(s.key))]));
+      const up = s => s.replace(/^./, c => c.toUpperCase()), known = w && (!F.tape || F.tape[w.idx].mine), main = w && (known ? Object.fromEntries(MMA.STATS.map(s => [s.key, Math.round(w.level(s.key))])) : w.bg.typical);
       const kids = [], played = F.judges[0].cards.length;
       if (played && !whole) {
         kids.push(el('h3', {}, judged ? 'Scorecards' : 'Scorecards at the stoppage'), el('div', { class: 'table-wrap' }, el('table', { class: 'cards' },
@@ -231,7 +235,7 @@
       $('result').className = 'result ' + (w ? ['red', 'blue'][w.idx] : 'even');
       $('result').replaceChildren(
         el('header', { class: 'winner' }, el('div', {}, el('p', { class: 'won' }, w ? 'Winner' : 'No winner'), MMA.bigName('h2', w ? w.name : r.method === 'Draw' ? 'Draw' : 'No contest', w ? F.ranks[w.idx] : ''),
-          el('p', { class: 'how' }, judged ? up(r.detail) : r.method === 'Submission' ? up(r.detail) : `${r.method}, ${r.detail}`), el('p', { class: 'when' }, judged ? `After ${F.rounds.length} round${F.rounds.length > 1 ? 's' : ''}` : `Round ${r.round}, ${MMA.fmt(r.time)}`)), w ? MMA.crest(main, { number: true }) : null),
+          el('p', { class: 'how' }, judged ? up(r.detail) : r.method === 'Submission' ? up(r.detail) : `${r.method}, ${r.detail}`), el('p', { class: 'when' }, judged ? `After ${F.rounds.length} round${F.rounds.length > 1 ? 's' : ''}` : `Round ${r.round}, ${MMA.fmt(r.time)}`)), w ? MMA.crest(main, { number: known }) : null),
         el('div', { class: 'report' }, ...kids),
         el('footer', { class: 'result-bar' }, el('button', { type: 'button', class: 'cta', onclick: () => this.onAction('rematch') }, F.career ? 'Continue' : 'Rematch'),
           el('button', { type: 'button', class: 'plain', onclick: () => this.showFight() }, 'Look back'), F.career ? null : el('button', { type: 'button', class: 'plain', onclick: () => this.onAction('leave') }, 'New matchup')));

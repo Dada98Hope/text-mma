@@ -30,7 +30,8 @@
     const p = W.me == null ? null : W.people[W.me], my = W.my;
     if (!p || !my || !num(W.week) || !num(W.start) || !num(W.dice) || ![W.orgs, W.gone, W.free, W.fights, W.ends, W.news, W.hall, W.years].every(list) || !W.orgs.length) return false;
     if (![my.cash, my.earned, my.gym].every(num) || ![my.offers, my.deals, my.hurt].every(list) || !my.wear || !MMA.GYMS[my.gym]) return false;
-    if (my.from && !(num(my.from.week) && list(my.from.s) && my.from.s.length === 8 && my.from.s.every(num))) return false;
+    if ((my.said && !(list(my.said) && my.said.every(str))) || [...my.offers, my.fight].some(x => x && x.says != null && !str(x.says))) return false;
+    if (my.trail && !list(my.trail) || [my.from, ...(my.trail || [])].some(x => x && !(num(x.week) && list(x.s) && x.s.length === 8 && x.s.every(num)))) return false;
     for (const id in W.people) { const x = W.people[id]; if (x.id !== +id || !str(x.n) || (!x.x && (!MMA.BACKGROUNDS[x.bg] || ![x.w, x.l, x.d, x.elo, x.lon, x.b].every(num) || (!x.ret && !(list(x.s) && x.s.length === 8 && x.s.every(num) && list(x.t) && x.t.length === 8))))) return false; }
     if (!W.orgs.every(o => str(o.name) && MMA.TIERS[o.tier] && list(o.m) && o.m.every(id => W.people[id] && W.people[id].org === o.id) && (o.champ == null || o.m.includes(o.champ)) && num(o.next) && list(o.past) && (!o.seen || list(o.seen.list)) && (!o.card || (num(o.card.week) && list(o.card.list) && o.card.list.every(x => W.people[x.a] && W.people[x.b]))))) return false;
     if (p.org != null && !C.orgOf(W, p)) return false;

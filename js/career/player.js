@@ -1,6 +1,6 @@
 /*
  * Career mode: your fighter. Training, offers, contracts, injuries and money.
- * W.my = { focus, level, gym, cash, earned, offers, deals, fight (the one booked), hurt (injuries healing), wear (sub-stats lost for good), last (how the latest fight went), from (the week and your stats when time last moved on), log }
+ * W.my = { focus, level, gym, coach (number in MMA.COACHES), said (their latest lines), cash, earned, offers, deals, fight (the one booked), hurt (injuries healing), wear (sub-stats lost for good), last (how the latest fight went), from (the week and your stats when time last moved on), trail (the same for each of the last four weeks), log }
  * The fight itself is the full engine. fightConfig() sets it up and settle() writes down what it did to you.
  */
 (function (MMA) {
@@ -13,10 +13,10 @@
     const t = C.shape(r, bg), pot = clamp(r.gauss(C.TALENT.mid, C.TALENT.wide), 52, 97), level = clamp(r.gauss(42, 2.4), 36, 48);
     return { bg, t, pot, level, s: t.map(x => clamp(level + x * .8, 5, 95)) };
   };
-  C.begin = function (W, { n, c, from }) {
+  C.begin = function (W, { n, c, from, coach }) {
     const p = C.birth(W, { n, c, bg: from.bg, age: 18, t: from.t, pot: from.pot, level: from.level });
     p.you = 1; p.work = 1.05; p.lon = 100; W.me = p.id; W.used.add(n);
-    W.my = { focus: -1, level: 'normal', gym: 0, cash: 1000, earned: 0, offers: [], deals: [], fight: null, hurt: [], wear: {}, last: null, since: W.week, line: [] };
+    W.my = { focus: -1, level: 'normal', gym: 0, cash: 1000, earned: 0, offers: [], deals: [], fight: null, hurt: [], wear: {}, last: null, since: W.week, line: [] }; if (coach != null) W.my.coach = coach;
     W.my.deals = W.orgs.filter(o => o.tier === 1).map(o => ({ org: o.id, pay: o.pay, until: W.week + 999 }));
     C.news(W, `${n} turns professional at 18.`, 9);
     return p;
@@ -57,9 +57,10 @@
   C.advance = function (W, most = 4) {
     const my = W.my, p = C.me(W);
     if (p.ret) { for (let n = 0; n < most; n++) { C.tick(W); if (C.tonight(W).length) return 'event'; } return 'time'; }
-    if (most > 0 && !(my.fight && my.fight.week <= W.week)) my.from = { week: W.week, s: p.s.slice() };
+    if (most > 0 && !(my.fight && my.fight.week <= W.week)) { const now = { week: W.week, s: p.s.slice() }; my.from = most === 1 ? [...(my.trail || []), now].slice(-4)[0] : now; }   // a week at a time, look back a month
     for (let n = 0; n < most; n++) {
       if (my.fight && my.fight.week <= W.week) return 'fight';
+      my.trail = [...(my.trail || []), { week: W.week, s: p.s.slice() }].slice(-4);
       C.tick(W);
       if (p.lon <= 0 || C.age(W, p) >= 46) { C.end(W, p.lon <= 0 ? 'Your body has nothing left to give.' : 'Nobody will license you to fight at 46.'); return 'end'; }
       const had = my.offers.length + my.deals.length, why = week(W);
@@ -120,7 +121,7 @@
   };
   C.accept = function (W, x) {
     const p = C.me(W), foe = W.people[x.foe], o = C.orgOf(W, p);
-    W.my.fight = { foe: foe.id, org: o.id, week: x.week, title: x.title, pay: x.pay, ev: o.ev + (x.week > o.next ? 1 : 0), seed: W.rng.int(1, 2 ** 31), red: o.champ === p.id || (o.champ !== foe.id && C.rank(W, p) < C.rank(W, foe)) };
+    W.my.fight = { foe: foe.id, org: o.id, week: x.week, title: x.title, pay: x.pay, ev: o.ev + (x.week > o.next ? 1 : 0), seed: W.rng.int(1, 2 ** 31), says: C.coachOn(W, x), red: o.champ === p.id || (o.champ !== foe.id && C.rank(W, p) < C.rank(W, foe)) };
     foe.bk = 1; p.bk = 1; W.my.offers = [];
     C.addMine(W);
     if (o.tier >= 3 || x.title) C.news(W, `${p.n} will fight ${foe.n}${x.title ? ` for the ${o.name} title` : ''} in ${C.date(W, x.week)}.`, 8);
@@ -166,7 +167,7 @@
   };
   C.fightConfig = function (W) {
     const b = W.my.fight, p = C.me(W), foe = W.people[b.foe], o = C.org(W, b.org), make = x => ({ name: x.n, background: x.bg, stats: C.stats(x), subs: C.stanceSubs(W, x), carry: x === p ? C.hurtNow(W).filter(h => h.kind !== 'rest').map(h => ({ kind: h.kind, side: h.side, part: h.part, sev: 1 })) : [] });
-    return { fighters: b.red ? [make(p), make(foe)] : [make(foe), make(p)], rules: C.rules(o, b.title), seed: b.seed, career: true, billing: C.billing(o, C.myBout(W), b), ranks: (b.red ? [p, foe] : [foe, p]).map(x => C.rankTag(W, x)) };
+    return { fighters: b.red ? [make(p), make(foe)] : [make(foe), make(p)], rules: C.rules(o, b.title), seed: b.seed, career: true, billing: C.billing(o, C.myBout(W), b), ranks: (b.red ? [p, foe] : [foe, p]).map(x => C.rankTag(W, x)), tape: (b.red ? [p, foe] : [foe, p]).map(x => C.card(W, x)), word: { by: C.coach(W).name, says: C.coachOn(W, b) } };
   };
   /* Your place on the card, once it is announced. */
   C.myBout = W => { const b = W.my.fight, o = b && C.org(W, b.org); return o && o.card && o.card.week === b.week ? o.card.list.find(x => x.a === W.me || x.b === W.me) || null : null; };

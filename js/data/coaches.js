@@ -143,4 +143,112 @@
     cardio: [['Still bouncing after everybody else sat down.', 'The lungs are excellent.', 'The last round looked like the first.', 'I got tired just watching.'],
       ['Tired after the warm-up.', 'Good for two minutes. Rounds are longer than that.', 'Breathing like an old bus by the end.']]
   };
+
+  /* ---------- what your coach says about an opponent ---------- */
+  MMA.CHANCES = ['A long shot', 'A hard fight', 'Could go either way', 'You should win', 'You should win easily'];
+  /* About the fight, from a long shot to an easy one. */
+  MMA.ODDS = [
+    [
+      'I will be honest. I do not love this one.',
+      'On paper we lose. Good thing nobody fights on paper.',
+      'If you want it, I am there. But it is a mountain.',
+      'We would need a perfect night, and a little luck.',
+      'This one is a level above us right now.',
+      'I would rather see you take this in a year.',
+      'You have a puncher’s chance. That is the chance you have.',
+      'I watched the tape twice. The second time was worse.',
+      'There is a way to win this. It is a narrow way.',
+      'They are not calling because they think you will win.',
+      'Nobody will blame you for saying no. Not even me.',
+      'Win this and everybody knows your name. It is a big if.'
+    ], [
+      'This is a hard one. Not impossible. Hard.',
+      'We are the underdog here, and we have to fight like it.',
+      'You can win this, but not on a bad day.',
+      'A little better than you, I think. A little.',
+      'We have to drag this one into our kind of fight.',
+      'I would want a full camp for this one. No shortcuts.',
+      'If it turns into a brawl, I get nervous.',
+      'They will be the favorite, and I cannot argue.',
+      'It is a risk. The good fights usually are.',
+      'You will have to be smarter. I know you can be.',
+      'Three hard rounds. We need two of them.',
+      'I have seen you beat better in the gym. In the gym.'
+    ], [
+      'Flip a coin. Then train like it landed wrong.',
+      'This is about as even as it gets.',
+      'Whoever has the better night wins. Simple as that.',
+      'I can see you winning. I can see the other thing too.',
+      'Good fight for both of you. That is what worries me.',
+      'Ask me ten times and I will say yes five times.',
+      'Nobody knows who wins this. Me included.',
+      'The one who makes the first mistake loses.',
+      'I like it. I will not sleep, but I like it.',
+      'Fifty-fifty. The camp decides this one.',
+      'I would pay to watch this. I would not bet on it.',
+      'You two could fight five times and never agree.'
+    ], [
+      'We win this if we do our job.',
+      'I like this fight for you.',
+      'You are better. Now go and show it.',
+      'Stay serious and this one is yours.',
+      'I see more ways for you to win than to lose.',
+      'Take it. This is a good one for us.',
+      'You have the tools for this. Use all of them.',
+      'I would be disappointed if we lost this one.',
+      'Good matchup. Do not get cute in there.',
+      'They are tough, but you have a bit more of everything.',
+      'We are the favorite. That only matters until the bell.',
+      'Fight your fight and I can already see your hand go up.'
+    ], [
+      'If we lose this, I am selling the gym.',
+      'You should win this one. Please do not make me sweat.',
+      'The hardest part will be staying awake at the weigh-in.',
+      'I do not see how we lose. That is when I get careful.',
+      'You are on another level. Be kind, be quick.',
+      'Easy money. I never said that out loud.',
+      'You would have to beat yourself in this one.',
+      'I would use this fight to try something new.',
+      'My mother would pick you, and she hates this sport.',
+      'A win for the record. Get in, get out, no damage.',
+      'I checked the tape for a trap. There is no trap.',
+      'This should be over before my coffee is cold.'
+    ]
+  ];
+  /* What to be afraid of. */
+  MMA.WATCH = {
+    strike: ['Do not stand in front of those hands.', 'The striking is the real thing. Keep moving.', 'Trading punches is exactly what they want.', 'One clean shot from this one changes everything.'],
+    clinch: ['Do not get tied up. That is where it gets ugly.', 'Dangerous up close. Break and circle out.', 'Those knees in the clinch are no joke.', 'If they grab you, I want you gone in two seconds.'],
+    grapple: ['The takedowns are coming. Every round.', 'You will be defending shots all night.', 'Keep your hips back. This one shoots from anywhere.', 'Do not get backed up, or you will be on the floor.'],
+    ground: ['If you go down, get up. Do not wait there.', 'On the mat this one is a different animal.', 'Heavy on top. I do not want you under there.', 'The floor is their house. Stay out of it.'],
+    sub: ['Hide your neck. I mean it.', 'Nothing lazy on the mat, or you go home with a sore arm.', 'This one needs one second to finish a choke.', 'Even when you are winning on the ground, be careful.'],
+    iq: ['This one is clever. Do not do the same thing twice.', 'They will have a plan. So will we.', 'Watch the feints. They want you to bite.', 'Reads people well. Show different looks.'],
+    chin: ['Do not count on a knockout. That head is made of wood.', 'You can hit this one all night. Win the rounds instead.', 'They walk through punches. Do not fall in love with one shot.', 'I have not seen anything really hurt them.'],
+    cardio: ['They do not get tired. So we do not get tired.', 'The last round is their best round. Be ready.', 'They will push the pace until you break. Do not break.', 'Bank the early rounds. It only gets harder.']
+  };
+  /* Where to look for the win. */
+  MMA.HOLES = {
+    strike: ['Keep it standing. The hands are not good.', 'On the feet you will look like a genius.', 'They do not want to box you. So box.', 'Every exchange on the feet is ours.'],
+    clinch: ['Get hold of them. They hate it in the clinch.', 'Lean on them at the fence. Nothing comes back.', 'Up close there is nothing to be afraid of.', 'Tie them up and watch the face change.'],
+    grapple: ['Shoot. The takedown defense is not there.', 'You can put this one down whenever you like.', 'The wrestling is thin. Make it a wrestling match.', 'One good shot and they are on their back.'],
+    ground: ['Get it to the floor. They are lost down there.', 'On the bottom they just hold on. Make them pay.', 'The ground game is beginner stuff.', 'Top position, and it is our fight.'],
+    sub: ['Look for the choke. They give it away.', 'The submission defense is a rumor.', 'If you see the neck, take the neck.', 'Nothing on the mat is a threat to you. Play there.'],
+    iq: ['They fall for everything. Feint first.', 'There is no plan B over there. Break plan A.', 'They make the same mistake in every fight I watched.', 'Be patient. They will do something silly.'],
+    chin: ['Touch that chin and we go home early.', 'They do not take a punch well. Just saying.', 'Hit them clean once and see what happens.', 'I have seen that one wobble from a jab.'],
+    cardio: ['They fade. Make it long and make it hard.', 'After one round they breathe through their ears.', 'Push the pace. The tank is small.', 'Survive the start, and the end belongs to us.']
+  };
+  /* Nobody has seen much of this one. */
+  MMA.NOTAPE = ['I could not find much tape, so take that with salt.', 'Hardly any fights to watch. I am half guessing.', 'I asked around. Nobody knows much.', 'New face. I do not like new faces.', 'Two minutes of video, filmed on a phone. That is all I have.', 'Ask me again after the first round.'];
+  /* You have met before. */
+  MMA.AGAIN = { W: ['We beat them once. They will remember.', 'You know how to win this. You already did.', 'They will have changed something since last time.', 'Same plan as last time, only cleaner.'], L: ['We owe them one.', 'You are not the same fighter who lost to them.', 'We know what went wrong last time. We fix it.', 'I watched our loss again. We gave it away.'], D: ['Last time nobody won. Somebody should.', 'We have unfinished business here.'] };
+  /* With a belt on the line. */
+  MMA.BELT = ['And there is a belt. I will iron a shirt.', 'This is what the early mornings were for.', 'Title fights are different. Breathe.', 'Five minutes at a time. Do not look at the belt.', 'Championship night. Fight the person, not the occasion.', 'I have waited a long time to walk out for one of these.'];
+  /* How you would fit in at an organization, from in over your head to the best one there. */
+  MMA.FIT = [
+    ['They are all better than you right now. All of them.', 'Too early, if you ask me. You would be the smallest fish.', 'You would learn a lot. Mostly by losing.', 'I would wait. They will still be there next year.', 'Good money. Bad idea.'],
+    ['You would have to grow fast there.', 'Most of them are a bit ahead of you.', 'A hard room. You start near the bottom.', 'We can do it, but not with the camp we had last time.', 'You would be the underdog for a while.'],
+    ['You would fit right in.', 'About your level. Every fight would be a fight.', 'You belong there. Nothing more, nothing less.', 'No easy nights there, and no impossible ones.', 'I have no complaints about this one.'],
+    ['You would beat most of them.', 'Good place for you. You would win more than you lose.', 'You are better than the average there.', 'You could be fighting for the belt before long.', 'I like our chances there.'],
+    ['You would be the best one in the building.', 'You are too good for them, honestly.', 'Nobody there should worry you much.', 'You would win there. I am not sure you would learn.', 'The belt there has your name on it already.']
+  ];
 })(globalThis.MMA = globalThis.MMA || {});

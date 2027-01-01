@@ -76,7 +76,7 @@
   /* The same two people on the same night always give the same fight, so closing the page halfway changes nothing. */
   C.watchConfig = function (W, o, x) {
     const make = p => ({ name: p.n, background: p.bg, stats: C.stats(p), subs: C.stanceSubs(W, p), carry: [] }), seed = ((W.seed * 31 + o.id) * 131 + o.card.no * 7919 + x.a * 65537 + x.b * 257) % 2147483647;
-    return { fighters: [make(W.people[x.a]), make(W.people[x.b])], rules: C.rules(o, !!x.title), seed: Math.abs(Math.round(seed)) + 1, career: true, billing: C.billing(o, x), ranks: [x.a, x.b].map(id => C.rankTag(W, W.people[id])) };
+    return { fighters: [make(W.people[x.a]), make(W.people[x.b])], rules: C.rules(o, !!x.title), seed: Math.abs(Math.round(seed)) + 1, career: true, billing: C.billing(o, x), ranks: [x.a, x.b].map(id => C.rankTag(W, W.people[id])), tape: [x.a, x.b].map(id => C.card(W, W.people[id])) };
   };
   C.billing = (o, x, b = {}) => `${o.name} ${x ? `${o.card.no}, ${C.slot(o.card, x).toLowerCase()}` : b.ev}${(x || b).title ? ', for the title' : ''}`;
   /* A finished fight from the engine, in the words the record books use. */
