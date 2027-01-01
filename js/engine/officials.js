@@ -11,7 +11,7 @@
       if (!this.warned && this.idle > limit * .55) {
         this.warned = true;
         this.say('ref', P.phase === 'clinch' ? '{ref}: “Work! Improve or I split you up.”' : '{ref}: “I need to see some work, gentle warning.”'.replace(', gentle warning', ''));
-        if (r.chance(.35)) this.say('crowd', 'Boos start to ripple through the building.');
+        if (r.chance(.35)) { this.say('crowd', this.house.line('bored')); this.house.react('boo', .45); this.house.calm = 0; }
       } else if (this.idle > limit) {
         const top = this.f[this.pos.top];
         if (this.rules.soccerKicks && this.rules.scoring === 'whole' && this.rules.patience === 'quick' && r.chance(.3)) {
@@ -147,6 +147,7 @@
       this.after(32, () => {
         this.result = result;
         this.say('big', winner == null ? `This fight is a ${detail}!` : `Your winner by ${detail}: {a}!`, winner == null ? null : this.f[winner]);
+        this.house.verdict(winner);
       });
       this.after(35, () => { this.phase = 'done'; });
     }

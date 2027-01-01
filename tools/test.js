@@ -22,7 +22,10 @@ function stage() {
   require('vm').runInThisContext(require('fs').readFileSync(require('path').join(__dirname, '../js/ui/momentum.js'), 'utf8'));
   /* No speakers here: write down what would be heard, and check that every sound asked for exists. */
   const made = new Set([...require('fs').readFileSync(require('path').join(__dirname, '../js/ui/sound.js'), 'utf8').matchAll(/^ {4}(\w+)\(v/gm)].map(m => m[1]));
-  MMA.Sound = { heard: {}, play(name, o = {}) { if (!made.has(name) || !(o.power == null || o.power >= 0 && o.power <= 1) || !(Math.abs(o.pan || 0) <= 1.01)) bad('odd sound', name + JSON.stringify(o)); this.heard[name] = (this.heard[name] || 0) + 1; }, strike(s, q) { this.hits = (this.hits || 0) + 1; } };
+  const kinds = ['cheer', 'roar', 'gasp', 'groan', 'boo', 'clap', 'chant'], src = require('fs').readFileSync(require('path').join(__dirname, '../js/ui/crowd.js'), 'utf8');
+  if (!src.includes(`KINDS: ['${kinds.join("', '")}']`)) bad('crowd sounds changed', 'update this list');
+  MMA.Sound = { heard: {}, play(name, o = {}) { if (!made.has(name) || !(o.power == null || o.power >= 0 && o.power <= 1) || !(Math.abs(o.pan || 0) <= 1.01)) bad('odd sound', name + JSON.stringify(o)); this.heard[name] = (this.heard[name] || 0) + 1; }, strike(s, q) { this.hits = (this.hits || 0) + 1; },
+    people: {}, crowd(what, power, by) { if (!kinds.includes(what) || !(power >= 0 && power <= 1) || (by !== 0 && by !== 1)) bad('odd crowd sound', `${what} ${power} ${by}`); this.people[what] = (this.people[what] || 0) + 1; }, bed(n) { if (n != null && !(n >= 0 && n <= 1)) bad('odd crowd sound', n); } };
 }
 function arena(part) {                                   // 24 fights, shared between the cores
   let smears = 0, pools = 0;
@@ -63,6 +66,22 @@ function arena(part) {                                   // 24 fights, shared be
   for (const [q, name] of [[{ type: 'reach' }, 'reach'], [{ type: 'sub', name: 'x', kind: 'choke' }, 'choke'], [{ type: 'sub', name: 'x', kind: 'crank' }, 'choke'], [{ type: 'sub', name: 'x', kind: 'joint' }, 'joint'], [{ type: 'squeeze', kind: 'choke', tight: 120 }, 'squeeze'],
     [{ type: 'squeeze', kind: 'joint', tight: -5 }, 'creak'], [{ type: 'free' }, 'slip'], [{ type: 'tap', how: 'snap' }, 'snap'], [{ type: 'tap', how: 'sleep' }, 'limp']]) { const was = MMA.Sound.heard[name] || 0; v.apply({ by: 0, ...q }, false); if (MMA.Sound.heard[name] !== was + 1) bad('wrong sound', JSON.stringify(q)); }
   return [smears, pools];
+}
+/* The crowd only watches: any crowd, or the usual one, and the fight is the same. Favorites get cheered, full arenas are no quieter than small halls, and no line is left with a gap in it. */
+function crowds(part) {
+  const seen = {}, told = x => JSON.stringify([x.result, x.f.map(y => [y.stamina, y.dmg, y.hurt]), x.events.filter(e => e.kind !== 'crowd').map(e => [e.kind, e.side, e.text, e.clock])]);
+  for (let i = part; i < 90; i += PARTS) {
+    const cfg = { fighters: [0, 1].map(k => ({ name: 'Test F' + k, background: bgs[(i * (k ? 3 : 1) + k) % bgs.length], stats: MMA.BACKGROUNDS[bgs[(i * (k ? 3 : 1) + k) % bgs.length]].typical })), rules: rules[i % 5], seed: i * 13 + 1 }, was = {};
+    const fights = [null, { hall: 'X', sold: 90, cap: 400, hype: 5, love: [.1, .9] }, { hall: 'X', sold: 3000, cap: 3000, hype: 60, love: [.9, .2] }, { hall: 'X', sold: 55000, cap: 55000, hype: 100, love: [.5, .5] }].map((crowd, n) => {
+      const f = new MMA.Fight({ ...cfg, crowd }); f.onCue = q => { if (q.type === 'crowd') { seen[q.what] = (seen[q.what] || 0) + 1; if (!(q.power >= 0 && q.power <= 1)) bad('crowd power', q.power); } };
+      while (f.phase !== 'done') { f.advance(n ? 3 : .5); const a = f.house.level; if (!(a >= 0 && a <= 1) || a !== f.house.level) bad('crowd level', a); }
+      for (const e of f.events) if (e.kind === 'crowd' && /undefined|\{[a-z]\}|\{null|NaN/.test(e.text)) bad('crowd line with a gap', e.text);
+      if (f.events.filter(e => e.kind === 'crowd').length > 10 + f.T / 60 * 1.2) bad('the crowd talks too much', `${f.events.length} lines in ${Math.round(f.T / 60)} minutes`);
+      return f;
+    });
+    if (new Set(fights.map(told)).size > 1) bad('the crowd changes the fight', i);
+  }
+  return seen;
 }
 /* Injuries, checked at the end of every fight: real numbers, real sides, and nothing that heals or hurts for no reason. */
 function injuries(f, i) {
@@ -168,10 +187,10 @@ function run(i) {                                      // each fight has its own
 }
 if (!isMainThread) {
   for (let i = workerData; i < FIGHTS; i += PARTS) run(i);
-  stage(); const blood = arena(workerData);
-  parentPort.postMessage({ fights, blood, problems, seen: [seenPos, seenMove, seenTd, seenSub, seenStrike, seenPlan] });
+  stage(); const blood = arena(workerData), people = crowds(workerData);
+  parentPort.postMessage({ fights, blood, people, problems, seen: [seenPos, seenMove, seenTd, seenSub, seenStrike, seenPlan] });
 } else {
-  let left = PARTS, smears = 0, pools = 0;                                     // the cores start on the fights while this one does the rest
+  const heard = {}; let left = PARTS, smears = 0, pools = 0;                                     // the cores start on the fights while this one does the rest
   for (let p = 0; p < PARTS; p++) {
     const w = new Worker(__filename, { workerData: p });
     w.on('error', e => { console.error(e); process.exit(1); });
@@ -179,8 +198,10 @@ if (!isMainThread) {
       fights += m.fights;
       for (const k in m.problems) (problems[k] = problems[k] || []).push(...m.problems[k]);
       [seenPos, seenMove, seenTd, seenSub, seenStrike, seenPlan].forEach((s, n) => m.seen[n].forEach(x => s.add(x)));
+      for (const k in m.people) heard[k] = (heard[k] || 0) + m.people[k];
       smears += m.blood[0]; pools += m.blood[1];
       if (--left) return;
+      for (const k of ['cheer', 'roar', 'gasp', 'groan', 'boo', 'clap', 'chant']) if (!heard[k]) bad('the crowd never does this', k);
       if (!smears || !pools) bad('blood does not pool or smear', `${smears} smears, ${pools} pools`);
       report();
     });

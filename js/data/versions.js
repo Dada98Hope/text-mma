@@ -1,6 +1,14 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.12.0', date: 'January 2027', title: 'Make some noise', parts: [
+      ['Fights', ['Every fight has a crowd you can hear. It talks when things are slow, gets louder as the fight heats up, gasps at hard shots and roars when somebody goes down.',
+        'More people make more noise. In a small hall you hear single voices, and a full arena is one wall of sound with a long echo.',
+        'The crowd gets bored and boos, applauds a good round, chants names, and lets the judges know what it thinks of a decision.',
+        'In the live view empty seats stay empty, and a loud crowd jumps up and down.',
+        'The pause menu can turn the crowd noise off and leave the other sounds on.']],
+      ['Career', ['The crowd picks a side. It loves fighters from its own country and big names, and trash talkers get booed.']]
+    ] },
     { v: '1.11.0', date: 'January 2027', title: 'Sold out', parts: [
       ['Career', ['Every fight has hype, and you can see where it comes from: big names, titles, streaks, bad blood, the home crowd. All the fights on a card together make the Event Hype.',
         'Organizations book real halls, from a social club with 250 seats to a football stadium. Event Hype decides which one they choose and how many seats they sell.',

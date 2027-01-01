@@ -77,6 +77,8 @@ The career is saved in the browser's database (`js/ui/store.js`) after every ste
 
 `js/ui/sound.js` makes the sounds of a fight out of noise and falling tones, so there are no audio files. The force of a strike in the engine sets how loud, low and long it sounds, and the live view plays it when the strike arrives.
 
+The crowd has two parts. `js/engine/crowd.js` decides how excited, bored or angry people are, with its own dice, so it never changes a fight. `js/ui/crowd.js` builds the noise out of many made-up voices before the fight starts, sized to the hall. Its lines are in `js/data/crowd.js`.
+
 `js/ui/arena.js` draws the cage or ring from above. The engine sends it short cues (`strike`, `rock`, `down`, `td`, `stuffed`, `rev`, `sub`, `free`, `tussle`, `reach`, `squeeze`, `tap`, `cut`, `finish`) through `fight.onCue`, and it plays them back in order. It only watches: the same seed gives the same fight with or without it. If the device asks for reduced motion, shaking, flashes and sparks are off.
 
 Each fighter is a dot. A notch shows where a standing fighter faces, and a dark middle means they are on the mat. Dots grow and overlap in the clinch and on the ground, with the fighter in control (or attacking a submission) on top.

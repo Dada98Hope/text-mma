@@ -4,10 +4,11 @@
  *
  * `power` runs from 0 to 1. More of it makes a sound louder, lower and longer, and adds a crack on top and a boom below.
  * The live view (arena.js) plays a sound when a strike reaches the other fighter, not when the engine reports it.
+ * The crowd is made in crowd.js. It has its own way to the speakers, so a loud hall never pushes the punches down.
  */
 (function (MMA) {
   const KEY = 'text-mma-sound', clamp = (x, a, b) => Math.max(a, Math.min(b, x)), vary = d => 1 + (Math.random() * 2 - 1) * d;
-  let on = true, active = false, muted = false, ctx = null, desk = null, sleep = 0, voices = 0;
+  let on = true, active = false, muted = false, ctx = null, desk = null, sleep = 0, voices = 0, hall = null, stand = null;
   try { on = localStorage.getItem(KEY) !== 'off'; } catch (e) { /* private window */ }
 
   /* How hard a landed strike sounds. A jab is about .2, a good cross .5, and a shot that drops somebody close to 1. */
@@ -21,9 +22,13 @@
     for (let n = 0; n < 2; n++) { const h = hall.getChannelData(n); let low = 0; for (let i = 0; i < h.length; i++) { low += ((Math.random() * 2 - 1) - low) * .35; h[i] = low * Math.pow(1 - i / h.length, 3.5); } }
     const dry = c.createGain(), wet = c.createGain(), echo = c.createConvolver(), limit = c.createDynamicsCompressor(), out = c.createGain();
     echo.buffer = hall; limit.threshold.value = -9; limit.ratio.value = 12; limit.knee.value = 6; limit.attack.value = .002; limit.release.value = .12; out.gain.value = .8;
-    dry.connect(limit); wet.connect(echo); echo.connect(limit); limit.connect(out); out.connect(c.destination);
+    /* everything meets here: untouched up to .8, and rounded off above that, so a punch in a roaring stadium does not crackle */
+    const all = c.createGain(), top = c.createWaveShaper(), bend = new Float32Array(4097); for (let i = 0; i < 4097; i++) { const x = (i / 2048 - 1) * 2, a = Math.abs(x); bend[i] = Math.sign(x) * (a < .8 ? a : .8 + .19 * Math.tanh((a - .8) / .19)); }
+    all.gain.value = .5; top.curve = bend; all.connect(top); top.connect(c.destination);
+    dry.connect(limit); wet.connect(echo); echo.connect(limit); limit.connect(out); out.connect(all);
     const curve = new Float32Array(513); for (let i = 0; i < 513; i++) curve[i] = Math.tanh((i / 256 - 1) * 2.6) / Math.tanh(2.6);
-    return { c, noise, curve, dry, wet };
+    const people = c.createGain(), tame = c.createDynamicsCompressor(); tame.threshold.value = -14; tame.ratio.value = 6; tame.attack.value = .01; tame.release.value = .25; people.connect(tame); tame.connect(all);
+    return { c, noise, curve, dry, wet, stand: people };
   }
 
   /* ---------- building blocks ---------- */
@@ -161,7 +166,13 @@
     strike(s, q, pan) { for (const [name, power] of strikes(s, q)) play(name, { power, pan }); },
     /* Runs something without a sound, like skipping a round. */
     quiet(fn) { muted = true; try { return fn(); } finally { muted = false; } },
-    fight(yes) { active = yes; if (yes) wake(); else rest(); },
+    fight(yes, F) { active = yes; if (stand) stand.close(); stand = null; hall = yes && F ? { sold: F.house.sold, cap: F.house.cap, names: F.f.map(x => x.short) } : null; if (yes) wake(); else rest(); },
+    /* The people in the hall: how loud they are all the time (0 to 1, or nothing when the fight is paused), and what they do when something happens. */
+    bed(level) {
+      if (!stand && hall && level != null && on && MMA.CrowdSound.on && desk && ctx.state === 'running') stand = new MMA.CrowdSound.Stand(desk, hall);
+      if (stand) stand.bed(level);
+    },
+    crowd(what, power, by) { if (stand && on && !muted && ctx.state === 'running' && !document.hidden) stand.react(what, power, by); },
     toggle() {
       on = !on;
       try { if (on) localStorage.removeItem(KEY); else localStorage.setItem(KEY, 'off'); } catch (e) { /* works until the page closes */ }
@@ -170,10 +181,11 @@
       if (on && ctx) ctx.resume().then(() => play('head', { power: .75 })).catch(() => {});
     }
   };
-  function label() { for (const b of document.querySelectorAll('.sound-switch span')) b.textContent = on ? 'Turn sound off' : 'Turn sound on'; }
+  function label() { for (const b of document.querySelectorAll('.sound-switch span')) b.textContent = on ? 'Turn sound off' : 'Turn sound on'; for (const b of document.querySelectorAll('.crowd-switch')) { b.hidden = !on; b.querySelector('span').textContent = MMA.CrowdSound.on ? 'Turn crowd noise off' : 'Turn crowd noise on'; } }
   /* Browsers stay silent until the first tap, and phones go silent again after a call. Any tap brings the sound back. */
   for (const type of ['click', 'keydown']) document.addEventListener(type, () => { if (on && (!ctx || active && ctx.state !== 'running')) wake(); }, true);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { if (ctx) ctx.suspend().catch(() => {}); } else if (active) wake(); });
   for (const b of document.querySelectorAll('.sound-switch')) b.addEventListener('click', Sound.toggle);
+  for (const b of document.querySelectorAll('.crowd-switch')) b.addEventListener('click', () => { MMA.CrowdSound.toggle(); label(); });
   label();
 })(globalThis.MMA = globalThis.MMA || {});

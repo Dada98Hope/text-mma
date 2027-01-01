@@ -281,7 +281,7 @@
         d.daze(r.range(62, 92));
         this.say('big', this.line(T.kd), a, v);
       }
-      this.say('crowd', r.pick(['The crowd leaps up.', 'The noise is deafening.', 'Everybody is on their feet.']));
+      r.next(); this.say('crowd', this.house.line('down', a.idx));
       this.dropped = { by: a.idx, at: this.T, how: s.s };
       this.pending = () => this.afterKnockdown(a, d);
       return r.range(.8, 1.4);

@@ -168,7 +168,7 @@
   };
   C.fightConfig = function (W) {
     const b = W.my.fight, p = C.me(W), foe = W.people[b.foe], o = C.org(W, b.org), make = x => ({ name: x.n, background: x.bg, stats: C.stats(x), subs: C.stanceSubs(W, x), carry: x === p ? C.hurtNow(W).filter(h => h.kind !== 'rest').map(h => ({ kind: h.kind, side: h.side, part: h.part, sev: 1 })) : [] });
-    return { fighters: b.red ? [make(p), make(foe)] : [make(foe), make(p)], rules: C.rules(o, b.title || b.top), seed: b.seed, career: true, billing: C.billing(o, C.myBout(W), b), crowd: C.crowd(W, o), ranks: (b.red ? [p, foe] : [foe, p]).map(x => C.rankTag(W, x)), tape: (b.red ? [p, foe] : [foe, p]).map(x => C.card(W, x)), word: { by: C.coach(W).name, says: C.coachOn(W, b) } };
+    return { fighters: b.red ? [make(p), make(foe)] : [make(foe), make(p)], rules: C.rules(o, b.title || b.top), seed: b.seed, career: true, billing: C.billing(o, C.myBout(W), b), crowd: C.crowd(W, o, b.red ? [p, foe] : [foe, p]), ranks: (b.red ? [p, foe] : [foe, p]).map(x => C.rankTag(W, x)), tape: (b.red ? [p, foe] : [foe, p]).map(x => C.card(W, x)), word: { by: C.coach(W).name, says: C.coachOn(W, b) } };
   };
   /* Your place on the card, once it is announced. */
   C.myBout = W => { const b = W.my.fight, o = b && C.org(W, b.org); return o && o.card && o.card.week === b.week ? o.card.list.find(x => x.a === W.me || x.b === W.me) || null : null; };

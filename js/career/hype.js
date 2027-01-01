@@ -84,7 +84,10 @@
   };
   /* The doors open: from here on the numbers stay what they are. */
   C.doors = function (W, o) { const c = o.card; if (c.gate) return; const g = C.gate(W, o); c.gate = [g.hype, g.full ? g.cap : g.sold]; for (const x of c.list) x.hy = C.hype(W, o, x).n; };
-  C.crowd = (W, o) => { if (!o.card || !o.card.ven) return null; const g = C.gate(W, o); return { hall: g.hall, cap: g.cap, sold: g.sold, hype: g.hype }; };
+  C.crowd = (W, o, two) => { if (!o.card || !o.card.ven) return null; const g = C.gate(W, o); return { hall: g.hall, cap: g.cap, sold: g.sold, hype: g.hype, love: two && two.map(p => C.love(W, o, p)) }; };
+  /* How much a crowd is behind somebody, 0 to 1: their own country, a big name, and how they talk. */
+  const LIKED = { talk: -.24, cold: -.12, show: .1, plain: .03, kind: .08, quiet: 0 };
+  C.love = (W, o, p) => clamp(.32 + .004 * star(p, o.tier) + (o.card.ven[1] === p.c ? .28 : 0) + (LIKED[C.voice(W, p)] || 0), .05, 1);
 
   /* ---------- the weeks before ---------- */
   const quote = (W, me, you, k) => MMA.fill(W.rng.pick(V[k].lines.filter((l, i, all) => all.length < 4 || !W.news.slice(0, 40).some(x => x.text.includes(l.split('{you}').pop().slice(-18))))) || V[k].lines[0], { you: C.last(you.n), me: C.last(me.n) });

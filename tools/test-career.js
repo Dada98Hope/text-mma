@@ -207,7 +207,8 @@ function career(W, seed, out) {
       if (seed % 2) sell(W, r, at);
       const belt = C.orgOf(W, p).champ; if (my.fight.title ? belt != null && belt !== p.id && belt !== my.fight.foe : belt === p.id || belt === my.fight.foe) bad('title on the line without the champion', at);
       const bout = C.myBout(W), slot = C.slot(C.org(W, my.fight.org).card, bout); sum0.places[slot] = (sum0.places[slot] || 0) + 1;
-      const cfg = C.fightConfig(W), b = my.fight, F = new MMA.Fight(cfg), carried = cfg.fighters[b.red ? 0 : 1].carry.length, harms = F.f[b.red ? 0 : 1].harms.length;
+      const cfg = C.fightConfig(W), K = cfg.crowd; if (!K || !K.hall || !(K.sold > 0 && K.sold <= K.cap) || K.love.length !== 2 || K.love.some(x => !(x >= .05 && x <= 1))) bad('crowd for the fight', `${at} ${JSON.stringify(K)}`);
+      const b = my.fight, F = new MMA.Fight(cfg), carried = cfg.fighters[b.red ? 0 : 1].carry.length, harms = F.f[b.red ? 0 : 1].harms.length;
       if (carried !== harms) bad('injury not carried into the fight', `${at} ${carried} ${harms}`);
       F.skipToEnd(); if (!F.result) { bad('fight without a result', at); break; }
       const n0 = p.w + p.l + p.d, warned = C.onTheLine(W, p), cash = my.cash, L = C.settle(W, F); fights++;

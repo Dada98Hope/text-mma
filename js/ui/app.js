@@ -22,7 +22,7 @@
     $('fight').dataset.view = 'feed';
     fight = new MMA.Fight(cfg);
     view = new MMA.FightView(fight, a => (after ? finish() : a === 'rematch' ? start(config) : leave()));
-    playing = true; last = performance.now(); MMA.Sound.fight(true);
+    playing = true; last = performance.now(); MMA.Sound.fight(true, fight);
     refresh(); awake(); $('play').focus({ preventScroll: true });
   }
   function report() { if (after && !told && fight.phase === 'done') { told = true; after.over(fight); } }

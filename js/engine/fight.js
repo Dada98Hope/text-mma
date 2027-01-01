@@ -35,6 +35,7 @@
       this.sub = null; this.pending = null; this.tdLive = null; this.idle = 0; this.warned = false;
       this.rounds = []; this.events = []; this.result = null; this.onEvent = null; this.onCue = null;
       this.recent = []; this.stale = false; this.boothSeen = {}; this.nextBooth = 25; this.lastLine = 0;
+      this.house = new MMA.Crowd(this, crowd);
       this.openGame();
       this.startIntro();
     }
@@ -55,7 +56,7 @@
       return e;
     }
     /* Tells the live view what just happened. For drawing only: it must never change the fight. */
-    cue(type, a, x) { if (this.onCue) this.onCue(Object.assign({ type, by: a.idx }, x)); }
+    cue(type, a, x) { const q = Object.assign({ type, by: a.idx }, x); if (this.onCue) this.onCue(q); this.house.hear(q); }
     /* Picks a line, steering clear of wording used moments ago. */
     line(pool) {
       const fresh = pool.filter(x => !this.recent.includes(x));
@@ -109,7 +110,7 @@
       const before = this.len - this.clock;
       this.clock += dt;
       const left = this.len - this.clock;
-      if (before > 10 + 1e-6 && left <= 10 + 1e-6 && this.len > 30) this.say('bell', 'Ten-second clapper.');
+      if (before > 10 + 1e-6 && left <= 10 + 1e-6 && this.len > 30) { this.say('bell', 'Ten-second clapper.'); this.house.late(); }
       if (before > 60 + 1e-6 && left <= 60 + 1e-6 && this.len >= 180) this.say('info', 'One minute left in the round.');
       const P = MMA.POS[this.pos.id];
       this.pos.since += dt;
@@ -155,6 +156,7 @@
       const dur = Math.max(.6, d || 2);
       this.beatAt = this.T + dur;
       this.officiate(dur);
+      this.house.beat(dur);
       this.think();
       this.maybeBooth();
     }
@@ -185,8 +187,8 @@
       const C = this.crowd, many = C && C.sold.toLocaleString('en-US');
       this.say('crowd', !C ? 'The house lights drop. The noise rolls down from the cheap seats.' : C.sold >= C.cap ? `${C.hall} is sold out. The house lights drop, and ${many} people get to their feet.` : C.sold < C.cap * .45 ? `The house lights drop in ${C.hall}. ${many} people are here, and a lot of empty seats.` : `The house lights drop in ${C.hall}. ${many} people make themselves heard.`);
       this.after(4, () => this.say('info', `Ladies and gentlemen, this bout is scheduled for ${total === 1 ? 'one round' : (ORD[total] || total) + ' rounds'}${even ? `, ${mins(R.rounds[0])} minutes ${total === 1 ? 'long' : 'each'}` : `: ${R.rounds.map(mins).join(', ').replace(/, ([^,]*)$/, ' and $1')} minutes`}${R.extra ? ', with one more if the judges have it even' : ''}. Your referee is ${this.ref.name}.`));
-      this.after(10, () => this.say('info', `In the blue corner, representing ${b.bg.name}: {a}!`.replace('{a}', '{1}'), null));
-      this.after(15, () => this.say('info', `And in the red corner, representing ${a.bg.name}: {0}!`, null));
+      this.after(10, () => { this.say('info', `In the blue corner, representing ${b.bg.name}: {a}!`.replace('{a}', '{1}'), null); this.house.enter(1); });
+      this.after(15, () => { this.say('info', `And in the red corner, representing ${a.bg.name}: {0}!`, null); this.house.enter(0); });
       this.after(20, () => this.say('booth', this.matchupLine()));
       this.after(24, () => this.say('corner', this.planLine(a), a));
       this.after(30, () => this.say('corner', this.planLine(b), b));
@@ -202,6 +204,7 @@
       this.f.forEach((x, i) => { x.peril = 0; this.makePlan(x, this.f[1 - i]); x.nextThink = this.T + this.rng.range(45, 90); });
       const last = this.round === this.rules.rounds.length;
       this.say('bell', `Round ${ORD[this.round] || this.round}. ${last && this.round > 1 && !this.rules.extra ? 'The last one. ' : ''}{ref}: “Fight!”`);
+      this.house.bell();
       this.beatAt = this.T + this.rng.range(1.5, 4);
       this.nextBooth = this.T + this.rng.range(18, 32);
     }
@@ -213,6 +216,7 @@
       if (sub && sub.tight > 55) this.say('big', '{d} is saved by the horn! ' + '{a} had {grip} locked in.', sub.a, { grip: sub.s.grip });
       else if (hurt) this.say('big', '{a} makes it to the horn, still on shaky legs.', hurt);
       this.sub = null;
+      this.house.horn();
       this.scoreRound();
       if (this.round >= this.rules.rounds.length) {
         if (!this.rules.extra || this.leader() != null) return this.startDecision();
@@ -254,8 +258,8 @@
       this.phase = 'over';
       this.stopClock = clock;
       const r = this.rng, w = winner;
-      this.after(3, () => this.say('crowd', r.pick(['The place erupts.', 'Everyone in the building is standing.', 'You cannot hear anything over the crowd.'])));
-      this.after(7, () => this.say('booth', this.finishLine(w, method)));
+      this.after(3, () => { r.next(); this.say('crowd', this.house.line(this.house.hush ? 'hush' : 'finish', w.idx)); });
+      this.after(7, () => { this.say('booth', this.finishLine(w, method)); this.house.react('clap', .75, w.idx); });
       this.after(12, () => this.say('info', `The official time is ${MMA.fmt(this.result.time)} of round ${ORD[this.round] || this.round}. Your winner by ${method === 'Submission' ? 'submission' : method}, ${detail}: {a}!`, w));
       this.after(14, () => { this.phase = 'done'; });
     }

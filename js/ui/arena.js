@@ -72,6 +72,7 @@
       this.fx = []; this.dirty = true; this.still = 0;
     }
     apply(q, quiet) {
+      if (q.type === 'crowd') { if (!quiet) { this.excited = Math.max(this.excited || 0, q.what === 'boo' || q.what === 'groan' ? 0 : q.power * .9); if (MMA.Sound) MMA.Sound.crowd(q.what, q.power, q.by); } return; }
       const v = this.v, a = q.by != null ? v[q.by] : null, d = a ? v[1 - q.by] : null, pan = this.c[0] / this.A;
       if (q.type === 'pos') {
         if (!quiet) this.move(q, pan);
@@ -265,10 +266,17 @@
         this.still = this.fight.phase === 'done' && !this.queue.length ? this.still + dt : 0;
         this.dirty = true;
       }
+      this.murmur(now);
       const theme = document.documentElement.dataset.theme;
       if (theme !== this.theme) { this.theme = theme; this.colors(); this.dirty = true; }
       if (this.dirty && seen) { this.dirty = false; this.draw(); }
       requestAnimationFrame(this.loop);
+    }
+    /* The crowd never stops while the fight runs. After it, people talk about it on the way out. */
+    murmur(now) {
+      if (now - (this.heardAt || 0) < 100 || !MMA.Sound) return;
+      this.heardAt = now; const F = this.fight, H = F.house;
+      MMA.Sound.bed(!this.playing && F.phase !== 'done' ? null : F.phase === 'done' ? (this.still > 7 ? null : H.rest * .6) : H.level);
     }
     tick(dt) {
       this.wait -= dt;
@@ -390,16 +398,17 @@
       if (this.ring) g.rect(-r, -r, 2 * r, 2 * r);
       else { const R = r / Math.cos(PI / 8); for (let i = 0; i < 8; i++) g.lineTo(R * Math.cos(PI / 8 + i * PI / 4), R * Math.sin(PI / 8 + i * PI / 4)); g.closePath(); }
     }
-    /* Seats in the dark around the cage. Phones and cameras go off when something big happens. */
+    /* Seats in the dark around the cage. Empty seats stay dark, a loud crowd bounces, and phones and cameras go off when something big happens. */
     crowd(g, x, y) {
-      if (!this.seats) { const r = new MMA.RNG(7); this.seats = Array.from({ length: 420 }, () => [r.range(-1, 1), r.range(-1, 1), r.range(.05, .15), r.range(0, 1)]); }
-      const lit = this.calm ? 0 : Math.min(1, this.excited || 0);
+      if (!this.seats) { const r = new MMA.RNG(7); this.seats = Array.from({ length: 900 }, () => [r.range(-1, 1), r.range(-1, 1), r.range(.07, .17), r.range(0, 1), r.range(0, 1)]); }
+      const lit = this.calm ? 0 : Math.min(1, this.excited || 0), H = this.fight.house, taken = .12 + .88 * H.fill * (.3 + .7 * H.size), jump = this.calm || !this.playing ? 0 : .22 * clamp((H.level - .45) / .5, 0, 1);
       g.fillStyle = this.col.line;
-      for (const [a, b, r, n] of this.seats) {
-        const px = a * Math.max(x, 13), py = b * Math.max(y, 13);
+      for (const [a, b, r, n, here] of this.seats) {
+        if (here > taken) continue;
+        const px = a * Math.max(x, 13), py = b * Math.max(y, 13) - (jump ? jump * Math.abs(Math.sin(this.t * 7 + n * 40)) : 0);
         if (Math.abs(px) > x || Math.abs(py) > y || Math.max(...this.walls.map(w => px * w[0] + py * w[1])) < this.A + 1.1) continue;
         const flash = lit > .05 && Math.sin(this.t * 9 + n * 60) > 1.35 - lit;
-        g.globalAlpha = flash ? .95 : .25 + n * .35; if (flash) g.fillStyle = '#fff';
+        g.globalAlpha = flash ? .95 : .4 + n * .5; if (flash) g.fillStyle = '#fff';
         g.beginPath(); g.arc(px, py, flash ? r * 1.7 : r, 0, TAU); g.fill();
         if (flash) g.fillStyle = this.col.line;
       }
