@@ -8,7 +8,7 @@
   --bg: #e6e8eb; --s1: #ffffff; --s2: #eef0f3; --s3: #dde1e6; --line: #c8cdd4; --text: #14171b; --dim: #565e69;
   --cta: #14171b; --cta-ink: #ffffff; --red: #b3261e; --blue: #1c55b0; --alarm: #8a5200;
   --mat: #e9e8e1; --mat-lit: #ffffff; --mat-line: #cfcfc6; --apron: #b9bdc3; --post: #6c747e; --red-lit: #d8453a; --blue-lit: #3a72d8;
-  --skin: #aab2bd; --skin-sore: #d27a6c;
+  --won: #1c9a4b; --lost: #d8342a; --skin: #aab2bd; --skin-sore: #d27a6c;
   --body: "Avenir Next", "Segoe UI", Roboto, system-ui, sans-serif;
   --display: "Avenir Next Condensed", "Roboto Condensed", "Bahnschrift SemiCondensed", "Arial Narrow", sans-serif-condensed, "Avenir Next", sans-serif;
   --cut: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
@@ -20,7 +20,7 @@
   --bg: #111418; --s1: #1a1e24; --s2: #242a32; --s3: #303742; --line: #38404b; --text: #f4f2ec; --dim: #a4acb7;
   --cta: #f4f2ec; --cta-ink: #14171b; --red: #ff7d70; --blue: #82b1ff; --alarm: #ffc83d;
   --mat: #2f3843; --mat-lit: #4b5664; --mat-line: #5c6877; --apron: #181c22; --post: #7d8895; --red-lit: #ff7d70; --blue-lit: #82b1ff;
-  --skin: #303742; --skin-sore: #774441;
+  --won: #37c871; --lost: #ff5a4d; --skin: #303742; --skin-sore: #774441;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }

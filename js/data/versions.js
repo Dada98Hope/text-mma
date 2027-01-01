@@ -1,6 +1,9 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.4.3', date: 'January 2027', title: 'In form', parts: [
+      ['Career', ['Rankings show the last five fights next to every record. Green is a win, red is a loss, grey is a draw, and the newest is on the right.']]
+    ] },
     { v: '1.4.2', date: 'January 2027', title: 'More room to save', parts: [
       ['Career', ['Careers are now kept where the browser has much more room. Safari could refuse to save when other games on the same address had filled the space. Your current career moves over by itself.']]
     ] },

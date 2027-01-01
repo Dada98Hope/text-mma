@@ -223,17 +223,18 @@
   function wipe() { W = null; saves++; MMA.Store.del(KEY); fresh(); render(); }
 
   /* ---------- rankings ---------- */
-  function table(list, at = i => i + 1, side = p => ovr(p)) {
-    return el('ol', { class: 'table' }, ...list.map((p, i) => el('li', {}, el('button', { type: 'button', class: 'tr' + (p.id === W.me ? ' me' : ''), 'data-k': 't' + p.id, onclick: () => profile(p) }, el('span', { class: 'at' }, at(i, p)), el('span', { class: 'nm' }, el('b', {}, p.n), el('small', {}, `${bg(p)}, ${age(p, p.ret || W.week)}`)), el('span', { class: 'rec' }, C.record(p)), el('span', { class: 'ov' }, side(p))))));
+  const dots = form => el('span', { class: 'form', role: 'img', 'aria-label': form.length ? `Last ${form.length === 1 ? 'fight' : `${form.length} fights`}, newest last: ${form.map(x => ({ W: 'won', L: 'lost', D: 'draw' }[x])).join(', ')}` : 'No fights yet' }, ...form.map(x => el('i', { class: x })));
+  function table(list, at = i => i + 1, side = p => ovr(p), form = null) {
+    return el('ol', { class: 'table' + (form ? ' with-form' : '') }, ...list.map((p, i) => el('li', {}, el('button', { type: 'button', class: 'tr' + (p.id === W.me ? ' me' : ''), 'data-k': 't' + p.id, onclick: () => profile(p) }, el('span', { class: 'at' }, at(i, p)), el('span', { class: 'nm' }, el('b', {}, p.n), el('small', {}, `${bg(p)}, ${age(p, p.ret || W.week)}`)), form ? dots(form[p.id]) : null, el('span', { class: 'rec' }, C.record(p)), el('span', { class: 'ov' }, side(p))))));
   }
   function ranksPane(p) {
     const own = C.orgOf(W, p), at = view.org === 'top' ? 'top' : C.org(W, view.org) && W.orgs.find(o => o.id === view.org) || own || W.orgs.find(o => o.tier === 6);
     const pick = el('select', { class: 'pick wide', 'aria-label': 'Ranking', 'data-k': 'pick', onchange: e => { view.org = e.target.value === 'top' ? 'top' : +e.target.value; render(true); } }, el('option', { value: 'top', selected: at === 'top' }, 'Top 50 in the world'),
       ...[6, 5, 4, 3, 2, 1].map(t => el('optgroup', { label: `Tier ${t}: ${T[t].name}` }, ...W.orgs.filter(o => o.tier === t).map(o => el('option', { value: o.id, selected: at === o }, o.name + (o === own ? ' (yours)' : ''))))));
-    if (at === 'top') return [el('div', { class: 'col one' }, pick, table(C.world(W).slice(0, 50)))];
+    if (at === 'top') { const best = C.world(W).slice(0, 50); return [el('div', { class: 'col one' }, pick, table(best, undefined, undefined, C.form(W, best)))]; }
     const order = C.ranking(W, at), champ = at.champ != null;
     return [el('div', { class: 'col one' }, pick, el('button', { type: 'button', class: 'line-btn', onclick: () => club(at), 'data-k': 'club' }, el('span', {}, el('b', {}, `Tier ${at.tier}, ${T[at.tier].name.toLowerCase()}`), el('small', {}, `${at.city}, since ${C.year(W, at.from)}. Past champions and rules.`)), icon('next')),
-      table(order, i => (champ ? (i ? i : 'C') : i + 1)))];
+      table(order, i => (champ ? (i ? i : 'C') : i + 1), undefined, C.form(W, order)))];
   }
   function club(o) {
     const r = C.rules(o), t = C.rules(o, true), champ = W.people[o.champ], past = o.reigns.slice().reverse(), open = !!o.m, line = open ? C.view(W, o).line : [];

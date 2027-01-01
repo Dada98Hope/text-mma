@@ -219,6 +219,12 @@
       return { week: f[0], foe: W.people[red ? f[2] : f[1]], res, how: HOW[f[4][0]], detail: f[4].length > 1 ? W.ends[+f[4].slice(1)] : '', round: f[5], org: C.org(W, f[6]), title: !!f[7], belt, sec: f[8] };
     });
   };
+  /* The last few results of everybody in a list, oldest first: { id: ['W', 'L', 'D'] }. One pass over the record books for the whole list. */
+  C.form = function (W, list, most = 5) {
+    const out = {}; let open = list.length; for (const p of list) out[p.id] = [];
+    for (let i = W.fights.length - 1; i >= 0 && open; i--) { const f = W.fights[i]; for (const n of [0, 1]) { const a = out[f[1 + n]]; if (a && a.length < most) { a.unshift(f[3] === 2 ? 'D' : f[3] === n ? 'W' : 'L'); if (a.length === most) open--; } } }
+    return out;
+  };
   C.greats = W => Object.values(W.people).filter(p => p.leg > 0).sort((a, b) => b.leg - a.leg);
   C.world = W => W.orgs.flatMap(o => o.m.map(id => W.people[id])).filter(p => p.of || p.w > 4).sort((a, b) => b.elo - a.elo);
 })(globalThis.MMA = globalThis.MMA || {});

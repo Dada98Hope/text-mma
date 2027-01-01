@@ -23,6 +23,8 @@ function sound(W, at) {
     if (all.length !== p.tt) bad('titles on a profile', `${at} ${p.n}`);
     for (const t of recent) { const mine = fights.filter(f => f.org === t.org && f.week >= t.from && (t.to == null || f.week <= t.to)); if (mine.filter(f => f.belt === 'won').length !== 1 || mine.filter(f => f.belt === 'kept').length !== t.df) bad('title fights on a profile', `${at} ${p.n} ${t.org.name} ${t.df} ${mine.map(f => f.belt)}`); }
   }
+  const top = W.orgs[0].m.map(id => W.people[id]), form = C.form(W, top);
+  for (const p of top) if (form[p.id].join('') !== C.log(W, p.id).slice(0, 5).reverse().map(f => f.res).join('')) bad('last five fights', `${at} ${p.n} ${form[p.id]}`);
   for (const o of W.orgs) { const tags = o.m.map(id => C.rankTag(W, W.people[id])).filter(Boolean); if (new Set(tags).size !== tags.length || tags.includes('C') !== (o.champ != null)) bad('two fighters with one rank', `${at} ${o.name}`); }
   for (const id of W.free) if (seen.has(id) || W.people[id].ret) bad('free agent', `${at} ${id}`);
   /* cards: everybody once, both free and healthy, the title fight on top, and nobody waits for a show that is over */
