@@ -14,6 +14,8 @@ If the page comes up empty, reload it: that small server sometimes drops a file 
 
 Phones only let the page keep the screen awake when it is served over `https`, so on a home network raise the phone's auto-lock time for long fights.
 
+Share, then Add to Home Screen gives it an icon and the whole screen. On an iPhone that copy keeps its own saves, apart from Safari: download your career in one and import it in the other.
+
 The light or dark theme follows the device. The switch is at the top of every screen and in the fight menu.
 
 On the matchup screen, tap a fighter to change their name, style and stats, or to roll a random one. Tap the rules above the Fight button to change them. The number in each octagon is the average of the fighter's eight main stats.
@@ -29,6 +31,7 @@ Keys during a fight: `Space` pauses (when no button is focused), `1`–`5` set t
 | `js/ui` | The screens: matchup, fighter editor and rules (`setup.js`), fight and result (`fightview.js`), the live view from above (`arena.js`), blood on the mat (`blood.js`), the damage view (`damage.js`), the momentum bar (`momentum.js`) and shared pieces (`dom.js`). |
 | `js/career` | Career mode: people and aging (`people.js`), organizations and history (`world.js`), and your own fighter (`player.js`). Its screens are in `js/ui/career.js`. |
 | `css` | `style.css`, phone first, and `career.css` for career mode. Colors for both themes are at the top. |
+| `icons` | The home screen icon. `manifest.webmanifest` lists it for Android. |
 | `tools` | Node scripts for checking the engine. |
 
 - **Add a transition, takedown or submission:** add an entry in `js/data/transitions.js`, `takedowns.js` or `submissions.js`. The engine picks it up by position. Moves go one realistic step at a time, and the stress test fails if one skips a step (for example, standing straight up from full guard).

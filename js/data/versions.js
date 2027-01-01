@@ -1,6 +1,9 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.8.2', date: 'January 2027', title: 'On your home screen', parts: [
+      ['Game', ['Added to the home screen of a phone, the game has its own icon now, the same octagon as in the browser tab.']]
+    ] },
     { v: '1.8.1', date: 'January 2027', title: 'Save the date', parts: [
       ['Career', ['Fight offers and your next fight show the date of the fight instead of the week of the year.']]
     ] },

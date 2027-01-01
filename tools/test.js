@@ -192,6 +192,10 @@ function versions() {
   const num = x => x.v.split('.').reduce((n, k) => n * 1000 + +k, 0);
   MMA.VERSIONS.forEach((x, i, all) => { if (!/^\d+\.\d+\.\d+$/.test(x.v) || !x.date || !x.title || !x.parts.length || x.parts.some(([a, b]) => !a || !b.length) || (i && num(x) >= num(all[i - 1]))) bad('version list', x.v); });
   const page = require('fs').readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8');
+  /* the home screen icons are there, and as big as they say */
+  const file = f => require('fs').readFileSync(require('path').join(__dirname, '..', f)), app = JSON.parse(file('manifest.webmanifest'));
+  for (const [src, size] of [['icons/icon-180.png', '180x180'], ...app.icons.map(i => [i.src, i.sizes])]) { const b = file(src); if (`${b.readUInt32BE(16)}x${b.readUInt32BE(20)}` !== size) bad('icon size', src); }
+  if (!page.includes('href="icons/icon-180.png"') || !page.includes('href="manifest.webmanifest"')) bad('icon', 'not linked');
   for (const [all, v] of page.matchAll(/(?:src|href)="(?:js|css)\/[^"?]+(?:\?v=([^"]*))?"/g)) if (v !== MMA.VERSIONS[0].v) bad('file address without the current version', all);
 }
 /* Most fights draw some blood, few are a mess, and a bloody nose never changes who wins. */
