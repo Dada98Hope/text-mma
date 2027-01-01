@@ -92,3 +92,10 @@
 @media (hover: hover) { .tr:not(.me):hover, .line-btn:hover { background: var(--s3); } .focus button:not([aria-pressed=true]):hover { background: var(--s3); } .offer .plain:hover { filter: none; opacity: .9; } }
 .result-bar .cta + .plain:last-child { grid-column: 1 / -1; }
 .billing { font: 800 20px/1.2 var(--display); text-align: center; margin-bottom: 4px; }
+
+/* On the home screen. An icon from before 1.9.1 draws under the status bar of an iPhone, and iOS then makes the page one status bar too short,
+   on its side too if it was opened that way. 100vh is never more than the screen there. An icon from 1.9.1 on starts below the status bar, so --top is 0 and nothing grows. */
+@media (display-mode: standalone) {
+  :root { --tall: min(100vh, 100% + max(var(--top), var(--left), var(--right))); } html { height: var(--tall); }
+  .hub, .career, .fight, .result, #shutter, .sheet { bottom: calc(100% - var(--tall)); } .sheet.full { height: var(--tall); max-height: var(--tall); }
+}

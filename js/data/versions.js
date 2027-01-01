@@ -1,6 +1,11 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.9.1', date: 'January 2027', title: 'Room at the top', parts: [
+      ['Game', ['On the home screen of an iPhone, the game starts below the clock and the battery now, so nothing at the top is blurred or out of reach, and the empty stripe at the bottom is gone.',
+        'An icon you already have keeps the blur until you add it again. Download your career first, because deleting the icon deletes the careers in it.',
+        'With the phone on its side, the camera cutout no longer covers names and buttons.']]
+    ] },
     { v: '1.9.0', date: 'January 2027', title: 'Full screen', parts: [
       ['Game', ['There is a full screen button next to the light and dark switch and in the fight menu, and the F key does the same.',
         'Safari on an iPhone does not allow full screen. There the button shows how to put the game on your home screen, where it fills the screen.']]

@@ -26,7 +26,7 @@
     toggle();
   });
   box.replaceChildren(el('h2', {}, 'Full screen on iPhone'), el('p', {}, 'Safari does not let games fill the screen. The home screen does:'),
-    el('ol', {}, ...['Tap the Share button, in Safari’s bar or behind its three dots.', 'Choose Add to Home Screen.', 'Open the game with its new icon.'].map(t => el('li', {}, t))),
+    el('ol', {}, ...['Tap the Share button, in Safari’s bar or behind its three dots.', 'Choose Add to Home Screen, further down the list.', 'Open the game with its new icon.'].map(t => el('li', {}, t))),
     el('p', {}, 'The game on your home screen keeps its own careers. To take yours along, download it first: Fighter, then Play on another device. Then import it there.'),
     el('button', { type: 'button', class: 'plain', onclick: () => box.close() }, 'OK'));
   MMA.tapOutside(box);
