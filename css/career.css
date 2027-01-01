@@ -6,7 +6,7 @@
 .hub-top .back { margin-left: -12px; } .hub-top h1 { flex: 1; }
 
 .career { position: fixed; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--bg); padding: 0 var(--right) 0 var(--left); }
-.c-top { display: flex; align-items: center; padding: calc(var(--top) + 2px) 8px 0; background: var(--red-field); color: #fff; } .c-top h1 { flex: 1; font: 800 20px/1 var(--display); } .c-top :focus-visible { outline-color: #fff; }
+.c-top { display: flex; align-items: center; padding: calc(var(--top) + 2px) 8px 0; background: var(--red-field); color: #fff; } .c-top h1 { flex: 1; font: 800 20px/1 var(--display); } .c-top :focus-visible { outline-color: #fff; } #c-saved { padding: 0 8px; font-size: 14px; font-weight: 600; opacity: 0; } #c-saved.ok { animation: saved 2.2s ease-out; } #c-saved.bad { opacity: 1; color: var(--gold); } @keyframes saved { 0%, 70% { opacity: 1; } 100% { opacity: 0; } } @media (prefers-reduced-motion: reduce) { #c-saved.ok { opacity: .85; } }
 .c-body { margin-top: -1px; overflow-y: auto; overscroll-behavior: contain; }
 .band { --field: var(--red-field); position: relative; padding: 4px 20px 46px; background: var(--red-field); color: #fff; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 30px), 0 100%); } .band :focus-visible { outline-color: #fff; }
 .band-in { display: grid; grid-template-columns: minmax(0, 1fr) min(46%, 250px); align-items: center; gap: 10px; max-width: 1060px; margin: 0 auto; } .band .crest { width: 100%; }

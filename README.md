@@ -61,7 +61,7 @@ A new career first makes a world: 35 to 55 years of fights, champions, signings 
 - **Names:** every country has at least 200 first and 200 last names in `js/data/names.js`.
 - **Change the numbers:** tiers, pay, gyms, training and aging are all in `js/data/world.js`.
 
-The career is saved in the browser after every step. Close the page during a fight and the same fight starts again.
+The career is saved in the browser after every step, and a fight is saved the moment it ends. Close the page during a fight and the same fight starts again.
 
 ## Live view
 

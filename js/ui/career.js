@@ -6,7 +6,11 @@
 
   /* ---------- saving ---------- */
   function load() { try { const t = localStorage.getItem(KEY); return t ? C.unpack(t) : null; } catch (e) { return null; } }
-  function save() { try { localStorage.setItem(KEY, C.pack(W)); unsaved = false; } catch (e) { unsaved = true; } }
+  /* Runs after everything you do. The word at the top says that it worked. */
+  function save() {
+    try { localStorage.setItem(KEY, C.pack(W)); unsaved = false; } catch (e) { unsaved = true; }
+    const n = $('c-saved'); n.textContent = unsaved ? 'Not saved' : 'Saved'; n.className = ''; void n.offsetWidth; n.className = unsaved ? 'bad' : 'ok';
+  }
 
   /* ---------- to another device and back ---------- */
   const fileOf = () => { const f = C.toFile(W); return { name: f.name, blob: new Blob([f.text], { type: 'application/json' }) }; };
@@ -206,7 +210,7 @@
   function retired(p) {
     const big = C.log(W, p.id).filter(f => f.res === 'W').sort((a, b) => b.org.tier * (b.title ? 2 : 1) - a.org.tier * (a.title ? 2 : 1))[0];
     return el('div', { class: 'col' }, el('section', { class: 'block after' }, el('h2', {}, C.verdict(W, p)), el('p', {}, W.my.done ? W.my.done.why : ''), facts([['Record', C.record(p)], ['Finishes', `${p.ko} by knockout, ${p.sb} by submission`], ['Titles', titleCount(p) || 'None'], ['Highest level', T[p.top].name], ['Best overall', String(ovr({ pk: p.pk }))], ['Earned', money(W.my.earned)], big && ['Biggest win', `${big.foe.n}, ${C.year(W, big.week)}`], ['All-time', `#${C.greats(W).indexOf(p) + 1} in history`]])), p.tt ? block('Titles', belts(p)) : '',
-      block('What next', el('div', { class: 'offers' }, btn('New fighter in this world', () => { W.me = null; W.my = null; fresh(); render(); }, 'plain strong'), btn('Start a whole new world', () => ask('Leave this world behind?', 'This world, its history and your career in it will be gone for good.', 'Make a new world', wipe)))), chart(p));
+      block('What next', el('div', { class: 'offers' }, btn('New fighter in this world', () => { W.me = null; W.my = null; fresh(); save(); render(); }, 'plain strong'), btn('Start a whole new world', () => ask('Leave this world behind?', 'This world, its history and your career in it will be gone for good.', 'Make a new world', wipe)))), chart(p));
   }
   function wipe() { W = null; try { localStorage.removeItem(KEY); } catch (e) { /* nothing was saved */ } fresh(); render(); }
 
@@ -277,7 +281,7 @@
   function watch(o, x) {
     if (C.isMine(W, x)) return fight(false);
     save();                                               // the same fight again if the page is closed halfway
-    play(C.watchConfig(W, o, x), F => { C.witness(W, o, x, F); done(true); });
+    play(C.watchConfig(W, o, x), { over: F => { C.witness(W, o, x, F); save(); }, then: () => done(true) });
   }
   /* Time runs until the show, unless something needs you first. */
   function goTo(o) { const card = o.card; card.stop = 1; arrive(C.advance(W, card.week - W.week), o); }
@@ -355,9 +359,9 @@
   function fight(quick) {
     save();                                               // leaving halfway through changes nothing: it is the same fight again
     const cfg = C.fightConfig(W);
-    const settle = F => { C.settle(W, F); tab = 'home'; mode = 'hub'; done(true); };
-    if (quick) { const F = new MMA.Fight(cfg); F.skipToEnd(); return settle(F); }
-    play(cfg, settle);
+    const over = F => { C.settle(W, F); save(); }, then = () => { tab = 'home'; mode = 'hub'; done(true); };
+    if (quick) { const F = new MMA.Fight(cfg); F.skipToEnd(); over(F); return then(); }
+    play(cfg, { over, then });
   }
   /* After anything changes: keep it, and draw it. */
   function done(top) { save(); render(top); }
@@ -383,7 +387,7 @@
   }
 
   MMA.CareerView = {
-    /* `start` plays a fight on the fight screen and calls back with it once it is over */
+    /* `start` plays a fight on the fight screen. It calls over(fight) when it ends and then() when the player moves on */
     init(start) { play = start; W = load(); for (const id of ['c-sheet', 'c-ask']) MMA.tapOutside($(id)); },
     home, open() { if (!W || W.me == null) { if (!draft) fresh(); } else mode = 'hub'; render(true); },
     leave() { if (mode === 'build') { mode = 'new'; } },

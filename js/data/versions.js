@@ -1,6 +1,12 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.4.1', date: 'January 2027', title: 'Saved', parts: [
+      ['Career', [
+        'Your career saves itself after everything you do, and the top of the screen now says so.',
+        'A fight counts as soon as it is over. Closing the game on the result screen no longer means fighting it again.'
+      ]]
+    ] },
     { v: '1.4.0', date: 'January 2027', title: 'Ranks and titles', parts: [
       ['Career', [
         'Ranks now stand next to the names: on your next fight, in offers, on fight cards, on profiles and during the fights. C is the champion.',

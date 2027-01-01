@@ -1,7 +1,7 @@
 /* Ties the screens to the engine: playback speed, skipping, pausing, starting and leaving fights. */
 (function (MMA) {
   const { $, el, icon } = MMA, TICK = 100, root = document.documentElement;
-  let fight = null, view = null, speed = 1, playing = true, last = 0, config = null, before = false, after = null;
+  let fight = null, view = null, speed = 1, playing = true, last = 0, config = null, before = false, after = null, told = false;
 
   function screen(name) {
     root.dataset.screen = name;
@@ -13,10 +13,10 @@
   }
   /* The two halves of the poster part to show the cage. */
   function open() { const s = $('shutter'); s.hidden = false; s.classList.remove('go'); void s.offsetWidth; s.classList.add('go'); setTimeout(() => { s.hidden = true; }, 750); }
-  /* `then` is for career fights: they are fought once, and it gets the finished fight. */
-  function start(cfg, then = null) {
-    config = cfg; after = then;
-    $('restart').hidden = $('leave').hidden = !!then;
+  /* `career` is for career fights, which are fought once: over(fight) the moment it ends, so it is saved before anybody taps anything, and then() when the player moves on. */
+  function start(cfg, career = null) {
+    config = cfg; after = career; told = false;
+    $('restart').hidden = $('leave').hidden = !!career;
     if (view) view.arena.stop();
     screen('fight'); open();
     $('fight').dataset.view = 'feed';
@@ -25,7 +25,8 @@
     playing = true; last = performance.now();
     refresh(); awake(); $('play').focus({ preventScroll: true });
   }
-  function finish() { const F = fight, then = after; leave('career'); then(F); }
+  function report() { if (after && !told && fight.phase === 'done') { told = true; after.over(fight); } }
+  function finish() { const { then } = after; report(); leave('career'); then(); }
   function leave(to = 'setup') {
     if (view) view.arena.stop();
     fight = view = null; awake();
@@ -34,6 +35,7 @@
   const put = (id, name, text, label) => { const b = $(id); if (b.dataset.now === name + text) return; b.dataset.now = name + text; b.replaceChildren(icon(name), el('span', {}, text)); if (label) b.setAttribute('aria-label', label); };
   function refresh() {
     if (!fight) return;
+    report();
     view.arena.run(playing, speed);
     const p = fight.phase, over = p === 'done', ending = p === 'over' || p === 'decision';
     put('play', playing ? 'pause' : 'play', playing ? 'Pause' : 'Play');
@@ -92,7 +94,7 @@
   });
   MMA.app = { get fight() { return fight; }, start, leave };
   MMA.Setup.init(cfg => start(cfg));
-  MMA.CareerView.init((cfg, then) => start(cfg, then));
+  MMA.CareerView.init((cfg, career) => start(cfg, career));
   $('go-single').addEventListener('click', () => screen('setup'));
   $('go-career').addEventListener('click', () => { screen('career'); MMA.CareerView.open(); });
   for (const b of document.querySelectorAll('.to-home')) b.addEventListener('click', () => { MMA.CareerView.leave(); screen('home'); });
