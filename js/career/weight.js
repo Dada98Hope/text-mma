@@ -115,7 +115,7 @@
     const odds = !n.over ? 1 : c ? C.chance(n.pct, how, my.food) : 0, made = r.next() < odds, pct = made ? n.pct : c ? Math.min(n.pct * r.range(.72, .95), c.most * 1.1) : 0;
     const over = made ? 0 : Math.max(.5, half(n.lb * (1 - pct) - lim)), scale = over ? lim + over : n.over ? lim : half(n.lb), they = C.cutOf(W, foe, b.week); they.over = missed(W, they, b.title);
     b.wt = { lb: n.lb, in: scale, over, odds, drain: n.over && c ? Math.round(toll(pct, how, my.food) * 100) / 100 : 0, night: Math.round(Math.max(scale, Math.min(n.lb, scale + n.lb * pct * .8 + 2))), how, foe: they };
-    if (how === 'all' && n.over) { b.wt.cost = one(.3 + Math.max(0, pct - .05) * 25); p.lon = Math.max(.1, one(p.lon - b.wt.cost)); }
+    if (how === 'all' && n.over) { b.wt.cost = one(.3 + Math.max(0, pct - .05) * 25); p.lon = Math.max(Math.min(.1, p.lon), one(p.lon - b.wt.cost)); }
     /* missing weight costs a part of the purse, and the other one gets it */
     const part = x => (x > 3 ? .3 : .2), cash = x => Math.round(b.pay * part(x) / 10) * 10; if (over) b.wt.fine = cash(over); if (they.over) b.wt.bonus = cash(they.over);
     const x = C.myBout(W) || { a: b.red ? p.id : foe.id, b: b.red ? foe.id : p.id, title: b.title ? 1 : 0, top: b.top ? 1 : 0 }, red = x.a === p.id, was = b.title;

@@ -1,6 +1,12 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.16.2', date: 'January 2027', title: 'Rankings that make sense', parts: [
+      ['Career', ['Rankings are rebuilt. Each organization keeps a real list, and people move in it when they fight. Fighters with only losses no longer sit above winners.',
+        'Whoever has not fought in an organization yet is not ranked (NR) and comes after everybody else.',
+        'Careers you already started are sorted out when you open them.',
+        'Retiring with an offer still open no longer causes trouble.']]
+    ] },
     { v: '1.16.1', date: 'January 2027', title: 'Many reasons to climb', parts: [
       ['Career', ['How far a win moves you in the rankings now depends on many things: who you beat, how you won, your streak, your record, your name and how long you were away. A big win can take you several places past the one you beat.',
         'Every place near the top is harder to get, and a first win from the bottom is not enough for the top five.',

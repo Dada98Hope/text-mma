@@ -243,7 +243,7 @@
   const climbed = w => (w && (w.up.length || w.down.length) ? el('p', { class: 'note' }, [w.up.length && `What moved you up: ${list(w.up)}.`, w.down.length && `What held you back: ${list(w.down)}.`].filter(Boolean).join(' ')) : null);
   function aftermath(L) {
     const foe = W.people[L.foe], how = L.how === 'KO' ? `by ${/stoppage/.test(L.detail) ? L.detail : 'knockout'} in round ${L.round}` : L.how === 'SUB' ? `by ${L.detail} in round ${L.round}` : L.how === 'DEC' ? 'on the scorecards' : '';
-    const moved = L.cut || L.to == null ? null : L.to === 0 ? 'Champion' : L.from === L.to ? `Still ${ordinal(L.to)}` : `${ordinal(L.from)} to ${ordinal(L.to)}`;
+    const moved = L.cut || L.to == null ? null : L.to === 0 ? 'Champion' : L.from == null ? `New at ${ordinal(L.to)}` : L.from === L.to ? `Still ${ordinal(L.to)}` : `${ordinal(L.from)} to ${ordinal(L.to)}`;
     return el('section', { class: 'block after ' + (L.won ? 'up' : L.lost ? 'down' : '') }, el('h2', {}, L.newChamp ? 'You are the champion' : L.lostBelt ? 'You lost the title' : L.won ? (L.title ? 'You keep the title' : 'You won') : L.lost ? 'You lost' : 'A draw'),
       el('p', {}, L.won ? 'Against ' : L.lost ? 'To ' : 'With ', link(foe, L.tag), ` ${how}`.trimEnd() + '.'), L.word ? el('p', { class: 'last-word' }, L.word) : null, facts([['Paid', money(L.pay)], L.wt && L.wt.fine && ['Missed weight', `−${money(L.wt.fine)}`], L.wt && L.wt.bonus && ['They missed weight', `+${money(L.wt.bonus)}`], L.extra && ['From ticket sales', money(L.extra)], L.gate && ['Crowd', seats(L.gate[1], L.gate[2], true)], L.buzz && ['Your name', L.buzz > 1.5 ? 'Much bigger now' : L.buzz > 0 ? 'A little bigger' : L.buzz > -1.5 ? 'A little smaller' : 'Much smaller now'], moved && ['Ranking', moved], ['Longevity', `−${L.cost}%`], L.hurt.length && ['Injuries', L.hurt.map(h => `${h.name} (${weeks(h.until - L.week)})`).join(', ')], L.cut && ['Contract', `${C.org(W, L.org).name} let you go${typeof L.cut === 'string' ? ` after ${L.cut}` : ''}`]]), climbed(L.why));
   }
@@ -374,7 +374,7 @@
     if (at === 'top') { const best = C.world(W).slice(0, 50); return [el('div', { class: 'col one' }, pick, table(best, undefined, undefined, C.form(W, best)))]; }
     const order = C.ranking(W, at), champ = at.champ != null;
     return [el('div', { class: 'col one' }, pick, el('button', { type: 'button', class: 'line-btn', onclick: () => club(at), 'data-k': 'club' }, el('span', {}, el('b', {}, `Tier ${at.tier}, ${T[at.tier].name.toLowerCase()}`), el('small', {}, `${at.city}, since ${C.year(W, at.from)}. Past champions and rules.`)), icon('next')),
-      at.seen ? el('p', { class: 'note' }, `Arrows show the places won or lost since before ${titleOf(at, at.seen.no)}.`) : null, table(order, i => (champ ? (i ? i : 'C') : i + 1), undefined, C.form(W, order), C.moves(W, at)))];
+      at.seen ? el('p', { class: 'note' }, `Arrows show the places won or lost since before ${titleOf(at, at.seen.no)}. NR means not ranked: they have not fought here yet.`) : null, table(order, (i, p) => (champ && !i ? 'C' : p.of ? i + (champ ? 0 : 1) : 'NR'), undefined, C.form(W, order), C.moves(W, at)))];
   }
   function club(o) {
     const r = C.rules(o), t = C.rules(o, true), champ = W.people[o.champ], past = o.reigns.slice().reverse(), open = !!o.m, line = open ? C.view(W, o).line : [];

@@ -47,7 +47,7 @@
     return v;
   };
   /* A contender fight: two of the best, both winning, and no belt yet. It is fought by the rules of a title fight. */
-  C.isTop = (v, p, x) => [p, x].every(y => { const i = v.info.get(y.id); return i && i.at <= 4 && i.wins && y.id !== v.o.champ; });
+  C.isTop = (v, p, x) => [p, x].every(y => { const i = v.info.get(y.id); return i && i.at <= 6 && i.wins && y.id !== v.o.champ; });
   const met = (a, b) => (a.met || []).indexOf(b.id);
   /* Everything two people have been through in this organization: { n, week, won: { id: times } }, or nothing if they never met here. */
   const pair = (a, b) => (a < b ? a * 1e7 + b : b * 1e7 + a);
@@ -148,9 +148,7 @@
   C.onTheLine = function (W, p) {
     const o = C.orgOf(W, p); if (!o || o.champ === p.id) return '';
     const then = Object.assign({}, p, { elo: p.elo - (p.w + p.l < 8 ? 56 : 34) * 1.15, st: Math.min(0, p.st) - 1, of: p.of + 1, met: [], run: ((p.run || '') + 'L').slice(-6) });
-    C.sink(o, p, then);
-    const all = o.m.map(id => W.people[id]).filter(x => x !== p), mark = C.standing(o, then);
-    return C.review(W, o, p, (all.filter(x => C.standing(o, x) > mark).length + 2) / (all.length + 1), then);
+    return C.review(W, o, p, C.sunk(W, o, p, then), then);
   };
 
   /* ---------- your offers ---------- */
@@ -166,7 +164,7 @@
     if (higher >= 4) return ['Step up', p.st > 0 ? `You keep winning, so they want to see you against ${rank(b.at)}.` : `${last} is ranked ${rank(b.at)} and needs an opponent.`, 1.15];
     if (higher <= -4) return p.st < 0 ? ['Way back', 'You lost last time, so they are giving you somebody further down.', .9] : ['Defend your place', `${last} is coming up and wants your spot in the ranking.`, 1];
     if (a.finisher && b.finisher && v.b.action >= .8) return ['Crowd pleaser', 'Two finishers. They do not expect the judges to be needed.', 1.1];
-    return ['Ranking fight', p.of ? `${rank(a.at).replace(/^t/, 'T')} against ${rank(b.at)}. The winner moves up.` : 'They want to see what they have signed.', 1];
+    return ['Ranking fight', p.of && x.of ? `${rank(a.at).replace(/^t/, 'T')} against ${rank(b.at)}. The winner moves up.` : p.of ? `${last} is new there, and they want to see how good.` : 'They want to see what they have signed.', 1];
   }
   /* Your fights are on the organization's own shows, so the date is the next one you can make. */
   C.nextDates = function (W, o) {

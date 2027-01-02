@@ -156,7 +156,7 @@
   C.signWith = function (W, d) {
     const p = C.me(W), o = C.org(W, d.org), old = C.orgOf(W, p), t = T[o.tier];
     /* a full roster makes room at the bottom */
-    if (o.m.length >= t.size) { const low = C.ranking(W, o).reverse().find(x => x.id !== o.champ && !x.bk); if (low) C.release(W, low); }
+    if (o.m.length >= t.size) { const low = C.ranking(W, o).reverse().find(x => x.of && x.id !== o.champ && !x.bk); if (low) C.release(W, low); }
     if (old && old.champ === p.id) note(W, `You give up the ${old.name} title.`);
     C.join(W, p, o); my0(W); W.my.pay = d.pay; W.my.deals = []; W.my.offers = []; p.out = Math.min(p.out, W.week + 4);
     C.news(W, `${p.n} signs with ${o.name}.`, 8, o.id);
@@ -179,7 +179,7 @@
   const WEEKS = { hand: [6, 14, 26], arm: [8, 16, 30], leg: [8, 20, 38], ribs: [5, 9, 14], nose: [3, 5, 9] }, CUT = [2, 4, 9];
   C.settle = function (W, F) {
     const my = W.my, b = my.fight, p = C.me(W), foe = W.people[b.foe], o = C.org(W, b.org), r = W.rng, q = F.result, i = b.red ? 0 : 1, wt = b.wt || C.weighIn(W), x = F.f[i], y = F.f[1 - i];
-    const before = { rank: C.rank(W, p), elo: p.elo, lon: p.lon, champ: o.champ === p.id, tag: C.rankTag(W, foe) }, how = /KO/.test(q.method) ? 'KO' : q.method === 'Submission' ? 'SUB' : q.method === 'Draw' ? 'Draw' : 'DEC';
+    const before = { rank: p.of || o.champ === p.id ? C.rank(W, p) : null, elo: p.elo, lon: p.lon, champ: o.champ === p.id, tag: C.rankTag(W, foe) }, how = /KO/.test(q.method) ? 'KO' : q.method === 'Submission' ? 'SUB' : q.method === 'Draw' ? 'Draw' : 'DEC';
     const [a, c] = b.red ? [p, foe] : [foe, p];
     W.week = Math.max(W.week, b.week);
     const won = q.winner === i, lost = q.winner === 1 - i, sold = C.payoff(W, { won, lost, how });
@@ -210,12 +210,12 @@
     if (!b.title || !(champ || before.champ)) C.news(W, `${p.n} ${won ? 'beats' : lost ? 'loses to' : 'draws with'} ${foe.n}${how === 'Draw' ? '' : C.how({ how, round: q.round, detail: q.detail })}.`, 8);
     /* and what people make of it */
     if (p.lon <= 0) { C.end(W, 'The doctors will never clear you again.'); return my.last; }
-    const order = C.ranking(W, o), why = C.review(W, o, p, order.indexOf(p) / order.length);             // the same rules as for everybody else
+    const why = C.review(W, o, p, C.depth(W, o, p));             // the same rules as for everybody else
     if (why) { my.last.cut = why; note(W, `${o.name} lets you go after ${why}.`); letGo(W); }
-    else { my.last.to = C.rank(W, p); if (won && moved && my.last.to) my.last.why = { up: my.last.to < before.rank ? moved.up : [], down: my.last.to > Math.max(1, moved.at + (o.champ == null ? 1 : 0)) ? moved.down.concat('your earlier results') : moved.down }; if (won && (p.st >= 3 || champ || (my.last.to <= 4 && p.st >= 2))) scout(W); }
+    else { my.last.to = C.rank(W, p); if (won && moved && my.last.to) my.last.why = { up: before.rank == null || my.last.to < before.rank ? moved.up : [], down: moved.down }; if (won && (p.st >= 3 || champ || (my.last.to <= 4 && p.st >= 2))) scout(W); }
     return my.last;
   };
-  C.end = function (W, why) { const p = C.me(W); C.pullOut(W); if (W.my.body) p.size = Math.round(C.size(W, p) * 100) / 100; C.retire(W, p, why); p.mine = 1; W.my.done = { why, week: W.week }; C.news(W, `${p.n} retires at ${Math.floor(C.age(W, p))} with a record of ${C.record(p)}.`, 9); };
+  C.end = function (W, why) { const p = C.me(W); C.pullOut(W); W.my.offers = []; W.my.deals = []; if (W.my.body) p.size = Math.round(C.size(W, p) * 100) / 100; C.retire(W, p, why); p.mine = 1; W.my.done = { why, week: W.week }; C.news(W, `${p.n} retires at ${Math.floor(C.age(W, p))} with a record of ${C.record(p)}.`, 9); };
   /* One sentence on what a career amounted to. */
   C.verdict = function (W, p) {
     if (p.leg >= C.HALL * 3) return 'One of the greatest there has ever been.';

@@ -21,6 +21,7 @@
     o.card.list = o.card.list.map(x => [x, worth(x)]).sort((x, y) => y[1] - x[1]).map(x => x[0]);
   }
   C.book = function (W, o) {
+    C.tidy(W, o);
     const at = o.next, v = C.view(W, o), my = W.my, mine = my && my.fight && my.fight.org === o.id && my.fight.week === at ? my.fight : null, asked = spoken(W);
     const ready = v.order.filter(p => p.id !== W.me && p.out <= at && !p.bk && !asked.has(p.id)), can = new Set(ready), champ = o.champ == null ? null : W.people[o.champ];
     let card = [];
