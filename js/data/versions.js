@@ -1,6 +1,12 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.20.1', date: 'January 2027', title: 'Where the money comes from', parts: [
+      ['Career', [
+        'After a fight, fold out “How your pay adds up” to see every step from your contract to what you were paid.',
+        'The latest fights on a profile say what was at stake: title defense, won the title or lost it. Your own offers and fights say title defense too.']],
+      ['Fights', [
+        'The damage view is only the head and the body now, without the list of injuries.']]] },
     { v: '1.20.0', date: 'January 2027', title: 'Less text everywhere', parts: [
       ['Career', [
         'Rankings, Events, World and your fighter show the important part first, and the rest is one tap away. Long lists start short.',

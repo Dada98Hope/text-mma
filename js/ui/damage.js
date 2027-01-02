@@ -6,7 +6,7 @@
   const level = v => (v > 72 ? 4 : v > 50 ? 3 : v > 30 ? 2 : v > 12 ? 1 : 0);
   const HURT = { hand: ['', 'hand is hurt', 'hand is badly hurt', 'hand is broken'], arm: ['', 'is hurt', 'is badly hurt', 'is wrecked'], leg: ['', 'is hurt', 'is badly hurt', 'is wrecked'], ribs: ['', 'ribs are hurt', 'ribs are badly hurt', 'ribs are broken'], nose: ['', 'Broken nose', 'Badly broken nose', 'Shattered nose'] };
 
-  /* Everything wrong with a fighter in words, worst first. */
+  /* Everything wrong with a fighter in words, worst first. The picture says it on the screen, and a screen reader says it in words. */
   MMA.ailments = function (x) {
     const out = [], add = (w, t) => out.push([w, t.replace(/^./, c => c.toUpperCase())]);
     for (const c of x.cuts) add(c.sev * 24 + c.flow * 20, `${['', 'small cut', 'cut', 'deep cut'][c.sev]} ${c.where}${c.flow > .15 ? ', bleeding' : ''}`);
@@ -26,7 +26,7 @@
   class DamageView {
     constructor(x) {
       this.x = x; this.key = '';
-      this.list = el('ul'); this.parts = {}; this.eyes = {};
+      this.parts = {}; this.eyes = {};
       const face = svg('g', { transform: 'translate(-6 18) scale(1.26)' }), body = svg('g', { transform: 'translate(92 2)' });
       const shape = (home, key, tag, props) => { const n = svg(tag, props); home.append(n); if (key) this.parts[key] = n; return n; };
       /* face */
@@ -50,7 +50,7 @@
         shape(body, 'hand' + s, 'circle', { cx: i ? 85 : 11, cy: 63.500, r: 6 });
       });
       this.art = svg('svg', { viewBox: '0 0 190 148', class: 'hurt-map', role: 'img' }, face, body);
-      this.node = el('div', { class: 'hurt' }, this.art, this.list);
+      this.node = el('div', { class: 'hurt' }, this.art);
       this.update();
     }
     update() {
@@ -74,8 +74,6 @@
         if (flow) out.push(svg('path', { d: `M${cx + 1} ${cy}v${6 + 8 * flow}`, class: 'cut', 'stroke-width': .8 + flow * .6 }));
         return out;
       }), ...runs.flatMap((n, k) => (n ? [svg('path', { d: k ? `M43 65.5v${2 + 4 * n}` : `M33.5 53.5v${2 + 3 * n}${n > 1 ? `M38.5 53.5v${1 + 2 * n}` : ''}`, class: 'cut', 'stroke-width': 1 + n * .35 })] : [])));
-      const more = words.length - 5;
-      this.list.replaceChildren(...(words.length ? words.slice(0, more > 1 ? 4 : 5) : ['No visible damage']).map(t => el('li', { class: words.length ? '' : 'none' }, t)), ...(more > 1 ? [el('li', { class: 'none' }, `And ${words.length - 4} more`)] : []));
       this.art.setAttribute('aria-label', `${x.short}: ${words.length ? words.join(', ') : 'no visible damage'}`);
     }
   }

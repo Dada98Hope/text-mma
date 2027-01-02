@@ -143,7 +143,7 @@
   };
   C.accept = function (W, x) {
     const p = C.me(W), foe = W.people[x.foe], o = C.orgOf(W, p);
-    W.my.fight = { at: W.week, foe: foe.id, org: o.id, week: x.week, title: x.title, top: !!x.top, pay: x.pay, ev: o.ev + (x.week > o.next ? 1 : 0), seed: W.rng.int(1, 2 ** 31), says: C.coachOn(W, x), red: o.champ === p.id || (o.champ !== foe.id && C.rank(W, p) < C.rank(W, foe)) };
+    W.my.fight = { at: W.week, foe: foe.id, org: o.id, week: x.week, title: x.title, top: !!x.top, pay: x.pay, parts: x.parts, kind: x.kind, ev: o.ev + (x.week > o.next ? 1 : 0), seed: W.rng.int(1, 2 ** 31), says: C.coachOn(W, x), red: o.champ === p.id || (o.champ !== foe.id && C.rank(W, p) < C.rank(W, foe)) };
     foe.bk = 1; p.bk = 1; W.my.offers = []; W.my.off = null;
     C.addMine(W);
     if (o.tier >= 3 || x.title) C.news(W, `${p.n} will fight ${foe.n}${x.title ? ` for the ${o.name} title` : ''} in ${C.date(W, x.week)}.`, 8);
@@ -250,7 +250,7 @@
     /* nothing teaches like a real fight */
     p.s = p.s.map((v, k) => Math.round((v + Math.max(0, C.ceiling(p, k) - v) * (KEYS[k] === 'iq' ? .03 : .008)) * 1000) / 1000);
     const champ = o.champ === p.id;
-    my.last = { week: W.week, foe: foe.id, won, lost, how, detail: q.detail, round: q.round, title: b.title, newChamp: champ && !before.champ, lostBelt: before.champ && !champ, pay, hurt, cost: Math.round(cost * 10) / 10, from: before.rank, to: null, tag: before.tag, org: o.id, extra: sold.extra, fin: more.fin, gate: sold.gate, hype: sold.hype, buzz: sold.buzz, word: sold.word, wt: wt || null, elo: Math.round(p.elo - before.elo) };
+    my.last = { week: W.week, foe: foe.id, won, lost, how, detail: q.detail, round: q.round, title: b.title, newChamp: champ && !before.champ, lostBelt: before.champ && !champ, pay, hurt, cost: Math.round(cost * 10) / 10, from: before.rank, to: null, tag: before.tag, org: o.id, extra: sold.extra, fin: more.fin, parts: b.parts, kind: b.kind, gate: sold.gate, hype: sold.hype, buzz: sold.buzz, word: sold.word, wt: wt || null, elo: Math.round(p.elo - before.elo) };
     if (!b.title || !(champ || before.champ)) C.news(W, `${p.n} ${won ? 'beats' : lost ? 'loses to' : 'draws with'} ${foe.n}${how === 'Draw' ? '' : C.how({ how, round: q.round, detail: q.detail })}.`, 8);
     /* and what people make of it */
     if (p.lon <= 0) { C.end(W, 'The doctors will never clear you again.'); return my.last; }

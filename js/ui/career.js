@@ -85,7 +85,7 @@
   const meter = (label, n) => { const text = HEAT.find(x => n < x[0])[1]; return el('div', { class: 'life hype', role: 'img', 'aria-label': `${label}: ${n} of 100, ${text}` }, el('p', {}, el('b', {}, label), el('span', {}, `${n}, ${text}`)), el('div', { class: 'life-bar' }, ...Array.from({ length: 20 }, (_, i) => el('i', { class: i * 5 < n ? 'on' : '' })))); };
   const many = n => n.toLocaleString('en-US'), seats = (sold, cap, over) => (sold >= cap * .985 ? `Sold out, ${many(sold)} people` : `${many(sold)} of ${many(cap)} seats ${over ? 'filled' : 'sold'}`);
   const whys = list => (list.length ? el('p', { class: 'whys' }, list.slice(0, 3).join('. ') + '.') : null);
-  const facts = rows => el('dl', { class: 'facts' }, ...rows.filter(Boolean).flatMap(([a, b]) => [el('dt', {}, a), el('dd', {}, b)]));
+  const facts = (rows, cls = '') => el('dl', { class: 'facts' + cls }, ...rows.filter(Boolean).flatMap(([a, b]) => [el('dt', {}, a), el('dd', {}, b)]));
   function ask(title, text, action, go) {
     const box = $('c-ask');
     box.replaceChildren(el('h2', {}, title), el('p', {}, text), ...(action ? [el('button', { type: 'button', class: 'cta', onclick: () => { box.close(); go(); } }, action)] : []), el('button', { type: 'button', class: 'plain', onclick: () => box.close() }, action ? 'Go back' : 'OK'));
@@ -186,7 +186,7 @@
     const b = W.my.fight; if (!b) return null;
     const p = C.me(W), foe = W.people[b.foe], o = C.org(W, b.org), left = b.week - W.week, hurt = C.excuse(W), hurtIn = hurt && b.brave !== hurt.name + hurt.until ? hurt : null, two = b.red ? [p, foe] : [foe, p], q = C.read(W, foe), due = C.mustWeigh(W) || C.mustDecide(W);
     const half = (x, i) => el('div', { class: `half ${i ? 'blue' : 'red'}` }, MMA.bigName('p', x.n, tag(x)), el('p', {}, `${C.record(x)}, ${bg(x)}`), b.wt ? el('p', {}, C.kg((x === p ? b.wt : b.wt.foe).in)) : null);
-    return { title: b.title ? 'Title fight' : b.top ? 'Contender fight' : 'Next fight', body: [el('div', { class: 'bill' }, el('div', { class: 'bill-sides' }, half(two[0], 0), half(two[1], 1), el('span', { class: 'vs', 'aria-hidden': 'true' }, 'VS'))),
+    return { title: b.title ? forTitle(b.org) : b.top ? 'Contender fight' : 'Next fight', body: [el('div', { class: 'bill' }, el('div', { class: 'bill-sides' }, half(two[0], 0), half(two[1], 1), el('span', { class: 'vs', 'aria-hidden': 'true' }, 'VS'))),
       figs([left <= 0 ? 'Now' : String(left), left <= 0 ? 'fight week' : left === 1 ? 'week' : 'weeks'], [money(b.pay), 'twice if you win'], [...odds(b).slice(0, 1), 'coach says', odds(b)[1]]),
       C.mustDecide(W) ? decide(b) : hurtIn ? camp(b, hurtIn) : null, job() ? el('p', { class: 'warn' }, job()) : null, b.wt && !b.wt.ask ? weighed(b) : b.wt && b.wt.in < b.wt.lb ? el('p', { class: 'note' }, worn(b.wt.drain)) : null, quote(tip(b)),
       el('div', { class: 'rows' }, row('foe', foe.n, `${bg(foe)}, ${age(foe)}`, () => profile(foe)), planRow(), onCard(o, b)),
@@ -241,6 +241,8 @@
   };
   /* What else is unusual about fights there, as a sentence, or nothing. */
   const ways = o => { const r = C.rules(o), w = [r.rest > 60 && `${r.rest / 60}-minute breaks`, r.scoring === 'whole' && 'judged as one whole fight'].filter(Boolean); return w.length ? ` ${up(w.join(', '))}.` : ''; };
+  /* Your own title fight, by what you have at stake. */
+  const forTitle = org => (C.org(W, org).champ === W.me ? 'Title defense' : 'Title fight');
   const KIND = { title: 'Title shot', defense: 'Title defense', up: 'Step up', even: 'Even match', down: 'Should win' };      // offers from before there were matchmakers
   const mood = () => { const t = [C.mood(W), job()].filter(Boolean).join(' '); return t ? el('p', { class: 'warn' }, t) : null; };
   const job = () => (C.onTheLine(W, C.me(W)) ? 'Your job is on the line. Lose the next one and they may let you go.' : '');
@@ -258,7 +260,7 @@
   const answer = left => `Answer within ${weeks(Math.max(1, left))}.`;
   function boutPage(x) {
     const o = C.orgOf(W, C.me(W)), my = W.my, foe = W.people[x.foe], left = x.week - W.week, q = C.read(W, foe), no = () => { C.refuse(W, x); done(); };
-    return { title: x.title ? 'Title fight' : 'Fight offer', color: 'blue', gold: x.title, who: foe,
+    return { title: x.title ? `${forTitle(C.me(W).org)} offer` : 'Fight offer', color: 'blue', gold: x.title, who: foe,
       body: [figs([left <= 0 ? 'Now' : String(left), left === 1 ? 'week' : left <= 0 ? 'this week' : 'weeks'], [money(x.pay), 'twice if you win'], [odds(x)[0], 'coach says', odds(x)[1]]), mood(), quote(tip(x)),
         el('div', { class: 'rows' }, row('foe', `About ${C.last(foe.n)}`, [isNew(foe), `${age(foe)} years old`].filter(Boolean).join(', '), () => profile(foe))),
         more('Why this fight?', el('p', { class: 'why' }, x.why || 'It is a fight that makes sense for them.'), facts([['Kind', KIND[x.kind] || x.kind], ['Event', `${o.name} ${o.ev + (x.week > o.next ? 1 : 0)}`], ['Date', C.day(W, x.week)], ['Length', `${up(length(o, x.title || x.top))}.${ways(o)}`], ['You', `Overall ${ovr(C.me(W))}`], [C.last(foe.n), `Overall ${about(q.all)}`], C.cls(W) && ['Size', C.sizeText(W, foe)]])),
@@ -339,11 +341,18 @@
   const climbed = w => (w && (w.up.length || w.down.length) ? el('p', { class: 'note' }, [w.up.length && `What moved you up: ${list(w.up)}.`, w.down.length && `What held you back: ${list(w.down)}.`].filter(Boolean).join(' ')) : null);
   const fresher = p => { const L = W.my.last; return L && W.week - L.week < 2 && (p.org == null || p.org === L.org) ? L : null; };
   const outcome = L => (L.newChamp ? 'Champion' : L.lostBelt ? 'You lost the title' : L.won ? (L.title ? 'You keep the title' : 'You won') : L.lost ? 'You lost' : 'A draw');
+  /* From the contract to what was paid. Fights booked before 1.20.1 do not know their first steps, and start at the show money. */
+  function payslip(L) {
+    const wt = L.wt || {}, show = Math.round((L.pay - (L.extra || 0) - (L.fin || 0) - (wt.bonus || 0) + (wt.fine || 0)) / (L.won ? 2 : 1)), plus = (name, x) => (x ? [name, `${x < 0 ? '−' : '+'}${money(Math.abs(x))}`] : null);
+    const known = Array.isArray(L.parts) && L.parts.every(Number.isFinite), [base, named] = known ? L.parts : [show, show];
+    return facts([[known ? 'Show money in your contract' : 'Show money for this fight', money(base)], plus('Your rank and name', named - base), plus(L.title ? (L.lostBelt || (!L.newChamp && L.to === 0) ? 'Title defense' : 'Title fight') : /^(Short notice|Rematch|Title eliminator)$/.test(L.kind) ? L.kind : 'This matchup', show - named), plus('For the win', L.won ? show : 0),
+      plus('Finish bonus', L.fin), plus('From ticket sales', L.extra), plus('They missed weight', wt.bonus), plus('You missed weight', -(wt.fine || 0)), ['Total', money(L.pay)]], ' sum');
+  }
   function aftermath() {
     const L = fresher(C.me(W)); if (!L) return null;
     const foe = W.people[L.foe], how = L.how === 'KO' ? `by ${/stoppage/.test(L.detail) ? L.detail : 'knockout'} in round ${L.round}` : L.how === 'SUB' ? `by ${L.detail} in round ${L.round}` : L.how === 'DEC' ? 'on the scorecards' : '';
     const moved = L.cut || L.to == null ? null : L.to === 0 ? 'Champion' : L.from == null ? `New at ${ordinal(L.to)}` : L.from === L.to ? `Still ${ordinal(L.to)}` : `${ordinal(L.from)} to ${ordinal(L.to)}`;
-    return { title: outcome(L), body: [el('p', {}, L.won ? 'Against ' : L.lost ? 'To ' : 'With ', link(foe, L.tag), ` ${how}`.trimEnd() + '.'), L.word ? el('p', { class: 'last-word' }, L.word) : null, facts([['Paid', money(L.pay)], L.wt && L.wt.fine && ['Missed weight', `−${money(L.wt.fine)}`], L.wt && L.wt.bonus && ['They missed weight', `+${money(L.wt.bonus)}`], L.fin && ['Finish bonus', money(L.fin)], L.extra && ['From ticket sales', money(L.extra)], L.gate && ['Crowd', seats(L.gate[1], L.gate[2], true)], L.buzz && ['Your name', L.buzz > 1.5 ? 'Much bigger now' : L.buzz > 0 ? 'A little bigger' : L.buzz > -1.5 ? 'A little smaller' : 'Much smaller now'], moved && ['Ranking', moved], ['Longevity', `−${L.cost}%`], L.hurt.length && ['Injuries', L.hurt.map(h => `${h.name} (${weeks(h.until - L.week)})`).join(', ')], L.cut && ['Contract', `${C.org(W, L.org).name} let you go${typeof L.cut === 'string' ? ` after ${L.cut}` : ''}`], L.over && ['Contract', `Over, and ${C.org(W, L.org).name} has no new one for you`], L.held && ['Contract', 'Three more fights, because you won the title']]), climbed(L.why) ? more('Why your ranking moved', climbed(L.why)) : null] };
+    return { title: outcome(L), body: [el('p', {}, L.won ? 'Against ' : L.lost ? 'To ' : 'With ', link(foe, L.tag), ` ${how}`.trimEnd() + '.'), L.word ? el('p', { class: 'last-word' }, L.word) : null, facts([['Paid', money(L.pay)], L.gate && ['Crowd', seats(L.gate[1], L.gate[2], true)], L.buzz && ['Your name', L.buzz > 1.5 ? 'Much bigger now' : L.buzz > 0 ? 'A little bigger' : L.buzz > -1.5 ? 'A little smaller' : 'Much smaller now'], moved && ['Ranking', moved], ['Longevity', `−${L.cost}%`], L.hurt.length && ['Injuries', L.hurt.map(h => `${h.name} (${weeks(h.until - L.week)})`).join(', ')], L.cut && ['Contract', `${C.org(W, L.org).name} let you go${typeof L.cut === 'string' ? ` after ${L.cut}` : ''}`], L.over && ['Contract', `Over, and ${C.org(W, L.org).name} has no new one for you`], L.held && ['Contract', 'Three more fights, because you won the title']]), more('How your pay adds up', payslip(L)), climbed(L.why) ? more('Why your ranking moved', climbed(L.why)) : null] };
   }
   function training() {
     const p = C.me(W), my = W.my, s = C.stats(p), lim = limits(p), set = (k, v) => { my[k] = v; done(); }, hurt = C.hurtNow(W), g = MMA.GYMS[my.gym], got = C.gains(W), by = i => (got && i >= 0 ? got.by[i] : 0), time = got && (got.weeks === 1 ? 'the last week' : `the last ${got.weeks} weeks`);
@@ -466,7 +475,7 @@
       node: () => hero('last', L.won ? 'won' : '', `Against ${C.last(W.people[L.foe].n)}`, L.to != null && !L.cut ? ordinal(L.to) : '', big(outcome(L)), [L.how === 'DEC' ? 'Decision' : L.how === 'KO' || L.how === 'SUB' ? `${L.how}, round ${L.round}` : '', `+${money(L.pay)}`], L.cut ? 'They let you go' : L.over ? 'No new contract' : L.hurt.length ? 'You got hurt' : '', result.go) };
     if (b) {
       const foe = W.people[b.foe], left = b.week - W.week, hurt = C.excuse(W); C.coachOn(W, b);
-      now.push({ node: () => hero('fight', 'foe' + (b.title ? ' gold' : ''), b.title ? 'Title fight' : b.top ? 'Contender fight' : 'Next fight', C.day(W, b.week), MMA.bigName('span', foe.n, tag(foe)), [left <= 0 ? 'Fight week' : weeks(left), odds(b)[0]],
+      now.push({ node: () => hero('fight', 'foe' + (b.title ? ' gold' : ''), b.title ? forTitle(b.org) : b.top ? 'Contender fight' : 'Next fight', C.day(W, b.week), MMA.bigName('span', foe.n, tag(foe)), [left <= 0 ? 'Fight week' : weeks(left), odds(b)[0]],
         C.mustDecide(W) ? 'They missed weight. You decide.' : hurt && b.brave !== hurt.name + hurt.until ? 'You are hurt. Fight or pull out?' : job() ? 'Must win' : '', () => page(fightPage)) });
     }
     if (result && seen !== L.week) now.push(result);
@@ -474,7 +483,7 @@
     const bid = (y, i) => { const go = () => openOffer(i);
       if (y.d) { const d = y.d, q = C.org(W, d.org), own = q === o, pay = money(C.show0(q, d.pay)); return { k: y.k, title: q.name, text: `${own ? 'New contract' : `Tier ${q.tier}`}, ${fightsOf(d.n)}, ${pay}`, dot: 1, go, node: () => hero(y.k, 'paper', own ? 'They want to keep you' : 'Contract offer', own ? '' : `Tier ${q.tier}`, el('span', { class: 'now-org' }, q.name), [fightsOf(d.n), pay], C.overdue(W) ? 'Your contract is over' : '', go) }; }
       const x = y.x, foe = W.people[x.foe]; C.coachOn(W, x);
-      return { k: y.k, title: foe.n, text: `${x.title ? 'Title fight, ' : ''}${weeks(x.week - W.week)}, ${money(x.pay)}, ${odds(x)[0].toLowerCase()}`, dot: 1, go, node: () => hero(y.k, 'foe' + (x.title ? ' gold' : ''), x.title ? 'Title fight offer' : 'Fight offer', money(x.pay), MMA.bigName('span', foe.n, tag(foe)), [weeks(x.week - W.week), odds(x)[0]], my.no ? 'They are losing patience' : p.miss ? 'You missed weight last time' : job() ? 'Must win' : '', go) }; };
+      return { k: y.k, title: foe.n, text: `${x.title ? `${forTitle(p.org)}, ` : ''}${weeks(x.week - W.week)}, ${money(x.pay)}, ${odds(x)[0].toLowerCase()}`, dot: 1, go, node: () => hero(y.k, 'foe' + (x.title ? ' gold' : ''), x.title ? `${forTitle(p.org)} offer` : 'Fight offer', money(x.pay), MMA.bigName('span', foe.n, tag(foe)), [weeks(x.week - W.week), odds(x)[0]], my.no ? 'They are losing patience' : p.miss ? 'You missed weight last time' : job() ? 'Must win' : '', go) }; };
     const bids = all.map(bid), lines = a => el('div', { class: 'rows' }, ...a.map(x => row(x.k, x.title, x.text, x.go, { dot: x.dot }))), many = bids.length > 2 || (bids.length === 2 && !!all[0].d === !!all[1].d);
     const main = [];
     if (!now.length && many) main.push(el('h2', { class: 'now-title' }, all.every(y => y.x) ? 'Pick your fight' : C.overdue(W) ? 'Your contract is over' : o ? 'Offers' : my.last || my.left ? 'Who will have you' : 'Choose where to start'), lines(bids));
@@ -637,10 +646,12 @@
     const gone = p.w + p.l + p.d - f.length, rest = gone > 0 ? el('p', { class: 'note' }, `${gone} older fight${gone > 1 ? 's are' : ' is'} no longer on record.`) : null;
     let was;                                                                            // one heading per organization, not its name on every line
     const head = x => { const o = x.org ? x.org.name : ''; if (o === was) return []; was = o; return [el('li', { class: 'month' }, o || 'Elsewhere')]; };
-    return f.length ? el('div', {}, el('ol', { class: 'log' }, ...f.flatMap(x => [...head(x), el('li', {}, el('b', { class: 'res ' + x.res }, x.res), el('p', {}, el('span', {}, link(x.foe, x.tag)), el('small', {}, `${{ KO: 'KO', SUB: up(x.detail), DEC: 'Decision', Draw: 'Draw' }[x.how]}${x.how === 'KO' || x.how === 'SUB' ? `, round ${x.round}` : ''}`)), el('p', {}, el('span', {}, C.date(W, x.week)), x.title ? el('small', { class: 'gold-text' }, { won: 'Won the title', kept: 'Kept the title', lost: 'Lost the title' }[x.belt] || 'Title fight') : null))])), rest) : rest || el('p', { class: 'note' }, 'No fights on record yet.');
+    return f.length ? el('div', {}, el('ol', { class: 'log' }, ...f.flatMap(x => [...head(x), el('li', {}, el('b', { class: 'res ' + x.res }, x.res), el('p', {}, el('span', {}, link(x.foe, x.tag)), el('small', {}, `${{ KO: 'KO', SUB: up(x.detail), DEC: 'Decision', Draw: 'Draw' }[x.how]}${x.how === 'KO' || x.how === 'SUB' ? `, round ${x.round}` : ''}`)), el('p', {}, el('span', {}, C.date(W, x.week)), stakes(x)))])), rest) : rest || el('p', { class: 'note' }, 'No fights on record yet.');
   }
   /* The last few, in a line each. */
-  const latest = (p, n) => { const f = C.log(W, p.id).slice(0, n); return f.length ? el('ol', { class: 'log brief' }, ...f.map(x => el('li', {}, el('b', { class: 'res ' + x.res }, x.res), el('p', {}, link(x.foe, x.tag)), el('p', {}, el('small', {}, { KO: `KO, round ${x.round}`, SUB: `SUB, round ${x.round}`, DEC: 'Decision', Draw: 'Draw' }[x.how]))))) : null; };
+  /* What a title fight was for this fighter. */
+  const stakes = x => (x.title ? el('small', { class: 'gold-text' }, { won: 'Won the title', kept: 'Title defense', lost: 'Lost the title' }[x.belt] || 'Title fight') : null);
+  const latest = (p, n) => { const f = C.log(W, p.id).slice(0, n); return f.length ? el('ol', { class: 'log brief' }, ...f.map(x => el('li', {}, el('b', { class: 'res ' + x.res }, x.res), el('p', {}, el('span', {}, link(x.foe, x.tag)), stakes(x)), el('p', {}, el('small', {}, { KO: `KO, round ${x.round}`, SUB: `SUB, round ${x.round}`, DEC: 'Decision', Draw: 'Draw' }[x.how]))))) : null; };
   /* Overall, four times a year. */
   function chart(p) {
     const d = W.my && W.my.line;

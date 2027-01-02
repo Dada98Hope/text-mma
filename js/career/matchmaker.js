@@ -186,7 +186,7 @@
   function offer(v, week, x, kind, why, more, o2 = {}) {
     const { W, o } = v, p = W.people[W.me], me = v.info.get(p.id), c = MMA.sigmoid(C.edge(p, x));
     return { foe: x.id, kind, why, title: !!o2.title, top: !o2.title && C.isTop(v, p, x), week, until: Math.min(W.week + 5, week - 1), soft: !!o2.soft || (c < .2 && !o2.title),
-      pay: C.purse(o, W.my.pay || 1, me.at, me.draw, more * (o2.title ? 2.5 : 1)) };
+      pay: C.purse(o, W.my.pay || 1, me.at, me.draw, more * (o2.title ? 2.5 : 1)), parts: [C.show0(o, W.my.pay || 1), C.purse(o, W.my.pay || 1, me.at, me.draw)] };          // parts: what the contract says, and with rank and name. Only for showing
   }
   /* What the matchmaker puts in front of you, if anything. Usually one fight. People who sell tickets get a say. */
   C.offersFor = function (W) {
