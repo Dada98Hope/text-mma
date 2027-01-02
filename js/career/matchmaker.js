@@ -148,6 +148,7 @@
   C.onTheLine = function (W, p) {
     const o = C.orgOf(W, p); if (!o || o.champ === p.id) return '';
     const then = Object.assign({}, p, { elo: p.elo - (p.w + p.l < 8 ? 56 : 34) * 1.15, st: Math.min(0, p.st) - 1, of: p.of + 1, met: [], run: ((p.run || '') + 'L').slice(-6) });
+    C.sink(o, p, then);
     const all = o.m.map(id => W.people[id]).filter(x => x !== p), mark = C.standing(o, then);
     return C.review(W, o, p, (all.filter(x => C.standing(o, x) > mark).length + 2) / (all.length + 1), then);
   };

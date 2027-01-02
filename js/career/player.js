@@ -184,7 +184,7 @@
     W.week = Math.max(W.week, b.week);
     const won = q.winner === i, lost = q.winner === 1 - i, sold = C.payoff(W, { won, lost, how });
     const bout = C.myBout(W); if (bout) bout.done = 1;
-    C.apply(W, o, a, c, C.outcome(F), b.title, b.no);
+    const moved = C.apply(W, o, a, c, C.outcome(F), b.title, b.no);
     foe.mine = 1; my.fight = null; my.offers = []; my.no = 0; my.wait = wt && wt.over ? W.week + 10 : 0;
     const pay = b.pay * (won ? 2 : 1) + sold.extra + (wt ? (wt.bonus || 0) - (wt.fine || 0) : 0), hurt = [];
     my.cash += pay; my.earned += pay;
@@ -212,7 +212,7 @@
     if (p.lon <= 0) { C.end(W, 'The doctors will never clear you again.'); return my.last; }
     const order = C.ranking(W, o), why = C.review(W, o, p, order.indexOf(p) / order.length);             // the same rules as for everybody else
     if (why) { my.last.cut = why; note(W, `${o.name} lets you go after ${why}.`); letGo(W); }
-    else { my.last.to = C.rank(W, p); if (won && (p.st >= 3 || champ || (my.last.to <= 4 && p.st >= 2))) scout(W); }
+    else { my.last.to = C.rank(W, p); if (won && moved && my.last.to) my.last.why = { up: my.last.to < before.rank ? moved.up : [], down: my.last.to > Math.max(1, moved.at + (o.champ == null ? 1 : 0)) ? moved.down.concat('your earlier results') : moved.down }; if (won && (p.st >= 3 || champ || (my.last.to <= 4 && p.st >= 2))) scout(W); }
     return my.last;
   };
   C.end = function (W, why) { const p = C.me(W); C.pullOut(W); if (W.my.body) p.size = Math.round(C.size(W, p) * 100) / 100; C.retire(W, p, why); p.mine = 1; W.my.done = { why, week: W.week }; C.news(W, `${p.n} retires at ${Math.floor(C.age(W, p))} with a record of ${C.record(p)}.`, 9); };

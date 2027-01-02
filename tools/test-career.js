@@ -274,9 +274,10 @@ function career(W, seed, out) {
 function climbs() {
   const W = make(5 * 31), apply = C.apply; let n = 0;
   C.apply = function (W, o, a, b, res, title, no) {
-    const old = C.ranking(W, o), x = old.indexOf(a), y = old.indexOf(b); apply.call(C, W, o, a, b, res, title, no);
-    if (title) return; const now = C.ranking(W, o);
-    for (const [p, was, other, won] of [[a, x, y, res.win === 0], [b, y, x, res.win === 1]]) { n++; const at = now.indexOf(p); if (won ? at > was || at < Math.min(was, other) - 5 : res.win !== 2 && at < was - 1) bad('a strange climb', `${was} against ${other} to ${at}, ${JSON.stringify(res.how)} ${won}`); }
+    const old = C.ranking(W, o), x = old.indexOf(a), y = old.indexOf(b), out = apply.call(C, W, o, a, b, res, title, no);
+    if (title) return out; const now = C.ranking(W, o);
+    for (const [p, was, other, won] of [[a, x, y, res.win === 0], [b, y, x, res.win === 1]]) { n++; const at = now.indexOf(p); if (won ? at > was || at < Math.min(was, other) - 8 || (p.of === 1 && was > 6 && at < 4) || (p.of > 2 && other < was && was - other < 4 && at > now.indexOf(p === a ? b : a)) || !out.up.concat(out.down).every(t => typeof t === 'string' && !/undefined|NaN/.test(t)) : res.win !== 2 && at < was - 1) bad('a strange climb', `${was} against ${other} to ${at}, ${JSON.stringify(res.how)} ${won}`); }
+    return out;
   };
   try {
     C.begin(W, { n: 'A B', c: 1, from: C.prospect(new MMA.RNG(3), 'boxing'), build: 0 }); C.signWith(W, W.my.deals[0]); let g = 0, fights = 0;

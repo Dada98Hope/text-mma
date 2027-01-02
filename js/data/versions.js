@@ -1,6 +1,11 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.16.1', date: 'January 2027', title: 'Many reasons to climb', parts: [
+      ['Career', ['How far a win moves you in the rankings now depends on many things: who you beat, how you won, your streak, your record, your name and how long you were away. A big win can take you several places past the one you beat.',
+        'Every place near the top is harder to get, and a first win from the bottom is not enough for the top five.',
+        'After a win you can read what moved you up, and what held you back.']]
+    ] },
     { v: '1.16.0', date: 'January 2027', title: 'Your call', parts: [
       ['Career', ['Make your own plan for every fight, or leave it to your coach. Your coach says what they think of every choice, and coaches can be wrong.',
         'In the breaks you decide: listen to your corner, go with your own idea, change nothing, or make a whole new plan. The break waits for you.',
