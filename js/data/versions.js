@@ -1,6 +1,11 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.15.0', date: 'January 2027', title: 'On the scale', parts: [
+      ['Career', ['Every weight cut shows your chance to make weight, worked out from what you weigh and what has to go. The number is real: 80% fails one time in five.',
+        'A harder cut is safer, and it always takes more out of you. An easy one keeps you fresh, if it is enough.',
+        'You find out on the scale, in front of everybody. Your opponent goes first, then you, and the number takes its time. Tap to skip it.']]
+    ] },
     { v: '1.14.0', date: 'January 2027', title: 'One story at a time', parts: [
       ['Career', ['Selling a fight has to make sense now. You cannot praise somebody and insult them before the same fight. Pick a tone, and it decides what you can still say and how the face-off goes.',
         'Opponents can go after you. Hit back or laugh it off, on top of the three things you can do. If they start it, even a good sport may answer.',

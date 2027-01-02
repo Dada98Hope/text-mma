@@ -248,7 +248,7 @@
       el('button', { type: 'button', class: 'line-btn', onclick: gyms, 'data-k': 'gym' }, el('span', {}, el('b', {}, g.name), el('small', {}, `${g.fee ? `${money(g.fee)} a week` : 'Free'}. You have ${money(my.cash)}.`)), icon('next')));
   }
   /* ---------- weight ---------- */
-  const WORN = [[.1, 'You will hardly feel it on fight night.'], [.35, 'It will cost you a little on fight night.'], [.65, 'You will be drained on fight night.'], [1, 'You will be badly drained on fight night.'], [99, 'There will be little left of you on fight night.']], worn = d => WORN.find(x => d < x[0])[1];
+  const WORN = [[.06, 'You will hardly feel it on fight night.'], [.145, 'It will cost you a little on fight night.'], [.33, 'You will be a bit flat on fight night.'], [.65, 'You will be drained on fight night.'], [1, 'You will be badly drained on fight night.'], [99, 'There will be little left of you on fight night.']], worn = d => WORN.find(x => d < x[0])[1];
   function weight() {
     const my = W.my, c = C.cls(W); if (!c || !my.body) return null;
     const b = my.fight, lb = my.body.lean + my.body.fat, lim = C.limit(W, b && b.title), set = (k, v) => { my[k] = v; done(); }, on = b && !b.wt ? C.forecast(W, b.week, b.title) : null, food = MMA.FOOD[my.food];
@@ -266,17 +266,59 @@
     sheet('Food', [el('p', { class: 'note' }, `You have ${money(W.my.cash)}. Better food protects your muscle on a diet and makes weight cuts easier.`), el('div', { class: 'presets' }, ...MMA.FOOD.map((f, i) => el('label', {}, el('input', { type: 'radio', name: 'food', checked: W.my.food === i, disabled: dear(f, i), onchange: () => { W.my.food = i; done(); } }), el('b', {}, f.name), el('small', {}, `${f.fee ? money(f.fee) + ' a week' : 'Free'}${dear(f, i) ? ', too expensive' : ''}. ${f.blurb.replace(/^Free, and it/, 'It')}`))))]);
   }
   /* The weigh-in. What you do in the last days is up to you. */
-  const ODDS = [[.02, 'This will not be enough.'], [.3, 'Probably not enough.'], [.7, 'Could go either way.'], [.98, 'Should be enough.'], [9, 'This gets you there.']];
   function scale() {
-    const b = W.my.fight, q = C.cuts(W), go = k => { C.weighIn(W, k); $('c-sheet').close(); tab = 'home'; view.event = null; done(true); };
+    const b = W.my.fight, q = C.cuts(W), go = k => { C.weighIn(W, k); save(); reveal(b, q.limit); };                    // kept first, so closing the page changes nothing
     sheet('Weigh-in', [el('p', {}, `You weigh ${C.kg(q.lb)}. The limit is ${C.kg(q.limit)}${b.title ? ' for a title fight' : q.limit > C.cls(W).limit ? ', with the extra half a kilo everybody gets when no title is on the line' : ''}.`),
-      ...(q.list.length ? [el('p', { class: q.pct > .08 ? 'warn' : '' }, `${C.less(q.lb, q.limit)} has to go. That is ${C.cutText(q.pct)}.`), ...q.list.map(x => el('button', { type: 'button', class: 'line-btn', 'data-k': 'cut' + x.k, onclick: () => go(x.k) }, el('span', {}, el('b', {}, MMA.CUTS[x.k].name), el('small', {}, `${MMA.CUTS[x.k].blurb} ${ODDS.find(o => x.odds < o[0])[1]} ${worn(x.drain)}`)), icon('next'))),
+      ...(q.list.length ? [el('p', { class: q.pct > .08 ? 'warn' : '' }, `${C.less(q.lb, q.limit)} has to go. That is ${C.cutText(q.pct)}.`), ...q.list.map(x => { const n = Math.round(x.odds * 100); return el('button', { type: 'button', class: 'line-btn cut-btn', 'data-k': 'cut' + x.k, onclick: () => go(x.k) }, el('span', {}, el('b', {}, MMA.CUTS[x.k].name), el('small', {}, `${MMA.CUTS[x.k].blurb} ${worn(x.drain)}`)), el('span', { class: `odds ${n >= 75 ? 'good' : n >= 40 ? '' : 'poor'}` }, el('b', {}, `${n}%`), el('small', {}, 'to make it'))); }),
         el('p', { class: 'note' }, `Missing weight costs 20 to 30% of your purse${b.title ? ', and you cannot win the title' : ''}. The matchmaker will remember it too.`)] : [el('p', {}, 'Nothing to cut.'), btn('Step on the scale', () => go('none'), 'plain strong')])]);
   }
+  /*
+   * The scale, in front of everybody: first the opponent, then you, and the number takes its time. The result is already saved, this only shows it.
+   * A tap anywhere jumps to the end. People who asked for less motion see the end at once.
+   */
+  function reveal(b, lim) {
+    const box = $('c-sheet'), w = b.wt, foe = W.people[b.foe], o = C.org(W, b.org), x = C.myBout(W), you = C.last(foe.n), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, S = MMA.Sound, timers = [];
+    const num = n => (Math.round(n / MMA.LBS * 10) / 10).toFixed(1), part = (who, name) => { const n = el('b', { class: 'rv-num' }), v = el('p', { class: 'rv-say' }); return { n, v, node: el('div', { class: `rv-who ${who}` }, el('p', { class: 'rv-name' }, name), el('p', { class: 'rv-scale' }, n, ' kg'), v) }; };
+    const A = part('them', foe.n), B = part('me', C.me(W).n), end = el('div', { class: 'rv-end', role: 'status' }), skip = el('button', { type: 'button', class: 'done' }, 'Skip');
+    /* where the number slows down: just above the limit when it is close, and nowhere near it when it is not */
+    const near = w.how === 'none' ? w.in : lim + (w.over > 2 ? w.over : .5), from = w.how === 'none' ? w.in * 1.03 : w.lb;
+    let over = false, frame = 0;
+    const at = (ms, fn) => timers.push(setTimeout(() => { if (!over && box.open) fn(); }, ms)), set = (p, n) => { p.n.textContent = num(n); };
+    /* the number runs from one weight to another, quickly at first, and trembles before it stops */
+    const run = (p, from, to, ms, shake = 0) => { const t0 = performance.now(); cancelAnimationFrame(frame); const step = now => { if (over) return; const k = Math.min(1, Math.max(0, (now - t0) / ms)), e = 1 - Math.pow(1 - k, 3); set(p, from + (to - from) * e + (k < 1 ? shake * Math.sin(now / 70) * e : 0)); if (k < 1) frame = requestAnimationFrame(step); }; frame = requestAnimationFrame(step); };
+    const verdict = (p, miss, n) => { set(p, n); p.v.textContent = miss ? `${C.kg(miss)} too heavy` : 'Made weight'; p.node.classList.add(miss ? 'missed' : 'made'); }, beat = p => { S.play('settle', { power: p }); S.play('settle', { power: p * .6, wait: .16 }); }, noise = (what, p) => S.crowd(what, p);
+    const finish = () => {
+      if (over || !box.open) return; over = true; timers.forEach(clearTimeout); cancelAnimationFrame(frame); box.classList.remove('hush'); box.classList.add('told', w.over ? 'rv-lost' : 'rv-won');
+      A.node.hidden = B.node.hidden = false; B.node.classList.add('on'); verdict(A, w.foe.over, w.foe.in); verdict(B, w.over, w.in);
+      const n = Math.round(w.odds * 100), luck = w.how === 'none' ? '' : w.over ? (n >= 75 ? `It was ${n}% to work out. Not today.` : n <= 3 ? 'That was never going to be enough.' : `You had a ${n}% chance.`) : n < 40 ? `A ${n}% chance, and you made it.` : '';
+      end.replaceChildren(el('h3', {}, w.over ? 'You missed weight' : 'You made weight'), ...(luck ? [el('p', { class: 'rv-luck' }, luck)] : []), weighed(b, true), el('button', { type: 'button', class: 'cta', onclick: () => box.close() }, 'Continue'));
+      skip.textContent = 'Done'; S.play('fall', { power: .9 }); noise(w.over ? (w.over > 3 ? 'boo' : 'groan') : 'roar', w.over ? .8 : .75);
+      end.lastChild.focus({ preventScroll: true });
+    };
+    const hall = C.gate && x ? C.gate(W, o).hall : o.city;
+    box.className = 'sheet full c-sheet reveal'; box.setAttribute('aria-label', 'Weigh-in');
+    box.replaceChildren(el('header', { class: 'sheet-top' }, el('h2', {}, 'Weigh-in'), skip), el('div', { class: 'sheet-body' }, el('p', { class: 'rv-where' }, `${o.name} ${b.ev}, ${hall}`), A.node, B.node, el('p', { class: 'rv-lim' }, `Limit ${C.kg(lim)}`), end));
+    skip.onclick = e => { e.stopPropagation(); if (over) box.close(); else finish(); };
+    const tap = e => { if (!over && !e.target.closest('button')) finish(); }, closed = () => { over = true; timers.forEach(clearTimeout); cancelAnimationFrame(frame); box.removeEventListener('click', tap); S.fight(false); tab = 'home'; view.event = null; done(true); };
+    box.addEventListener('click', tap); box.addEventListener('close', closed, { once: true });
+    if (!box.open) box.showModal();
+    S.fight(true, { house: { sold: 160, cap: 200 }, f: [{ short: you }, { short: C.last(C.me(W).n) }] });
+    for (const ms of [60, 400, 900]) at(ms, () => S.bed(.3));
+    B.node.hidden = true; set(A, w.foe.in * 1.06); set(B, from);
+    if (calm) return finish();
+    at(250, () => { S.play('settle', { power: .5 }); run(A, w.foe.in * 1.06, w.foe.in, 1100); });
+    at(1500, () => { verdict(A, w.foe.over, w.foe.in); S.play('settle', { power: .9 }); noise(w.foe.over ? 'groan' : 'clap', .45); });
+    at(2700, () => { B.node.hidden = false; A.node.classList.add('past'); S.play('settle', { power: .6 }); });
+    /* close to the limit, and nobody can tell yet on which side */
+    at(3100, () => { S.bed(.1); run(B, from, near, 2500, .5); });
+    for (const [i, ms] of [3300, 4150, 4900, 5550, 6100, 6550].entries()) at(ms, () => beat(.25 + .1 * i));
+    at(5600, () => { box.classList.add('hush'); B.v.textContent = 'Still moving'; run(B, near, near - (w.how === 'none' ? 0 : .35), 1500, .9); });
+    at(7100, finish);
+  }
   /* How it went, for both. */
-  function weighed(b) {
+  function weighed(b, short) {
     const w = b.wt, foe = W.people[b.foe], by = n => `missed weight by ${C.kg(n)}`;
-    return el('div', { class: 'weighed' }, el('p', { class: w.over ? 'warn' : '' }, el('b', {}, w.over ? `You ${by(w.over)}.` : 'You made weight.'), ` ${w.fine ? `That costs you ${money(w.fine)}. ` : ''}${w.in < w.lb ? worn(w.drain) : 'No weight cut, so you are fresh.'}`), w.foe.over ? el('p', {}, el('b', {}, `${foe.n} ${by(w.foe.over)}.`), ` You get ${money(w.bonus)} of their purse.`) : null,
+    return el('div', { class: 'weighed' }, el('p', { class: w.over && !short ? 'warn' : '' }, short ? null : el('b', {}, w.over ? `You ${by(w.over)}.` : 'You made weight.'), ` ${w.fine ? `That costs you ${money(w.fine)}. ` : ''}${w.in < w.lb ? worn(w.drain) : 'No weight cut, so you are fresh.'}`), w.foe.over ? el('p', {}, el('b', {}, `${foe.n} ${by(w.foe.over)}.`), ` You get ${money(w.bonus)} of their purse.`) : null,
       w.took != null ? el('p', {}, `${w.took === W.me ? 'You lost' : `${foe.n} lost`} the title on the scale.`) : null, w.off ? el('p', {}, 'The title is not on the line any more.') : b.no != null ? el('p', {}, `${b.no === W.me ? 'You' : foe.n} cannot win the title tonight.`) : null, el('p', { class: 'note' }, `In the cage it will be about ${C.about(w.night)} against ${C.about(w.foe.night)}.`));
   }
   /* Careers from before there were weight classes pick one, once. */

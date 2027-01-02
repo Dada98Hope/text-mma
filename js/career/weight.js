@@ -2,7 +2,7 @@
  * Career mode: weight. The whole world fights in one class, W.cls (a place in MMA.CLASSES). Saves from before there were classes have none until the player picks one.
  * Everybody else's body follows from who they are: the same person and week always give the same weight cut, so nothing has to be saved.
  * Yours is my.body = { lean, fat } in pounds, my.build (-1 small, 0 average, 1 big for the class), my.eat (MMA.EATING) and my.food (MMA.FOOD).
- * After the weigh-in fight.wt = { lb, in, over, drain, night, how, foe: { in, over, drain, night } }. over is how much somebody missed by.
+ * After the weigh-in fight.wt = { lb, in, over, odds, drain, night, how, foe: { in, over, drain, night } }. over is how much somebody missed by.
  * p.miss counts weigh-ins missed in a row. On a card x.scale = 1 once they have weighed in, x.miss = [a, b] in pounds over, x.no is somebody who cannot win the title tonight.
  */
 (function (MMA) {
@@ -97,17 +97,25 @@
   /* ---------- the weigh-in ---------- */
   /* Your fight is this week and nobody has seen you on the scale yet. */
   C.mustWeigh = W => !!(C.cls(W) && W.my && W.my.fight && W.my.body && W.my.fight.week <= W.week && !W.my.fight.wt);
+  /* The chance that a cut is enough, in whole percent: what has to go, next to what it can take off. Good food helps. A little is safe, and far too much is hopeless. */
+  C.chance = function (pct, k, food = 1) {
+    const q = pct / MMA.CUTS[k].most * (.7 + .3 * MMA.FOOD[food].cut); if (q < .3) return 1; if (q > 1.55) return 0;
+    return clamp(Math.round(100 / (1 + Math.exp((q - 1) * 9))), 1, 99) / 100;
+  };
+  const toll = (pct, k, food) => { const c = MMA.CUTS[k]; return Math.max(c.least, C.drain(pct) * c.cost) * MMA.FOOD[food].cut; };
   /* What you can try, with the chance that it is enough and what it takes out of you. */
   C.cuts = function (W) {
-    const b = W.my.fight, n = need(W, W.my.body, b.title), F = MMA.FOOD[W.my.food];
-    return { ...n, limit: C.limit(W, b.title), list: n.over ? Object.entries(MMA.CUTS).map(([k, c]) => ({ k, odds: clamp(.5 + (c.most - n.pct) / (c.most * .14), 0, 1), drain: C.drain(Math.min(n.pct, c.most)) * c.cost * F.cut })) : [] };
+    const b = W.my.fight, n = need(W, W.my.body, b.title), food = W.my.food;
+    return { ...n, limit: C.limit(W, b.title), list: n.over ? Object.keys(MMA.CUTS).map(k => ({ k, odds: C.chance(n.pct, k, food), drain: toll(Math.min(n.pct, MMA.CUTS[k].most * 1.2), k, food) })) : [] };
   };
   C.weighIn = function (W, how = 'hard') {
     if (!C.mustWeigh(W)) return null;
-    const my = W.my, b = my.fight, p = C.me(W), o = C.org(W, b.org), foe = W.people[b.foe], lim = C.limit(W, b.title), n = need(W, my.body, b.title), c = MMA.CUTS[how], most = c ? c.most * (1 + clamp(W.rng.gauss(0, .07), -.07, .07) * .999) : 0, pct = Math.min(n.pct, most);
-    const left = n.lb * (1 - pct) - lim, over = left > .05 ? Math.max(.5, half(left)) : 0, scale = over ? lim + over : n.pct ? lim : half(n.lb), they = C.cutOf(W, foe, b.week); they.over = missed(W, they, b.title);
-    b.wt = { lb: n.lb, in: scale, over, drain: Math.round(C.drain(pct) * (c ? c.cost : 1) * MMA.FOOD[my.food].cut * 100) / 100, night: Math.round(Math.max(scale, Math.min(n.lb, scale + n.lb * pct * .8 + 2))), how, foe: they };
-    if (how === 'all' && pct > .06) { b.wt.cost = one(.3 + (pct - .06) * 25); p.lon = Math.max(.1, one(p.lon - b.wt.cost)); }
+    const my = W.my, r = W.rng, b = my.fight, p = C.me(W), o = C.org(W, b.org), foe = W.people[b.foe], lim = C.limit(W, b.title), n = need(W, my.body, b.title), c = MMA.CUTS[how];
+    /* the percentage on the button is the real one */
+    const odds = !n.over ? 1 : c ? C.chance(n.pct, how, my.food) : 0, made = r.next() < odds, pct = made ? n.pct : c ? Math.min(n.pct * r.range(.72, .95), c.most * 1.1) : 0;
+    const over = made ? 0 : Math.max(.5, half(n.lb * (1 - pct) - lim)), scale = over ? lim + over : n.over ? lim : half(n.lb), they = C.cutOf(W, foe, b.week); they.over = missed(W, they, b.title);
+    b.wt = { lb: n.lb, in: scale, over, odds, drain: n.over && c ? Math.round(toll(pct, how, my.food) * 100) / 100 : 0, night: Math.round(Math.max(scale, Math.min(n.lb, scale + n.lb * pct * .8 + 2))), how, foe: they };
+    if (how === 'all' && n.over) { b.wt.cost = one(.3 + Math.max(0, pct - .05) * 25); p.lon = Math.max(.1, one(p.lon - b.wt.cost)); }
     /* missing weight costs a part of the purse, and the other one gets it */
     const part = x => (x > 3 ? .3 : .2), cash = x => Math.round(b.pay * part(x) / 10) * 10; if (over) b.wt.fine = cash(over); if (they.over) b.wt.bonus = cash(they.over);
     const x = C.myBout(W) || { a: b.red ? p.id : foe.id, b: b.red ? foe.id : p.id, title: b.title ? 1 : 0, top: b.top ? 1 : 0 }, red = x.a === p.id, was = b.title;

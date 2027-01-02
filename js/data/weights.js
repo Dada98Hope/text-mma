@@ -42,11 +42,12 @@
     { name: 'Clean food', fee: 20, pace: 1, keep: 1, cut: 1, blurb: 'Meals cooked for the week.' },
     { name: 'Nutritionist', fee: 250, pace: 1.02, keep: .6, cut: .8, blurb: 'Every meal planned, and help with the weight cut.' }
   ];
-  /* The last days before the scale. most: how much of the body weight this can take off. cost: how much harder it is on the body than it has to be. */
+  /* The last days before the scale. most: the share of the body weight that is a coin flip with this. cost: how much harder it is on the body than it has to be.
+     least: what it takes out of you even when there is not much to lose. */
   MMA.CUTS = {
-    easy: { name: 'Easy cut', most: .045, cost: .85, blurb: 'Less salt, hot baths, and no risks.' },
-    hard: { name: 'Hard cut', most: .085, cost: 1, blurb: 'Sauna and no water for a day.' },
-    all: { name: 'Whatever it takes', most: .12, cost: 1.3, blurb: 'Until the scale says yes. Takes a lot out of your body, for good.' }
+    easy: { name: 'Easy cut', most: .045, cost: .85, least: 0, blurb: 'Less salt and hot baths.' },
+    hard: { name: 'Hard cut', most: .085, cost: 1, least: .15, blurb: 'Sauna, and no water for a day.' },
+    all: { name: 'Whatever it takes', most: .12, cost: 1.3, least: .36, blurb: 'Two days of sauna, no food and no water. Costs career longevity.' }
   };
   MMA.SIZE_WORDS = [[-.75, 'Small for the class'], [-.25, 'A bit small for the class'], [.25, 'Average for the class'], [.75, 'A bit big for the class'], [99, 'Big for the class']];
   MMA.LBS = 2.20462;
