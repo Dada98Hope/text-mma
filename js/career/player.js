@@ -206,7 +206,7 @@
     /* nothing teaches like a real fight */
     p.s = p.s.map((v, k) => Math.round((v + Math.max(0, C.ceiling(p, k) - v) * (KEYS[k] === 'iq' ? .03 : .008)) * 1000) / 1000);
     const champ = o.champ === p.id;
-    my.last = { week: W.week, foe: foe.id, won, lost, how, detail: q.detail, round: q.round, title: b.title, newChamp: champ && !before.champ, lostBelt: before.champ && !champ, pay, hurt, cost: Math.round(cost * 10) / 10, from: before.rank, to: null, tag: before.tag, org: o.id, extra: sold.extra, gate: sold.gate, hype: sold.hype, buzz: sold.buzz, wt: wt || null, elo: Math.round(p.elo - before.elo) };
+    my.last = { week: W.week, foe: foe.id, won, lost, how, detail: q.detail, round: q.round, title: b.title, newChamp: champ && !before.champ, lostBelt: before.champ && !champ, pay, hurt, cost: Math.round(cost * 10) / 10, from: before.rank, to: null, tag: before.tag, org: o.id, extra: sold.extra, gate: sold.gate, hype: sold.hype, buzz: sold.buzz, word: sold.word, wt: wt || null, elo: Math.round(p.elo - before.elo) };
     if (!b.title || !(champ || before.champ)) C.news(W, `${p.n} ${won ? 'beats' : lost ? 'loses to' : 'draws with'} ${foe.n}${how === 'Draw' ? '' : C.how({ how, round: q.round, detail: q.detail })}.`, 8);
     /* and what people make of it */
     if (p.lon <= 0) { C.end(W, 'The doctors will never clear you again.'); return my.last; }

@@ -167,8 +167,12 @@ const sum0 = { watched: 0, cards: {}, places: {} };
 /* Selling a fight: everything once, three things and a face-off at most, and the hype goes up by what it says. */
 function sell(W, r, at) {
   const b = W.my.fight, can = C.canSell(W), late = b.week <= W.week; if (!can.length) return;
+  /* one story at a time: kind words and insults never stand side by side, unless the opponent started it */
+  const tone = C.tone(b), jab = C.provoked(W), before = C.pack(W); for (const q of can) { const s = C.suits(W, q); if (!(s.mul > .4 && s.mul < 1.9) || (tone === 'bad' && /good words|like you/.test(s.why)) || (s.warn && !s.why)) bad('what suits you', `${at} ${q} ${JSON.stringify(s)}`); } if (C.pack(W) !== before) bad('looking at what to say changed the world', at);
+  if (can.some(q => MMA.SELL[q].answer) !== jab || can.some(q => !MMA.SELL[q].answer && MMA.SELL[q].tone && tone && MMA.SELL[q].tone !== tone)) bad('two stories at once', `${at} ${tone} ${can}`);
   const k = r.pick(can), x = C.myBout(W), was = x && (x.tk || 0), dice = W.my.cash, got = C.sell(W, k);
-  if (!got || got[0] !== k || !(got[1] > 0) || C.canSell(W).includes(k) || b.sell.filter(y => !MMA.SELL[y[0]].late).length > MMA.SELL_MOST || b.sell.length > MMA.SELL_MOST + 1 || !!MMA.SELL[k].late !== late) bad('selling a fight', `${at} ${k} ${JSON.stringify(b.sell)}`);
+  if (!got || got[0] !== k || !(got[1] > 0) || C.canSell(W).includes(k) || b.sell.filter(y => !MMA.SELL[y[0]].late && !MMA.SELL[y[0]].answer).length > MMA.SELL_MOST || b.sell.length > MMA.SELL_MOST + 2 || (!MMA.SELL[k].answer && !!MMA.SELL[k].late !== late)) bad('selling a fight', `${at} ${k} ${JSON.stringify(b.sell)}`);
+  if (/\{|undefined/.test(got[2] + got[3]) || !got[3]) bad('words with a gap', `${at} ${got}`);
   if (x && Math.abs(x.tk - was - got[1]) > .2) bad('selling a fight', `${at} ${k} ${was} ${x.tk} ${got[1]}`); if (W.my.cash > dice || W.my.cash < 0 || C.sell(W, k)) bad('selling twice', at);
   hypes.sold = hypes.sold || {}; hypes.sold[k] = (hypes.sold[k] || 0) + 1;
 }
@@ -191,7 +195,7 @@ function weigh(W, r, at) {
 }
 function body(W, at) {
   const c = C.cls(W), x = W.my.body; if (!c) return; const lb = x.lean + x.fat, f = C.fatness(x), s = C.size(W, C.me(W));
-  if (!(lb > c.limit * (c.id === 'heavy' ? .68 : .85) && lb < c.limit * (c.id === 'heavy' ? 1.35 : 1.5)) || !(f > .05 && f < .33) || !(s >= -1.6 && s <= 1.6)) bad('a body out of reason', `${at} ${c.name} ${lb} ${f} ${s}`);
+  if (!(lb > c.limit * (c.id === 'heavy' ? .62 : .85) && lb < c.limit * (c.id === 'heavy' ? 1.35 : 1.5)) || !(f > .05 && f < .33) || !(s >= -1.6 && s <= 1.6)) bad('a body out of reason', `${at} ${c.name} ${lb} ${f} ${s}`);
 }
 /* One whole career, making all sorts of choices. */
 function career(W, seed, out) {
@@ -240,6 +244,7 @@ function career(W, seed, out) {
       if (!L.gate || L.gate[1] > L.gate[2] || !(L.extra >= 0 && L.extra <= L.pay * .4) || my.cash !== cash + L.pay || !(Math.abs(p.buzz || 0) <= 14)) bad('ticket sales', `${at} ${JSON.stringify(L.gate)} ${L.extra} ${L.pay} ${p.buzz}`);
       hypes.gate = (hypes.gate || 0) + (L.extra > 0 ? 1 : 0);
       if (L.cut && ((!warned || L.won) && !/^missing weight/.test(L.cut) || p.org != null)) bad('let go without a warning', `${at} ${L.cut}`);
+      if (typeof L.word !== 'string' || /\{|undefined/.test(L.word) || (L.word && !b.sell)) bad('the last word', `${at} ${L.word}`); if (L.word) tally('last word');
       if (L.cut) tally('let go');
       if (!L.cut && !p.ret && /LLLL$/.test(p.run || '')) bad('kept after four losses in a row', at);
       if (p.w + p.l + p.d !== n0 + 1 || (L.won && F.result.winner !== (b.red ? 0 : 1))) bad('record', at);

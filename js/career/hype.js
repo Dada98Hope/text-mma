@@ -3,7 +3,7 @@
  * Together the fights make the Event Hype. That decides which hall the organization books and how many seats are sold.
  * On a card: card.ven = [city, number in MMA.NATIONS, hall, seats], card.luck, and for every fight x.tk (points from talking). card.gate = [hype, sold] is
  * fixed on the night. In o.past a show keeps [hall, city, seats, sold, hype] at the end.
- * Yours: fight.sell = [[what, points, answer]], my.foes = { id: bad blood }, my.mic = how often you did each thing, my.busy = weeks of training given away, and p.buzz = what your name gained by it.
+ * Yours: fight.sell = [[what, points, answer, how it went]], fight.jab = 1 when the opponent went after you, my.foes = { id: bad blood }, my.mic = what you are known for (each thing you did, and it fades), my.busy = weeks of training given away, and p.buzz = what your name gained by it.
  */
 (function (MMA) {
   const C = MMA.Career, clamp = MMA.clamp, V = MMA.VOICES, KEYS = Object.keys(V), SUM = KEYS.reduce((n, k) => n + V[k].share, 0), NORM = MMA.USUAL_NAME;
@@ -11,13 +11,13 @@
 
   /* ---------- who they are ---------- */
   const voiceOf = id => { let at = mix(id, 977) * SUM; for (const k of KEYS) { at -= V[k].share; if (at < 0) return k; } return 'plain'; };
-  const MINE = { trash: 'talk', shove: 'talk', respect: 'kind', finish: 'show', workout: 'show', media: 'show', stare: 'cold' };
+  const MINE = { trash: 'talk', shove: 'talk', hit: 'talk', respect: 'kind', hands: 'kind', laugh: 'kind', finish: 'show', workout: 'show', media: 'show', stare: 'cold' };
   /* A fighter's personality. Yours is what you have done so far, and nothing before that. */
   C.voice = function (W, p) {
     if (p.id !== W.me) return voiceOf(p.id);
     const n = {}; for (const k in (W.my && W.my.mic) || {}) n[MINE[k]] = (n[MINE[k]] || 0) + W.my.mic[k];
     const best = Object.entries(n).sort((a, b) => b[1] - a[1])[0];
-    return best && best[1] >= 2 ? best[0] : '';
+    return best && best[1] >= 1.8 ? best[0] : '';
   };
   /* What a personality adds to a name that already wins. */
   C.charm = p => (p.you ? p.buzz || 0 : 9 * (V[voiceOf(p.id)].mic - .45) * Math.min(1, p.w / 6));
@@ -87,7 +87,9 @@
   C.crowd = (W, o, two) => { if (!o.card || !o.card.ven) return null; const g = C.gate(W, o); return { hall: g.hall, cap: g.cap, sold: g.sold, hype: g.hype, love: two && two.map(p => C.love(W, o, p)) }; };
   /* How much a crowd is behind somebody, 0 to 1: their own country, a big name, and how they talk. */
   const LIKED = { talk: -.24, cold: -.12, show: .1, plain: .03, kind: .08, quiet: 0 };
-  C.love = (W, o, p) => clamp(.32 + .004 * star(p, o.tier) + (o.card.ven[1] === p.c ? .28 : 0) + (LIKED[C.voice(W, p)] || 0), .05, 1);
+  /* What you said before this one. Nobody likes to see a nice person insulted. */
+  const side = (W, p) => { const b = p.id === W.me && W.my && W.my.fight; if (!b) return 0; const t = C.tone(b); return t === 'good' ? .05 : t === 'bad' && !has(b, 'hit') ? (C.voice(W, W.people[b.foe]) === 'kind' ? -.14 : -.05) : 0; };
+  C.love = (W, o, p) => clamp(.32 + .004 * star(p, o.tier) + (o.card.ven[1] === p.c ? .28 : 0) + (LIKED[C.voice(W, p)] || 0) + side(W, p), .05, 1);
 
   /* ---------- the weeks before ---------- */
   const quote = (W, me, you, k) => MMA.fill(W.rng.pick(V[k].lines.filter((l, i, all) => all.length < 4 || !W.news.slice(0, 40).some(x => x.text.includes(l.split('{you}').pop().slice(-18))))) || V[k].lines[0], { you: C.last(you.n), me: C.last(me.n) });
@@ -99,7 +101,7 @@
         if (id === W.me) continue;
         const p = W.people[id], q = W.people[other], k = voiceOf(id), m = V[k]; if (!r.chance(.1 + .4 * m.mic)) continue;
         x.tk = Math.min(20, Math.round(((x.tk || 0) + r.range(.5, 1.5) + 3 * m.mic) * 10) / 10);
-        if (other === W.me && W.my.fight) { W.my.fight.heard = quote(W, p, q, k); if (r.chance(m.heat * .5)) stir(W, id, 15); }
+        if (other === W.me && W.my.fight) { const b = W.my.fight; if (C.provoked(W)) continue; b.heard = quote(W, p, q, k); if ((k === 'talk' || k === 'cold') && r.chance(m.heat * (C.tone(b) === 'bad' ? .8 : .5))) { stir(W, id, 15); if (!answered(b)) b.jab = 1; } }
         else if (i === 0 && m.mic > .4 && (o.tier === 6 || (W.me != null && W.people[W.me].org === o.id)) && r.chance(.45)) C.news(W, MMA.fill(r.pick(MMA.HEADLINES[k]), { me: p.n, you: q.n, org: `${o.name} ${c.no}`, line: quote(W, p, q, k) }), o.tier === 6 ? 6 : 5, o.id);
       }
     });
@@ -107,25 +109,48 @@
   const stir = (W, id, n) => { const f = W.my.foes = W.my.foes || {}; f[id] = clamp(Math.round((f[id] || 0) + n), 0, 100); if (!f[id]) delete f[id]; };
 
   /* ---------- you ---------- */
-  /* What you can still do for your fight. Each thing once, three in all, and a face-off in fight week. */
+  const has = (b, k) => (b.sell || []).some(x => x[0] === k);
+  /* What you said about the opponent this time: bad, good, or nothing yet. The last word counts. */
+  C.tone = b => (b.sell || []).reduce((t, x) => MMA.SELL[x[0]].tone || t, '');
+  const answered = b => (b.sell || []).some(x => MMA.SELL[x[0]].answer);
+  /* They went after you, and everybody waits for what you say. */
+  C.provoked = W => { const b = W.my && W.my.fight; return !!(b && b.jab && !answered(b)); };
+  /* What you can still do for your fight. Each thing once, three in all, a face-off in fight week, and an answer if they go after you. */
   C.canSell = function (W) {
     const b = W.my.fight; if (!b) return [];
-    const done = (b.sell || []).map(x => x[0]), late = b.week <= W.week, left = MMA.SELL_MOST - done.filter(k => !MMA.SELL[k].late).length;
-    return Object.keys(MMA.SELL).filter(k => !done.includes(k) && (MMA.SELL[k].late ? late && !done.some(d => MMA.SELL[d].late) : !late && left > 0));
+    const tone = C.tone(b), late = b.week <= W.week, done = (b.sell || []).map(x => MMA.SELL[x[0]]), left = MMA.SELL_MOST - done.filter(S => !S.late && !S.answer).length;
+    return Object.keys(MMA.SELL).filter(k => { const S = MMA.SELL[k]; if (has(b, k)) return false; if (S.answer) return C.provoked(W); return !(S.tone && tone && S.tone !== tone) && (S.late ? late && !done.some(d => d.late) : !late && left > 0); });
+  };
+  /* How well something suits who you are and what you have done for this fight: { mul, fans, why }. */
+  C.suits = function (W, k) {
+    const b = W.my.fight, me = C.voice(W, C.me(W)), t = MMA.SELL[k].tone, foe = C.voice(W, W.people[b.foe]), mean = C.tone(b) === 'bad', pair = MMA.FITS.find(([x, y]) => ((x === k && has(b, y)) || (y === k && has(b, x))) && !(mean && (x === 'respect' || x === 'laugh')));      // kind words are forgotten once you have hit back
+    let mul = pair ? 1.2 : 1, fans = 0, why = pair ? pair[2] : '', warn = false;
+    const say = (m, text, bad) => { mul *= m; if (bad || !why) { why = text; warn = !!bad; } };
+    if (k === 'trash' || k === 'shove') {
+      if (me === 'kind') { fans = -1; say(1.25, 'Nobody expects it from you. Big headlines, but it costs you fans.', true); } else if (me === 'talk') say(1.1, 'It is what people expect from you.');
+      if (foe === 'kind') { fans -= .4; if (me !== 'kind') say(1, 'Everybody likes them, so this will cost you fans.', true); }
+    } else if (t === 'good') { if (me === 'talk') say(.6, 'People know how you talk, so not everybody will believe it.', true); else if (me === 'kind') say(1.25, 'People love this about you.'); }
+    return { mul, fans, why, warn };
   };
   C.sell = function (W, k) {
     if (!C.canSell(W).includes(k)) return null;
-    const my = W.my, b = my.fight, S = MMA.SELL[k], r = W.rng, p = C.me(W), foe = W.people[b.foe], v = C.voice(W, foe), o = C.org(W, b.org), x = C.myBout(W);
+    const my = W.my, b = my.fight, S = MMA.SELL[k], r = W.rng, p = C.me(W), foe = W.people[b.foe], v = C.voice(W, foe), o = C.org(W, b.org), x = C.myBout(W), fit = C.suits(W, k);
     /* a bigger name makes a bigger headline, and an opponent who answers makes it last */
-    const gain = Math.round(r.range(...S.gain) * (.8 + .4 * star(p, o.tier) / 100) * (k === 'trash' || k === 'shove' ? .85 + .35 * V[v].mic : 1)), list = (MMA.REPLIES[k] || {})[v], say = list ? MMA.fill(r.pick(list), { me: C.last(p.n), you: C.last(foe.n) }) : '';
-    const out = [k, gain, say]; b.sell = (b.sell || []).concat([out]);
+    const gain = Math.max(1, Math.round(r.range(...S.gain) * (.8 + .4 * star(p, o.tier) / 100) * (S.tone === 'bad' ? .85 + .35 * V[v].mic : 1) * fit.mul)), list = (MMA.REPLIES[k] || {})[v], say = list ? MMA.fill(r.pick(list), { me: C.last(p.n), you: C.last(foe.n) }) : '';
+    const out = [k, gain, say, MMA.fill(r.pick(S.did), { me: C.last(p.n), you: C.last(foe.n) })]; b.sell = (b.sell || []).concat([out]);
     if (S.cost) my.busy = Math.round(((my.busy || 0) + S.cost) * 10) / 10;
     if (S.fine) { const fine = Math.round(b.pay * S.fine / 10) * 10; my.cash = Math.max(0, my.cash - fine); b.fine = fine; }
     if (S.heat) stir(W, foe.id, S.heat);
+    if (fit.fans) p.buzz = Math.round(clamp((p.buzz || 0) + fit.fans, -6, 14) * 100) / 100;
     my.mic = my.mic || {}; my.mic[k] = (my.mic[k] || 0) + 1;
     if (x) { lift(W, b, x); if (o.card.gate && !o.card.list.some(y => y.done)) { delete o.card.gate; C.doors(W, o); } }                 // the last seats go at the door
     return out;
   };
+  /* What people say about you and your words once it is over. */
+  function lastWord(W, b, won, lost, how) {
+    const t = C.tone(b), stop = how === 'KO' || how === 'SUB', k = has(b, 'finish') ? (won ? (stop ? 'kept' : 'broke') : lost ? 'empty' : '') : t === 'bad' ? (won ? 'talked' : lost ? 'ate' : '') : has(b, 'laugh') && won ? 'cool' : t === 'good' ? (won ? 'grace' : lost ? 'lostwell' : '') : '';
+    const key = t === 'bad' && lost ? 'ate' : k; return key ? MMA.fill(W.rng.pick(MMA.LASTWORD[key]), { you: C.last(W.people[b.foe].n) }) : '';
+  }
   const points = b => (b.sell || []).reduce((n, x) => n + x[1], 0);
   /* What you said before the card was out counts from the day it is announced. */
   const lift = (W, b, x) => { const all = points(b), more = all - (b.lent || 0); x.tk = Math.round(((x.tk || 0) + more) * 10) / 10; b.lent = all; };
@@ -137,8 +162,10 @@
     for (const [k] of b.sell || []) { const S = MMA.SELL[k]; n += won ? (S.finish && (how === 'KO' || how === 'SUB') ? S.finish : S.win) : lost ? S.lose : 0; }
     p.buzz = Math.round(clamp((p.buzz || 0) + n, -6, 14) * 100) / 100;
     if (W.my.foes && W.my.foes[b.foe]) stir(W, b.foe, -15);
+    for (const k in W.my.mic || {}) { W.my.mic[k] = Math.round(W.my.mic[k] * 85) / 100; if (W.my.mic[k] < .1) delete W.my.mic[k]; }         // people remember the last few fights best
+    const word = lastWord(W, b, won, lost, how);
     const extra = g ? Math.round(b.pay * (g.sold / g.cap) * clamp((hype - 35) / 130, 0, .4) / 10) * 10 : 0;
-    return { extra, gate: g && [g.hall, g.sold, g.cap, g.hype], hype, buzz: Math.round(n * 10) / 10 };
+    return { extra, gate: g && [g.hall, g.sold, g.cap, g.hype], hype, buzz: Math.round(n * 10) / 10, word };
   };
   /* People forget. */
   C.forget = p => { if (p.buzz) p.buzz = Math.abs(p.buzz) < .05 ? 0 : Math.round(p.buzz * .988 * 1000) / 1000; };

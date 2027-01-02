@@ -1,6 +1,15 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.14.0', date: 'January 2027', title: 'One story at a time', parts: [
+      ['Career', ['Selling a fight has to make sense now. You cannot praise somebody and insult them before the same fight. Pick a tone, and it decides what you can still say and how the face-off goes.',
+        'Opponents can go after you. Hit back or laugh it off, on top of the three things you can do. If they start it, even a good sport may answer.',
+        'Things that fit together sell better, and the buttons tell you: a feud gives the interviews something to talk about, and a promise makes the stare-down bigger.',
+        'Your reputation counts. A trash talker who suddenly shows respect is hardly believed, and a good sport who starts insulting people makes headlines and loses fans. People remember your last few fights best.',
+        'You see how your opponent talks before you open your mouth. Insulting somebody everybody likes turns the crowd against you.',
+        'If there is bad blood you can make peace, and in fight week you can shake hands.',
+        'After the fight, the result shows who had the last word.']]
+    ] },
     { v: '1.13.2', date: 'January 2027', title: 'Money in the bank', parts: [
       ['Career', ['Your money is in the red header of the Career and Fighter tabs, so you always see what you have.']]
     ] },

@@ -110,3 +110,5 @@
 .c-page > .block + .block { margin-top: 14px; } .c-page > .block.bring { margin-bottom: 0; }
 .sheet-body > .line-btn + .note { margin-top: 12px; }
 .band-cash { margin-top: 6px; } .band-cash b { font: 800 21px/1.1 var(--display); font-variant-numeric: tabular-nums; }
+/* selling a fight */
+.who-talks { font-size: 15px; line-height: 1.4; color: var(--dim); } .who-talks b { color: var(--text); } .who-talks span { display: block; } .line-btn small { display: block; } .line-btn .fits { color: color-mix(in srgb, var(--won) 78%, var(--text)); } .line-btn .bad-fit { color: var(--alarm); } .block > h3 { font: 800 19px/1.2 var(--display); margin: 18px 0 0; } .block > h3 + .heard { margin-top: 4px; } .last-word { margin-top: 6px; font-weight: 700; }
