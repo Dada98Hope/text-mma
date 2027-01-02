@@ -178,8 +178,14 @@
     const p = C.me(W), foe = W.people[b.foe], o = C.org(W, b.org), left = b.week - W.week, two = b.red ? [p, foe] : [foe, p], half = (x, i) => el('div', { class: `half ${i ? 'blue' : 'red'}` }, MMA.bigName('p', x.n, tag(x)), el('p', {}, `${bg(x)}, ${C.record(x)}`), el('p', {}, `${age(x)} years old`), C.cls(W) ? el('p', {}, b.wt ? `${C.kg((x === p ? b.wt : b.wt.foe).in)} on the scale` : C.sizeText(W, x)) : null);
     return el('section', { class: 'bill' }, el('div', { class: 'bill-sides' }, half(two[0], 0), half(two[1], 1), el('span', { class: 'vs', 'aria-hidden': 'true' }, 'VS')),
       el('div', { class: 'bill-foot' }, el('div', {}, el('b', {}, `${o.name} ${b.ev}`), el('p', {}, `${b.title ? 'For the title. ' : b.top ? 'Contender fight. ' : ''}${left <= 0 ? 'Fight week is here' : `Fight in ${weeks(left)}, ${C.day(W, b.week)}`}`), el('p', {}, `${up(length(o, b.title || b.top))}.${ways(o)}`), el('p', {}, `${money(b.pay)}, and the same again if you win`), job() ? el('p', { class: 'warn' }, job()) : null),
-        b.wt ? weighed(b) : C.mustWeigh(W) ? el('p', { class: 'warn' }, 'You still have to make weight.') : null, advice(b), ...selling(o, b), onCard(o, b),
+        b.wt ? weighed(b) : C.mustWeigh(W) ? el('p', { class: 'warn' }, 'You still have to make weight.') : null, advice(b), planLine(), ...selling(o, b), onCard(o, b),
         el('div', { class: 'bill-do' }, btn('Look them up', () => profile(foe)), b.wt && b.wt.foe.over ? btn('Refuse to fight', () => ask('Send them home?', `${foe.n} missed weight, so nobody will blame you. You get ${money(Math.round(b.pay / 20) * 10)}, half of your purse, and there is no fight tonight.`, 'Refuse to fight', () => { C.sendHome(W); done(true); })) : null, C.mustWeigh(W) ? btn('Go to the weigh-in', () => scale()) : left <= 0 ? btn('Just the result', () => fight(true)) : btn('Pull out', () => ask('Pull out of the fight?', 'You lose the purse, and the matchmaker will hold it against you far more than turning a fight down.' + (o.champ === W.me ? ' They will also take your title away.' : W.my.no ? ' It will end your contract.' : ''), 'Pull out', () => { C.walkOut(W); done(); })))));
+  }
+  /* The plan for the fight: the coach's, until you make your own. */
+  function planLine() {
+    const q = C.plan(W), b = W.my.fight, o = C.org(W, b.org), words = MMA.venueWords(C.rules(o).venue), name = x => MMA.fill(x.name, words), by = C.coach(W).name;
+    const open = () => MMA.planner({ title: 'Fight plan', by, says: `${MMA.OFFENSE[q.counsel.draft().off].cue} And on defense: ${MMA.DEFENSE[q.counsel.draft().def].cue}`, game: q.game, counsel: q.counsel, words, use: g => { if (JSON.stringify(g) === JSON.stringify(q.counsel.draft())) delete b.plan; else b.plan = g; done(); } });
+    return el('button', { type: 'button', class: 'line-btn', 'data-k': 'plan', onclick: open }, el('span', {}, el('b', {}, 'Fight plan'), el('small', {}, `${name(MMA.OFFENSE[q.game.off])}. ${name(MMA.DEFENSE[q.game.def])}.`), el('small', { class: q.mine ? 'fits' : '' }, q.mine ? 'Your own plan' : `Made by ${by}. Tap to change it.`)), icon('next'));
   }
   /* How much people want to see your fight, and how many bought a ticket. */
   function selling(o, b) {
@@ -513,7 +519,7 @@
     const cfg = C.fightConfig(W);
     const over = F => { C.settle(W, F); save(); }, then = () => { tab = 'home'; mode = 'hub'; done(true); };
     if (quick) { const F = new MMA.Fight(cfg); F.skipToEnd(); over(F); return then(); }
-    play(cfg, { over, then });
+    play(Object.assign(cfg, { boss: W.my.fight.red ? 0 : 1, corner: C.coach(W).name }), { over, then });
   }
   /* After anything changes: keep it, and draw it. */
   function done(top) { save(); render(top); }

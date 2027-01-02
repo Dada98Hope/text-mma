@@ -77,6 +77,7 @@
     planYes: ['{a} nods. New plan: “{plan}.”', '{a} agrees. The plan is now “{plan}.”'],
     planNo: ['{a} shakes it off. The answer is still “{plan}.”', '{a} disagrees with the corner and sticks with “{plan}.”'],
     planAsk: ['{a} has an idea on the stool: “{plan}.” The corner likes it.', '{a} tells the corner it is time to change: “{plan}.”'],
+    planOwn: ['{a} lays out a new plan on the stool: “{plan}.” The corner nods.', '{a} does the talking this time. From now on it is “{plan}.”'],
     planSame: ['No changes for {a}. The plan is still “{plan}.”', '{a} nods. Same plan: “{plan}.”'],
     holdCB: ['{a} fights the grip and keeps a wide base.', '{a} hangs on and looks for space.', '{a} stays patient and hand-fights.', '{a} leans back into {d} to slow things down.'],
     holdK: ['{a} stays tight and protects the neck.', '{a} keeps the elbows in and waits for a gap.', '{a} takes a breath and fights the hands.'],

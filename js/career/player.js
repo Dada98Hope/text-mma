@@ -171,7 +171,7 @@
   };
   C.fightConfig = function (W) {
     C.weighIn(W);                                                                       // nobody fights without standing on the scale
-    const b = W.my.fight, p = C.me(W), foe = W.people[b.foe], o = C.org(W, b.org), make = x => ({ name: x.n, background: x.bg, stats: C.stats(x), subs: C.stanceSubs(W, x), body: C.body(W, x, b.week), carry: x === p ? C.hurtNow(W).filter(h => h.kind !== 'rest').map(h => ({ kind: h.kind, side: h.side, part: h.part, sev: 1 })) : [] });
+    const b = W.my.fight, p = C.me(W), foe = W.people[b.foe], o = C.org(W, b.org), make = x => ({ game: x === p ? C.plan(W).game : null, name: x.n, background: x.bg, stats: C.stats(x), subs: C.stanceSubs(W, x), body: C.body(W, x, b.week), carry: x === p ? C.hurtNow(W).filter(h => h.kind !== 'rest').map(h => ({ kind: h.kind, side: h.side, part: h.part, sev: 1 })) : [] });
     return { fighters: b.red ? [make(p), make(foe)] : [make(foe), make(p)], rules: C.rules(o, b.title || b.top), seed: b.seed, career: true, billing: C.billing(o, C.myBout(W), b), crowd: C.crowd(W, o, b.red ? [p, foe] : [foe, p]), ranks: (b.red ? [p, foe] : [foe, p]).map(x => C.rankTag(W, x)), tape: (b.red ? [p, foe] : [foe, p]).map(x => C.card(W, x, b.wt && (x === p ? b.wt : b.wt.foe))), word: { by: C.coach(W).name, says: C.coachOn(W, b) } };
   };
   /* Your place on the card, once it is announced. */
@@ -234,7 +234,7 @@
     const old = new Map(W.orgs.flatMap(o => o.m).map(id => W.people[id]).filter(p => p.run == null).map(p => [p.id, p]));
     if (old.size) { for (const p of old.values()) p.run = ''; for (const f of W.fights) for (const i of [0, 1]) { const p = old.get(f[1 + i]); if (p && f[6] === p.org && f[0] >= (p.moved || 0)) p.run = (p.run + (f[3] === 2 ? 'D' : f[3] === i ? 'W' : 'L')).slice(-6); } }
     for (const x of W.news) if (/ weight by .*(pound| lb\b)/.test(x.text)) x.text = x.text.replace('half a pound', '0.5 lb').replace('a pound', '1 lb').replace(/([\d.]+) (?:pounds?|lb)\b/, (m, n) => C.kg(+n));      // 1.13.0 wrote pounds
-    C.live(W); C.refit(W);
+    C.live(W); C.refit(W); C.relist(W);
     if (W.v === 1) C.calendar(W);
     for (const o of W.orgs) if (o.card && !o.card.ven) C.findHall(W, o);                 // cards from before there were halls
     return W;

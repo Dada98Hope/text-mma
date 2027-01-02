@@ -1,6 +1,12 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.16.0', date: 'January 2027', title: 'Your call', parts: [
+      ['Career', ['Make your own plan for every fight, or leave it to your coach. Your coach says what they think of every choice, and coaches can be wrong.',
+        'In the breaks you decide: listen to your corner, go with your own idea, change nothing, or make a whole new plan. The break waits for you.',
+        'When your corner yells something during a round, you can take it or leave it. Skip a round, and your fighter decides alone.',
+        'Rankings are about who you beat. A win takes you to about the place of the one you beat, not half way up the list. In careers you already have, people who climbed too fast after one or two wins go back to where they belong.']]
+    ] },
     { v: '1.15.0', date: 'January 2027', title: 'On the scale', parts: [
       ['Career', ['Every weight cut shows your chance to make weight, worked out from what you weigh and what has to go. The number is real: 80% fails one time in five.',
         'A harder cut is safer, and it always takes more out of you. An easy one keeps you fresh, if it is enough.',

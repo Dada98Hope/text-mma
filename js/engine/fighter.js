@@ -10,6 +10,7 @@
       this.name = cfg.name;
       this.short = cfg.name.trim().split(/\s+/).pop();
       this.forced = cfg.plan || null;                   // tools only: fixed plan ids, never changed
+      this.given = MMA.fixGame(cfg.game);              // a plan made before the fight. It can change like any other
       this.bgKey = cfg.background;
       this.bg = MMA.BACKGROUNDS[cfg.background];
       this.s = MMA.deriveSubs(cfg.stats, cfg.background, cfg.subs);

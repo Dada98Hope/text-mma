@@ -270,6 +270,31 @@ function career(W, seed, out) {
   sound(W, at + ' after'); C.verdict(W, p); C.scoutText(W, p);
   out.push({ age: C.age(W, p, p.ret), top: p.top, fights });
 }
+/* Nobody climbs far past the one they beat, and a plan of your own is used, kept and survives a broken save. */
+function climbs() {
+  const W = make(5 * 31), apply = C.apply; let n = 0;
+  C.apply = function (W, o, a, b, res, title, no) {
+    const old = C.ranking(W, o), x = old.indexOf(a), y = old.indexOf(b); apply.call(C, W, o, a, b, res, title, no);
+    if (title) return; const now = C.ranking(W, o);
+    for (const [p, was, other, won] of [[a, x, y, res.win === 0], [b, y, x, res.win === 1]]) { n++; const at = now.indexOf(p); if (won ? at > was || at < Math.min(was, other) - 5 : res.win !== 2 && at < was - 1) bad('a strange climb', `${was} against ${other} to ${at}, ${JSON.stringify(res.how)} ${won}`); }
+  };
+  try {
+    C.begin(W, { n: 'A B', c: 1, from: C.prospect(new MMA.RNG(3), 'boxing'), build: 0 }); C.signWith(W, W.my.deals[0]); let g = 0, fights = 0;
+    while (g++ < 400 && fights < 6 && !C.me(W).ret) {
+      if (!W.my.fight && W.my.deals.length && !C.orgOf(W, C.me(W))) C.signWith(W, W.my.deals[0]);
+      if (!W.my.fight && W.my.offers.length) {
+        C.accept(W, W.my.offers[0]); const q = C.plan(W), dice = W.rng.s, all = q.counsel.advise(q.game);
+        if (q.mine || !MMA.fixGame(q.game) || JSON.stringify(C.plan(W).game) !== JSON.stringify(q.game) || W.rng.s !== dice) bad('the plan of the coach', g);
+        for (const k in all) for (const x of all[k]) if (!MMA.fixGame(q.counsel.choose(q.game, k, x.id)) || (x.gap === 0 && ![q.game.off, q.game.def, ...Object.values(q.game.offSubs), ...Object.values(q.game.defSubs)].includes(x.id))) bad('a choice in the plan', `${k} ${x.id} ${x.gap}`);
+        W.my.fight.plan = q.counsel.choose(q.game, 'off', 'kicks');
+        const V = C.unpack(C.pack(W)); if (!C.plan(V).mine || C.plan(V).game.off !== 'kicks') bad('a plan does not last', g);
+        for (const junk of [7, 'x', {}, { off: 'kicks' }, { ...W.my.fight.plan, off: '__proto__' }, { ...W.my.fight.plan, defSubs: null }]) { V.my.fight.plan = junk; if (C.plan(V).mine) bad('a broken plan', JSON.stringify(junk)); }
+      }
+      if (C.advance(W, 4) === 'fight') { const red = W.my.fight.red, F = new MMA.Fight(C.fightConfig(W)); if (F.f[red ? 0 : 1].openers.off !== 'kicks') bad('the plan is not used', g); F.skipToEnd(); C.settle(W, F); fights++; }
+    }
+    if (n < 200 || fights < 3) bad('too little to check in climbs', `${n} ${fights}`);
+  } finally { C.apply = apply; }
+}
 /* The chance on the button is the real one, and harder cuts are safer and cost more. */
 function chances() {
   const W = make(2 * 31), from = C.prospect(new MMA.RNG(3), 'boxing'); C.begin(W, { n: 'A B', c: 1, from, build: 1 }); C.signWith(W, W.my.deals[0]); let g = 0;
@@ -320,7 +345,7 @@ function run(i, sum) {
   sum.size.push(C.pack(W).length);
 }
 const blank = () => ({ years: [], drop: [], careers: [], size: [], fights: [], kinds: {}, tiers: [0, [], [], [], [], [], []] });
-if (!isMainThread) { const sum = blank(); if (!workerData) { coaches(); kilos(); chances(); } for (let i = workerData; i < WORLDS; i += PARTS) run(i, sum); sum.fights = book.all; sum.told = told; sum.reads = reads; sum.signed = signed; const off = f => { const q = guesses.filter(f).map(g => g[0]); return [q.length, q.reduce((n, x) => n + x, 0), q.reduce((n, x) => n + Math.abs(x), 0), q.filter(x => Math.abs(x) < .6).length]; }; sum.guess = { young: off(g => g[1] < 21), grown: off(g => g[1] > 25), small: off(g => g[1] < 21 && g[2] < 3), big: off(g => g[1] < 21 && g[2] > 4) }; sum.kinds = kinds; sum.files = files; sum.events = sum0; sum.hypes = hypes; parentPort.postMessage({ sum, problems }); }
+if (!isMainThread) { const sum = blank(); if (!workerData) { coaches(); kilos(); chances(); climbs(); } for (let i = workerData; i < WORLDS; i += PARTS) run(i, sum); sum.fights = book.all; sum.told = told; sum.reads = reads; sum.signed = signed; const off = f => { const q = guesses.filter(f).map(g => g[0]); return [q.length, q.reduce((n, x) => n + x, 0), q.reduce((n, x) => n + Math.abs(x), 0), q.filter(x => Math.abs(x) < .6).length]; }; sum.guess = { young: off(g => g[1] < 21), grown: off(g => g[1] > 25), small: off(g => g[1] < 21 && g[2] < 3), big: off(g => g[1] < 21 && g[2] > 4) }; sum.kinds = kinds; sum.files = files; sum.events = sum0; sum.hypes = hypes; parentPort.postMessage({ sum, problems }); }
 else {
   const all = blank(); let left = PARTS;
   for (let p = 0; p < PARTS; p++) new Worker(__filename, { workerData: p }).on('error', e => { console.error(e); process.exit(1); }).on('message', m => {

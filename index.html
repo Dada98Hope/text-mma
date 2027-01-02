@@ -12,9 +12,9 @@
   <meta name="apple-mobile-web-app-title" content="Text MMA">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/style.css?v=1.15.0">
-  <link rel="stylesheet" href="css/career.css?v=1.15.0">
-  <script src="js/ui/theme.js?v=1.15.0"></script>
+  <link rel="stylesheet" href="css/style.css?v=1.16.0">
+  <link rel="stylesheet" href="css/career.css?v=1.16.0">
+  <script src="js/ui/theme.js?v=1.16.0"></script>
 </head>
 <body>
   <!-- ============ The title screen ============ -->
@@ -88,6 +88,7 @@
     <section class="stage">
       <canvas id="arena" role="img" aria-label="Live view of the fight from above"></canvas>
       <div class="card" id="card" hidden></div>
+      <div class="ask" id="ask" role="group" aria-label="Your corner" hidden></div>
     </section>
     <section class="deck">
       <nav class="seg" id="views" aria-label="Fight views">
@@ -108,6 +109,7 @@
       <button type="button" class="cta" id="to-result">Back to the result</button>
     </footer>
   </main>
+  <dialog id="planner" class="sheet full planner"></dialog>
   <section id="result" class="result" tabindex="-1" hidden></section>
 
   <dialog id="menu" class="sheet menu" aria-label="Paused">
@@ -124,62 +126,63 @@
   <div id="shutter" aria-hidden="true" hidden><i></i><i></i></div>
 
   <!-- data -->
-  <script src="js/rng.js?v=1.15.0"></script>
-  <script src="js/data/tuning.js?v=1.15.0"></script>
-  <script src="js/data/stats.js?v=1.15.0"></script>
-  <script src="js/data/backgrounds.js?v=1.15.0"></script>
-  <script src="js/data/rules.js?v=1.15.0"></script>
-  <script src="js/data/strikes.js?v=1.15.0"></script>
-  <script src="js/data/positions.js?v=1.15.0"></script>
-  <script src="js/data/takedowns.js?v=1.15.0"></script>
-  <script src="js/data/transitions.js?v=1.15.0"></script>
-  <script src="js/data/submissions.js?v=1.15.0"></script>
-  <script src="js/data/commentary.js?v=1.15.0"></script>
-  <script src="js/data/crowd.js?v=1.15.0"></script>
-  <script src="js/data/gameplans.js?v=1.15.0"></script>
-  <script src="js/data/names.js?v=1.15.0"></script>
-  <script src="js/data/weights.js?v=1.15.0"></script>
-  <script src="js/data/world.js?v=1.15.0"></script>
-  <script src="js/data/coaches.js?v=1.15.0"></script>
-  <script src="js/data/hype.js?v=1.15.0"></script>
-  <script src="js/data/versions.js?v=1.15.0"></script>
+  <script src="js/rng.js?v=1.16.0"></script>
+  <script src="js/data/tuning.js?v=1.16.0"></script>
+  <script src="js/data/stats.js?v=1.16.0"></script>
+  <script src="js/data/backgrounds.js?v=1.16.0"></script>
+  <script src="js/data/rules.js?v=1.16.0"></script>
+  <script src="js/data/strikes.js?v=1.16.0"></script>
+  <script src="js/data/positions.js?v=1.16.0"></script>
+  <script src="js/data/takedowns.js?v=1.16.0"></script>
+  <script src="js/data/transitions.js?v=1.16.0"></script>
+  <script src="js/data/submissions.js?v=1.16.0"></script>
+  <script src="js/data/commentary.js?v=1.16.0"></script>
+  <script src="js/data/crowd.js?v=1.16.0"></script>
+  <script src="js/data/gameplans.js?v=1.16.0"></script>
+  <script src="js/data/names.js?v=1.16.0"></script>
+  <script src="js/data/weights.js?v=1.16.0"></script>
+  <script src="js/data/world.js?v=1.16.0"></script>
+  <script src="js/data/coaches.js?v=1.16.0"></script>
+  <script src="js/data/hype.js?v=1.16.0"></script>
+  <script src="js/data/versions.js?v=1.16.0"></script>
   <!-- engine -->
-  <script src="js/engine/fighter.js?v=1.15.0"></script>
-  <script src="js/engine/fight.js?v=1.15.0"></script>
-  <script src="js/engine/injuries.js?v=1.15.0"></script>
-  <script src="js/engine/ai.js?v=1.15.0"></script>
-  <script src="js/engine/gameplan.js?v=1.15.0"></script>
-  <script src="js/engine/striking.js?v=1.15.0"></script>
-  <script src="js/engine/grappling.js?v=1.15.0"></script>
-  <script src="js/engine/submissions.js?v=1.15.0"></script>
-  <script src="js/engine/officials.js?v=1.15.0"></script>
-  <script src="js/engine/booth.js?v=1.15.0"></script>
-  <script src="js/engine/crowd.js?v=1.15.0"></script>
-  <script src="js/engine/random.js?v=1.15.0"></script>
+  <script src="js/engine/fighter.js?v=1.16.0"></script>
+  <script src="js/engine/fight.js?v=1.16.0"></script>
+  <script src="js/engine/injuries.js?v=1.16.0"></script>
+  <script src="js/engine/ai.js?v=1.16.0"></script>
+  <script src="js/engine/gameplan.js?v=1.16.0"></script>
+  <script src="js/engine/striking.js?v=1.16.0"></script>
+  <script src="js/engine/grappling.js?v=1.16.0"></script>
+  <script src="js/engine/submissions.js?v=1.16.0"></script>
+  <script src="js/engine/officials.js?v=1.16.0"></script>
+  <script src="js/engine/booth.js?v=1.16.0"></script>
+  <script src="js/engine/crowd.js?v=1.16.0"></script>
+  <script src="js/engine/random.js?v=1.16.0"></script>
   <!-- career mode -->
-  <script src="js/career/people.js?v=1.15.0"></script>
-  <script src="js/career/world.js?v=1.15.0"></script>
-  <script src="js/career/events.js?v=1.15.0"></script>
-  <script src="js/career/matchmaker.js?v=1.15.0"></script>
-  <script src="js/career/hype.js?v=1.15.0"></script>
-  <script src="js/career/weight.js?v=1.15.0"></script>
-  <script src="js/career/player.js?v=1.15.0"></script>
-  <script src="js/career/coach.js?v=1.15.0"></script>
-  <script src="js/career/transfer.js?v=1.15.0"></script>
+  <script src="js/career/people.js?v=1.16.0"></script>
+  <script src="js/career/world.js?v=1.16.0"></script>
+  <script src="js/career/events.js?v=1.16.0"></script>
+  <script src="js/career/matchmaker.js?v=1.16.0"></script>
+  <script src="js/career/hype.js?v=1.16.0"></script>
+  <script src="js/career/weight.js?v=1.16.0"></script>
+  <script src="js/career/player.js?v=1.16.0"></script>
+  <script src="js/career/coach.js?v=1.16.0"></script>
+  <script src="js/career/transfer.js?v=1.16.0"></script>
   <!-- screens -->
-  <script src="js/ui/dom.js?v=1.15.0"></script>
-  <script src="js/ui/store.js?v=1.15.0"></script>
-  <script src="js/ui/setup.js?v=1.15.0"></script>
-  <script src="js/ui/crowd.js?v=1.15.0"></script>
-  <script src="js/ui/sound.js?v=1.15.0"></script>
-  <script src="js/ui/blood.js?v=1.15.0"></script>
-  <script src="js/ui/arena.js?v=1.15.0"></script>
-  <script src="js/ui/damage.js?v=1.15.0"></script>
-  <script src="js/ui/momentum.js?v=1.15.0"></script>
-  <script src="js/ui/fightview.js?v=1.15.0"></script>
-  <script src="js/ui/career.js?v=1.15.0"></script>
-  <script src="js/ui/whatsnew.js?v=1.15.0"></script>
-  <script src="js/ui/fullscreen.js?v=1.15.0"></script>
-  <script src="js/ui/app.js?v=1.15.0"></script>
+  <script src="js/ui/dom.js?v=1.16.0"></script>
+  <script src="js/ui/store.js?v=1.16.0"></script>
+  <script src="js/ui/setup.js?v=1.16.0"></script>
+  <script src="js/ui/crowd.js?v=1.16.0"></script>
+  <script src="js/ui/sound.js?v=1.16.0"></script>
+  <script src="js/ui/blood.js?v=1.16.0"></script>
+  <script src="js/ui/arena.js?v=1.16.0"></script>
+  <script src="js/ui/damage.js?v=1.16.0"></script>
+  <script src="js/ui/momentum.js?v=1.16.0"></script>
+  <script src="js/ui/planner.js?v=1.16.0"></script>
+  <script src="js/ui/fightview.js?v=1.16.0"></script>
+  <script src="js/ui/career.js?v=1.16.0"></script>
+  <script src="js/ui/whatsnew.js?v=1.16.0"></script>
+  <script src="js/ui/fullscreen.js?v=1.16.0"></script>
+  <script src="js/ui/app.js?v=1.16.0"></script>
 </body>
 </html>

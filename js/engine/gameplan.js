@@ -58,7 +58,44 @@
     return f.map((x, i) => draft(fresh(x, f[1 - i], rules.venue, rules.rounds), mind));
   };
 
+  /* A whole plan, checked and copied. Nothing if any part of it does not exist or does not fit together. */
+  MMA.fixGame = function (g) {
+    const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k), out = {};
+    for (const side of ['off', 'def']) {
+      const subs = g && g[side + 'Subs'];
+      if (!subs || !has(MAIN[side], g[side])) return null;
+      out[side] = g[side]; out[side + 'Subs'] = {};
+      for (const slot of slotsOf(side)) { if (!has(SUBS[side], subs[slot]) || !allowed(SUBS[side][subs[slot]], side, slot, g[side])) return null; out[side + 'Subs'][slot] = subs[slot]; }
+    }
+    return out;
+  };
+  /*
+   * Somebody to plan with. draft() is the plan they would make. advise(game) lists every choice for the two main plans and the eight slots, with how far each
+   * one is behind their favorite (gap, in points). choose(game, key, id) changes one thing, and swaps what no longer fits a new main plan.
+   */
+  const counsel = (x, mind) => ({
+    draft: () => draft(x, mind),
+    advise: g => Object.fromEntries(['off', 'def'].flatMap(side => [null, ...slotsOf(side)].map(slot => {
+      const list = options(side, x, slot, g[side]).map(p => ({ p, s: score(p, side, x, mind) })), top = Math.max(...list.map(q => q.s));
+      return [slot || side, list.map(({ p, s }) => ({ id: p.id, name: p.name, cue: p.cue, gap: top - s }))];
+    }))),
+    choose(g, key, id) {
+      const out = JSON.parse(JSON.stringify(g)), side = MAIN[key] ? key : MMA.SLOTS.off.some(s => s[0] === key) ? 'off' : 'def', subs = out[side + 'Subs'];
+      if (key !== side) { subs[key] = id; return out; }
+      out[side] = id;
+      for (const slot of slotsOf(side)) if (!allowed(SUBS[side][subs[slot]], side, slot, id)) subs[slot] = best(side, x, mind, slot, id).p.id;
+      return out;
+    }
+  });
+  /* The same before a fight, for fighter i. The dice only decide what the coach gets wrong, and blur how much. */
+  MMA.counsel = function (cfgs, rules, i, dice, blur) {
+    const calm = { gauss: () => 0, range: (a, b) => (a + b) / 2, chance: () => false }, f = cfgs.map((c, n) => new MMA.Fighter(c, n, calm)), hunch = {};
+    for (const id of [MMA.OFFENSE, MMA.OFF_SUBS, MMA.DEFENSE, MMA.DEF_SUBS].flatMap(Object.keys)) hunch[id] = dice.gauss();
+    return counsel(fresh(f[i], f[1 - i], rules.venue, rules.rounds), { hunch, blur, learn: 1 });
+  };
+
   Object.assign(MMA.Fight.prototype, {
+    counsel(f) { return counsel(this.view(f), f.corner); },
     openGame() {
       const r = this.rng, ids = [MMA.OFFENSE, MMA.OFF_SUBS, MMA.DEFENSE, MMA.DEF_SUBS].flatMap(Object.keys);
       const hunches = () => Object.fromEntries(ids.map(id => [id, r.gauss()]));
@@ -71,7 +108,7 @@
       this.f.forEach((x, i) => {                                      // the camp plans it together
         const camp = { hunch: {}, blur: (x.mind.blur + x.corner.blur) / 2, learn: 1 };
         for (const id of ids) camp.hunch[id] = (x.mind.hunch[id] + x.corner.hunch[id]) / 1.6;
-        x.game = draft(fresh(x, this.f[1 - i], this.rules.venue, this.rules.rounds), camp, x.forced || {});
+        x.game = x.given || draft(fresh(x, this.f[1 - i], this.rules.venue, this.rules.rounds), camp, x.forced || {});
         x.openers = JSON.parse(JSON.stringify(x.game));                // what the fighter walked in with
         this.settlePlan(x);
       });
@@ -176,7 +213,9 @@
     /* Every so often in a round, a fighter or the corner notices something. */
     think() {
       if (this.phase !== 'round' || this.timeout || this.sub || this.pending) return;
+      if (this.ask && this.T > this.ask.until) this.ignore();
       for (const f of this.f) {
+        if (this.asks(f) && this.calmDown(f)) return;
         if (f.hurt > 45 && f.game.def !== 'survive') f.nextThink = Math.min(f.nextThink, this.T);
         if (this.T < f.nextThink) continue;
         f.nextThink = this.T + this.rng.range(38, 80) * (1.45 - f.s.iq.adapt / 160);
@@ -184,6 +223,15 @@
         const c = this.propose(f, corner ? f.corner : f.mind, shaken ? 4 : 9, shaken ? ['off'] : []);
         if (shaken) f.nextThink = Math.min(f.nextThink, this.T + 15);
         if (!c || (shaken && c.to.id !== 'survive')) continue;       // badly hurt: survive now, think later
+        if (this.asks(f)) {
+          if (shaken) f.before = JSON.parse(JSON.stringify(f.game));     // instinct. The plan comes back with a clear head
+          else {
+            const talk = (c.reason ? c.reason + ' ' : '') + c.to.cue;
+            if (corner) this.say('corner', '{a}\'s corner yells: “' + talk + '”', f);
+            this.ask = { f, hold: false, first: corner ? c : null, second: null, own: corner ? null : c, talk: this.text(talk, f), until: this.T + 50 };
+            return;
+          }
+        }
         if (!corner) {
           this.adopt(f, c, 'fighter');
           this.say('plan', this.line(MMA.TEXT.planSelf).replace('{v}', c.to.v), f);
@@ -200,6 +248,7 @@
     /* On the stool: the corner speaks first, then the fighter agrees, refuses, or has an idea of their own. */
     stoolTalk(f) {
       const first = this.propose(f, f.corner, 3);
+      if (this.asks(f)) return this.stoolAsk(f, first);
       if (!first) {
         const own = this.propose(f, f.mind, 7);
         this.say('corner', this.cornerAdvice(f), f);
@@ -214,6 +263,59 @@
         this.adopt(f, first, 'corner'); if (second) this.adopt(f, second, 'corner');
         this.say('plan', this.line(MMA.TEXT.planYes), f, { plan: this.text(first.to.name) + (second ? '” and “' + this.text(second.to.name) : '') });
       } else this.say('plan', this.line(MMA.TEXT.planNo), f, { plan: this.text(first.from.name) });
+    },
+    /* ---------- the player's fighter ---------- */
+    /*
+     * With a boss, the player decides instead: ask = { f, hold: the break waits, first and second: what the corner wants, own: what the fighter thinks,
+     * talk: what the corner says, until: when a shout during a round is too old }. answer() takes 'corner', 'own', 'stay', 'auto' (the fighter decides)
+     * or a whole new plan.
+     */
+    asks(f) { return f.idx === this.boss && !this.auto && !f.forced; },
+    stoolAsk(f, first) {
+      const second = first && this.propose(f, f.corner, 6, [first.side]), mine = this.propose(f, f.mind, first ? 5 : 7), own = mine && !(first && mine.to === first.to) && !(second && mine.to === second.to) ? mine : null;
+      const say = c => (c.reason ? c.reason + ' ' : '') + c.to.cue, talk = first ? say(first) + (second ? ' ' + say(second) : '') : this.cornerAdvice(f).replace(/^[^“]*“|”[^”]*$/g, '');
+      this.say('corner', '{a}\'s corner: “' + talk + '”', f);
+      this.ask = { f, hold: true, first, second, own, talk: this.text(talk, f), until: Infinity };
+    },
+    answer(what) {
+      const q = this.ask; if (!q) return;
+      const { f, first, second, own, hold } = q, quote = c => this.text(c.to.name), X = MMA.TEXT, was = f.changes.length; this.ask = null;
+      if (what === 'auto') what = first && this.listens(f, first) ? 'corner' : own && !first ? 'own' : 'stay';
+      if (what === 'corner' && first) {
+        this.adopt(f, first, 'corner'); if (second) this.adopt(f, second, 'corner');
+        if (hold) this.say('plan', this.line(X.planYes), f, { plan: quote(first) + (second ? '” and “' + quote(second) : '') }); else this.say('plan', this.line(X.planHeard).replace('{v}', first.to.v), f);
+      } else if (what === 'own' && own) {
+        this.adopt(f, own, 'fighter');
+        if (hold) this.say('plan', this.line(X.planAsk), f, { plan: quote(own) }); else this.say('plan', this.line(X.planSelf).replace('{v}', own.to.v), f);
+      } else if (what && typeof what === 'object' && this.rewrite(f, what)) this.say('plan', this.line(X.planOwn), f, { plan: this.text(MMA.planName(f.changes[was])) });
+      else {
+        const c = first || own; if (c && !hold) f.changedAt[c.slot || c.side] = this.T - 35;
+        if (hold) this.say('plan', this.line(first ? X.planNo : X.planSame), f, { plan: this.text(first ? first.from.name : MMA.OFFENSE[f.game.off].name) }); else if (first) this.say('plan', this.line(X.planDeaf), f);
+      }
+    },
+    /* Nobody answered in time. */
+    ignore() { const { f, first, own } = this.ask, c = first || own; this.ask = null; if (c) f.changedAt[c.slot || c.side] = this.T - 35; },
+    /* A whole new plan at once. False when it is not a plan, or nothing is different. */
+    rewrite(f, game) {
+      const g = MMA.fixGame(game), was = f.game; if (!g) return false;
+      let n = 0;
+      for (const side of ['off', 'def']) for (const slot of [null, ...slotsOf(side)]) {
+        const at = x => (slot ? x[side + 'Subs'][slot] : x[side]); if (at(g) === at(was)) continue;
+        n++; f.changedAt[slot || side] = this.T;
+        f.changes.push({ at: this.T, round: this.round, clock: this.phase === 'round' ? this.len - this.clock : null, side, slot, from: at(was), to: at(g), by: 'fighter' });
+      }
+      f.game = g; f.before = null; this.settlePlan(f);
+      return n > 0;
+    },
+    /* Back to the plan from before, once the head is clear again. */
+    calmDown(f) {
+      if (!f.before || f.hurt > 18) return false;
+      const was = f.before; f.before = null;
+      if (f.game.def !== 'survive') return false;
+      const g = JSON.parse(JSON.stringify(f.game)); g.def = was.def; g.defSubs = was.defSubs;
+      if (!this.rewrite(f, g)) return false;
+      this.say('plan', this.line(MMA.TEXT.planSelf).replace('{v}', MMA.DEFENSE[g.def].v), f);
+      return true;
     },
     /* Last words before the walk to the middle. */
     planLine(f) {

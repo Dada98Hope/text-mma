@@ -63,6 +63,15 @@
     my.said = said.concat(out).slice(-40);
     return (x.says = out.join(' '));
   };
+  /*
+   * The plan for the fight you have signed: { game, mine: it is your own, counsel: the coach to talk it over with (see MMA.counsel) }.
+   * The coach's own plan follows how the two of you develop. Yours stays until you change it, in fight.plan.
+   */
+  C.plan = function (W) {
+    const b = W.my.fight, o = C.org(W, b.org), make = x => ({ name: x.n, background: x.bg, stats: C.stats(x), subs: C.stanceSubs(W, x) });
+    const counsel = MMA.counsel([C.me(W), W.people[b.foe]].map(make), C.rules(o, b.title || b.top), 0, dice(W.seed, b.foe, b.week, which(W), 7), C.coach(W).off * .5), mine = MMA.fixGame(b.plan);
+    return { game: mine || counsel.draft(), mine: !!mine, counsel };
+  };
   /* What the coach thinks of an organization for you. n keeps several offers at once from sounding the same. */
   C.fit = function (W, o, n = 0) {
     const coach = C.coach(W), r = dice(W.seed, o.id, which(W)), gap = C.ovr(C.me(W)) - AVG(o.m.map(id => C.ovr(W.people[id]))) + between(r.gauss(0, 1), -2, 2) * coach.off * .15 + coach.lean * .2;

@@ -11,7 +11,8 @@
   const ORD = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 
   class Fight {
-    constructor({ fighters, rules, seed, career = false, billing = '', ranks = [], tape = null, word = null, crowd = null }) {
+    constructor({ fighters, rules, seed, boss = null, corner = '', career = false, billing = '', ranks = [], tape = null, word = null, crowd = null }) {
+      this.boss = boss; this.cornerName = corner; this.ask = null; this.auto = false;                       // who the player decides for, what they are being asked (see gameplan.js), and whether the fighter decides alone for now
       this.career = career; this.billing = billing; this.ranks = ranks; this.tape = tape; this.word = word; this.crowd = crowd;       // only for the screens
       this.seed = (seed != null ? seed : Math.floor(Math.random() * 4294967296)) >>> 0;
       const rng = this.rng = new MMA.RNG(this.seed);
@@ -81,7 +82,7 @@
     /* ---------- time ---------- */
     advance(dt) {
       let guard = 0;
-      while (dt > 1e-9 && this.phase !== 'done') {
+      while (dt > 1e-9 && this.phase !== 'done' && !this.held) {
         if (++guard > 400000) throw new Error('Fight clock is stuck');
         const live = this.phase === 'round' && !this.timeout;
         let step = dt;
@@ -100,11 +101,17 @@
         else if (this.T >= this.beatAt - 1e-9) this.beat();
       }
     }
+    /* The break waits for an answer to the corner. */
+    get held() { return !!(this.ask && this.ask.hold); }
+    /* Skipping leaves the decisions to the fighter. A break still stops for the corner once, and skipping that question answers it too. */
     skipPhase() {
       const key = this.phase + this.round;
-      while (this.phase + this.round === key && this.phase !== 'done') this.advance(1);
+      if (this.ask) this.answer('auto');
+      this.auto = this.phase !== 'rest';
+      while (this.phase + this.round === key && this.phase !== 'done' && !this.held) this.advance(1);
+      this.auto = false;
     }
-    skipToEnd() { while (this.phase !== 'done') this.advance(30); }
+    skipToEnd() { if (this.ask) this.answer('auto'); this.auto = true; while (this.phase !== 'done') this.advance(30); this.auto = false; }
 
     passive(dt) {
       const before = this.len - this.clock;
@@ -196,6 +203,7 @@
       this.after(42, () => this.startRound());
     }
     startRound() {
+      this.ask = null;
       this.phase = 'round'; this.round++;
       this.len = this.rules.rounds[this.round - 1]; this.clock = 0;
       this.rounds.push([blankRound(), blankRound()]);
@@ -210,7 +218,7 @@
     }
     endRound() {
       this.settle();
-      this.queue = []; this.beatAt = Infinity; this.pending = null;
+      this.queue = []; this.beatAt = Infinity; this.pending = null; this.ask = null;
       const hurt = this.f.find(x => x.hurt > 38), sub = this.sub;
       this.say('bell', 'The horn sounds. End of the round.');
       if (sub && sub.tight > 55) this.say('big', '{d} is saved by the horn! ' + '{a} had {grip} locked in.', sub.a, { grip: sub.s.grip });
@@ -253,7 +261,7 @@
       if (this.result) return;
       this.cue('finish', winner, { method, detail });
       this.result = { winner: winner.idx, method, detail, round: this.round, time: this.clock, seed: this.seed };
-      this.sub = null; this.pending = null; this.queue = []; this.beatAt = Infinity; this.timeout = false;
+      this.sub = null; this.pending = null; this.queue = []; this.beatAt = Infinity; this.timeout = false; this.ask = null;
       const clock = this.len - this.clock;
       this.phase = 'over';
       this.stopClock = clock;

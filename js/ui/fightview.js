@@ -23,7 +23,7 @@
       this.position = this.buildPosition();
       this.compare = MMA.versus(STATS); this.hurt = [0, 1].map(i => new MMA.DamageView(fight.f[i])); this.notes = [0, 1].map(() => el('p')); this.trail = el('p', { class: 'trail' });
       $('compare').replaceChildren(el('div', { class: 'hurts' }, ...this.hurt.map(h => h.node)), this.compare.node, el('div', { class: 'conditions' }, ...this.notes), this.trail);
-      this.planKey = [];
+      this.planKey = []; this.asked = null; $('ask').hidden = true; $('fight').classList.remove('asking');
       this.setView($('fight').dataset.view);
       wide.onchange = () => this.setView($('fight').dataset.view);
       this.render();
@@ -127,6 +127,29 @@
           el('b', { class: i ? 'blue' : 'red' }, F.f[i].short), `: ${F.text(MMA.planName(c))} (${c.by === 'corner' ? 'corner' : 'own idea'})`))) : el('p', { class: 'note' }, 'Both fighters are still on the plan they walked in with.'));
     }
 
+    /* ---------- your corner wants an answer ---------- */
+    /* In a break the clock waits. A shout during a round can be taken or left, and goes away by itself. */
+    updateAsk() {
+      const F = this.fight, q = F.ask, box = $('ask'); if (q === this.asked) return;
+      this.asked = q; box.hidden = !q; $('fight').classList.toggle('asking', !!q && q.hold); if (!q) return;
+      const name = c => F.text(c.to.name), old = c => F.text(c.from.name), by = F.cornerName || 'Your corner', say = what => { F.answer(what); this.render(); };
+      const pick = (k, title, text, fn) => el('button', { type: 'button', class: 'line-btn', 'data-k': 'ask' + k, onclick: fn }, el('span', {}, el('b', {}, title), text ? el('small', {}, text) : null), icon('next'));
+      box.className = 'ask' + (q.hold ? ' hold' : '');
+      if (!q.hold) {
+        const c = q.first || q.own;
+        box.replaceChildren(el('p', {}, el('b', {}, q.first ? `${by} yells: ` : 'You see something: '), q.first ? `“${q.talk}”` : q.talk),
+          el('div', {}, el('button', { type: 'button', class: 'plain', 'data-k': 'askstay', onclick: () => say('stay') }, 'Stay with it'), el('button', { type: 'button', class: 'plain strong', 'data-k': 'askyes', onclick: () => say(q.first ? 'corner' : 'own') }, name(c))));
+        return;
+      }
+      const now = F.text(MMA.OFFENSE[q.f.game.off].name);
+      const plan = () => MMA.planner({ title: 'New plan', by, says: q.talk, game: q.f.game, counsel: F.counsel(q.f), words: F.words, use: g => say(g) });
+      box.replaceChildren(el('div', { class: 'coach' }, el('q', {}, q.talk), el('p', {}, el('b', {}, by), ' The break waits for you.')),
+        ...(q.first ? [pick('yes', name(q.first) + (q.second ? ` and ${name(q.second).replace(/^./, c => c.toLowerCase())}` : ''), `Listen to the corner. Instead of “${old(q.first)}”${q.second ? ` and “${old(q.second)}”` : ''}.`, () => say('corner'))] : []),
+        ...(q.own ? [pick('own', name(q.own), `Your own idea. Instead of “${old(q.own)}”.`, () => say('own'))] : []),
+        pick('stay', 'Change nothing', `Stay with “${now}”.`, () => say('stay')), pick('plan', 'Make a new plan', 'Choose everything yourself.', plan));
+      box.scrollTop = 0; this.setView('feed');
+    }
+
     /* ---------- where the fight is ---------- */
     buildPosition() {
       const o = { name: el('h2'), since: el('span', { class: 'since' }), a: el('p'), b: el('p'), roles: el('div', { class: 'roles' }), meter: el('div', { class: 'meter', hidden: true }), fill: el('i'), sub: el('p') };
@@ -208,7 +231,7 @@
       if (F.phase !== 'done') $('clock').textContent = F.phase === 'rest' ? MMA.fmt(F.restEnds - F.T) : `${Math.floor(Math.ceil(left) / 60)}:${String(Math.ceil(left) % 60).padStart(2, '0')}`;
       else $('clock').textContent = F.stopClock != null ? MMA.fmt(F.stopClock) : '0:00';
       $('clock').classList.toggle('late', F.phase === 'round' && left <= 10);
-      this.updatePanel(0); this.updatePanel(1); this.updateMomentum(); this.updateNow(); this.compare.update(F.total(0), F.total(1)); this.updatePlans(); this.updateCard(); this.updatePosition();
+      this.updatePanel(0); this.updatePanel(1); this.updateMomentum(); this.updateNow(); this.compare.update(F.total(0), F.total(1)); this.updatePlans(); this.updateCard(); this.updateAsk(); this.updatePosition();
       if (F.phase === 'done' && !this.shown) this.showResult();
     }
 

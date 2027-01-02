@@ -217,7 +217,7 @@ if (!isMainThread) {
       report();
     });
   }
-  stage(); anatomy(); previews(); deciding(); randomFighters(); corners(); bleeding(); versions();
+  stage(); anatomy(); previews(); deciding(); bosses(); randomFighters(); corners(); bleeding(); versions();
 }
 /* The newest version comes first, and every one says what changed. */
 function versions() {
@@ -257,6 +257,26 @@ function deciding() {
     count[q.round === 3 ? 'three' : 'two']++;
   }
   if (R.rounds.length !== 2 || !R.extra || count.three < 10 || count.two < 60) bad('deciding round never comes up', JSON.stringify(count));
+}
+/* Fights where somebody decides for one of the two: every question gets an answer, only that fighter is asked, and skipping never gets stuck. */
+function bosses() {
+  const r = new MMA.RNG(4), ways = ['corner', 'own', 'stay', 'auto', 'nonsense', { off: 'x' }]; let breaks = 0, shouts = 0;
+  for (let i = 0; i < 160; i++) {
+    const F = new MMA.Fight({ fighters: [0, 1].map(() => { const b = r.pick(bgs); return { name: 'A ' + b, background: b, stats: MMA.BACKGROUNDS[b].typical }; }), rules: r.pick(rules), seed: i, boss: i % 2 }); let g = 0;
+    while (F.phase !== 'done' && g++ < 9000) {
+      const q = F.ask;
+      if (!q) { if (r.chance(.002)) F.skipPhase(); else if (r.chance(.0004)) F.skipToEnd(); else F.advance(5); continue; }
+      if (q.hold) breaks++; else shouts++;
+      if (q.f.idx !== i % 2 || q.hold !== (F.phase === 'rest') || !q.talk || /[{}]|undefined/.test(q.talk)) bad('a question', `${i} ${F.phase} ${q.talk}`);
+      if (q.hold) { const T = F.T; F.advance(20); if (F.T !== T) bad('the break does not wait', i); }
+      if (r.chance(.15)) { F.skipPhase(); continue; }
+      let a = r.pick(ways), G = null;
+      if (r.chance(.25)) { const c = F.counsel(q.f); G = q.f.game; for (let k = 0; k < 3; k++) { const all = c.advise(G), key = r.pick(Object.keys(all)); G = c.choose(G, key, r.pick(all[key]).id); } a = G; }
+      F.answer(a); if (F.ask || !MMA.fixGame(q.f.game) || (G && JSON.stringify(q.f.game) !== JSON.stringify(G))) bad('an answer', `${i} ${JSON.stringify(a)}`);
+    }
+    if (F.phase !== 'done') bad('a fight that waits forever', i);
+  }
+  if (breaks < 60 || shouts < 150) bad('too few questions', `${breaks} ${shouts}`);
 }
 /* Random fighters: every stat in range, and sub-stats that still average out to their main stat. */
 function randomFighters() {

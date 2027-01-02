@@ -31,10 +31,20 @@
       if (MMA.FORMATS[o.form].knees) o.rules.groundKnees = true;
     }
   };
+  /* Saves from before 1.16.0: somebody with one or two good nights could be far up a ranking. They go to where those wins belong. */
+  C.relist = function (W) {
+    if (W.places) return; W.places = 1;
+    const best = new Map();                                                              // the best place they fought from or for and won
+    for (const f of W.fights) if (f[3] !== 2) { const p = W.people[f[1 + f[3]]]; if (p && p.org === f[6] && f[0] >= (p.moved || 0)) best.set(p.id, Math.min(...[best.get(p.id), f[9], f[10]].map(x => (x == null ? 99 : x)))); }
+    for (const o of W.orgs) {
+      const order = C.ranking(W, o), at = order.map(p => C.standing(o, p));
+      for (const p of order) if (p.id !== o.champ && p.of && p.of < 4 && best.has(p.id)) { const i = Math.min(best.get(p.id) - 2, order.length - 1), q = i > 0 ? i : 0; if (order[q].id !== o.champ) p.lim = Math.round(at[q] * 10) / 10 - .1; }
+    }
+  };
   C.leaveOrg = function (W, p) {
     const o = C.orgOf(W, p);
     if (!o) return;
-    o.m = o.m.filter(id => id !== p.id);
+    o.m = o.m.filter(id => id !== p.id); delete p.lim;
     if (o.champ === p.id) C.vacate(W, o);
     p.org = null; p.of = 0; p.run = ''; delete p.miss;
   };
@@ -42,7 +52,22 @@
   C.join = function (W, p, o) { C.leaveOrg(W, p); W.free = W.free.filter(id => id !== p.id); p.org = o.id; p.of = 0; p.run = ''; p.moved = W.week; p.top = Math.max(p.top, o.tier); o.m.push(p.id); };
   C.release = function (W, p) { p.was = C.orgOf(W, p).tier; C.leaveOrg(W, p); p.freed = W.week; W.free.push(p.id); };
   /* Champion first, then by results: who they beat, and how they have been doing. */
-  C.standing = (o, p) => p.elo + 15 * clamp(p.st, -3, 5) - ([140, 70, 32, 12][p.of] || 0) - (p.id === o.champ ? -1e6 : 0);
+  const form = p => p.elo + 15 * clamp(p.st, -3, 5) - ([140, 70, 32, 12][p.of] || 0);
+  C.standing = (o, p) => (p.id === o.champ ? 1e6 : Math.min(form(p), p.lim == null ? 1e5 : p.lim));
+  /*
+   * A ranking is about who you beat. A win takes you to the place of the better one of you two and a step past it, one more for a finish and one more when
+   * you are on a run, whatever the ratings say. A loss never takes you up. lim is that ceiling: it is set after every fight and goes when they leave.
+   */
+  const placed = (o, p) => Math.min(form(p), p.lim == null ? 1e5 : p.lim), tenth = x => Math.round(x * 10) / 10;
+  /* before: { order, x, y }, the ranking and where the two stood in points, from before the fight */
+  function place(o, a, b, res, { order, x, y }) {
+    const top = Math.min(...[a, b].map(p => order.indexOf(p)).map(i => (i < 0 ? order.length : i)));
+    for (const [p, mine, won] of [[a, x, res.win === 0], [b, y, res.win === 1]]) {
+      if (!won) { p.lim = tenth(res.win === 2 ? Math.max(mine, (x + y) / 2) : mine); continue; }
+      const at = top - 1 - (res.how === 'DEC' ? 0 : 1) - (p.st >= 3 ? 1 : 0), above = order.slice(0, Math.max(0, at)).filter(q => q !== a && q !== b && q.id !== o.champ).pop();
+      if (above) p.lim = tenth(Math.max(mine, placed(o, above) - .1)); else delete p.lim;
+    }
+  }
   C.ranking = function (W, o) {
     const score = p => C.standing(o, p);
     return o.m.map(id => W.people[id]).sort((a, b) => score(b) - score(a));
@@ -98,7 +123,7 @@
     if (title && no != null && (res.win === 2 || (res.win ? b : a).id === no)) title = false;      // missed weight: whoever did cannot win it
     if (!o.seen || o.seen.no !== o.ev) C.remember(W, o);
     const r = W.rng, sc = res.win === 2 ? .5 : 1 - res.win, ex = 1 / (1 + Math.pow(10, (b.elo - a.elo) / 400)), k = p => (p.w + p.l < 8 ? 56 : 34), bonus = res.how === 'KO' || res.how === 'SUB' ? 1.15 : 1;
-    const champ = o.champ, da = (sc - ex) * bonus;
+    const champ = o.champ, da = (sc - ex) * bonus, before = { order: C.ranking(W, o), x: placed(o, a), y: placed(o, b) };
     a.elo = Math.round((a.elo + da * k(a)) * 10) / 10; b.elo = Math.round((b.elo - da * k(b)) * 10) / 10;
     const rank = p => { const at = p.of ? o.seen.list.indexOf(p.id) : -1; return at < 0 ? null : at; };   // going into the show: 0 for the champion, null for somebody new
     W.fights.push([W.week, a.id, b.id, res.win, C.code(W, res), res.round, o.id, title ? 1 : 0, res.sec, rank(a), rank(b)]); C.noteFight(W, W.fights[W.fights.length - 1]);
@@ -113,6 +138,7 @@
         p.out = W.week + r.int(7, 13) + (lost ? 2 : 0) + (lost && res.how === 'KO' ? 6 : 0) + (r.chance(.1) ? r.int(8, 30) : 0);
       }
     }
+    place(o, a, b, res, before);
     if (title) {
       o.lastTitle = W.week;
       const win = res.win === 2 ? null : res.win === 0 ? a : b;
@@ -229,7 +255,7 @@
   /* ---------- making a world ---------- */
   /* Returns an iterator: every step simulates one more year, so the screen can show it happening. */
   C.create = function* (seed, now, cls = null) {
-    const r = new MMA.RNG(seed), years = r.int(35, 55), W = { v: 2, seed, start: now - years, years: [], week: 0, next: 1, people: {}, orgs: [], gone: [], free: [], fights: [], ends: [], news: [], hall: [], me: null, my: null }; if (cls != null) W.cls = cls;
+    const r = new MMA.RNG(seed), years = r.int(35, 55), W = { v: 2, places: 1, seed, start: now - years, years: [], week: 0, next: 1, people: {}, orgs: [], gone: [], free: [], fights: [], ends: [], news: [], hall: [], me: null, my: null }; if (cls != null) W.cls = cls;
     C.live(W, r);
     for (let tier = 6; tier >= 1; tier--) for (let n = r.int(...T[tier].orgs); n > 0; n--) C.found(W, tier);
     /* the first generation: already grown, sorted into tiers by how good they are */
