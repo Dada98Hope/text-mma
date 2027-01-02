@@ -34,6 +34,9 @@
     const t = SPIN(b) || AIRBORNE.test(two.id) ? .46 : kick(b) ? (kick(a) ? .5 : .33) : kick(a) ? .4 : b.type === 'elbow' ? .27 : one.from && one.from === two.from ? .27 : .2;
     return t + (SPIN(a) ? .12 : 0) + (one.q === 'hard' ? .04 : 0);
   }
+  /* A fighter's condition at one moment. Everything not copied here is read from the fighter. */
+  const frozen = x => Object.assign(Object.create(x), { hurt: x.hurt, stamina: x.stamina, bled: x.bled, poke: x.poke, dmg: { ...x.dmg }, swell: { ...x.swell }, leaks: { ...x.leaks }, told: { ...x.told },
+    bruise: { ...x.bruise, ribs: { ...x.bruise.ribs }, arm: { ...x.bruise.arm }, thigh: { ...x.bruise.thigh }, calf: { ...x.bruise.calf } }, cuts: x.cuts.map(c => ({ ...c })), harms: x.harms.map(h => ({ ...h })) });
   /* How close a strike needs the other one to be, measured from edge to edge. */
   const REACH = s => (s.type === 'kick' ? 1.5 : s.type === 'spin' ? 1.2 : s.type === 'punch' ? .75 : .4);
 
@@ -51,7 +54,8 @@
       this.tied = 0; this.R = 1; this.k = 16; this.playing = true; this.speed = 1; this.dirty = true; this.still = 0;
       this.v = [0, 1].map(i => ({ i, a: i ? 8 : -8, l: 0, low: 0, P: [i ? 8 : -8, 0], face: i ? PI : 0, knock: [0, 0], spin: 0, act: null, lit: 0, pop: 0, size: 1, hand: 1, B: [i ? 8 : -8, 0], V: [0, 0], seen: null, gait: { on: false, t: 0 }, poke: null, pokeIn: 1 + i, lean: 0, twist: 0, dip: 0 }));
       this.blood = new MMA.Blood(this);
-      fight.onCue = q => { this.sample(); this.queue.push(q); };
+      this.held = this.lastBlow = this.onLand = null; this.shown = 0;
+      fight.onCue = q => { this.sample(); if (q.type === 'strike' || q.type === 'td') this.freeze(q); this.queue.push(q); };
       this.sample(); this.snap();
       this.loop = this.loop.bind(this); this.alive = true;
       if (typeof requestAnimationFrame === 'function') { this.last = performance.now(); requestAnimationFrame(this.loop); }
@@ -60,6 +64,19 @@
     run(playing, speed) { if (playing !== this.playing || speed !== this.speed) this.dirty = true; this.playing = playing; this.speed = speed; }
 
     /* ---------- what to show ---------- */
+    /*
+     * The engine is done with a strike before it has flown across the cage. So whatever shows how hurt somebody is asks for the
+     * condition here: it stays as it was until the strike lands, and moves on one strike at a time. Takedowns work the same way.
+     */
+    get behind() { return !!this.held; }
+    condition(i) { return this.held ? this.held[i] : this.fight.f[i]; }
+    freeze(q) {
+      const now = this.fight.f.map(frozen);
+      if (this.lastBlow && !this.lastBlow.landed) this.lastBlow.after = now;
+      if (!this.held) this.held = now;
+      q.no = this.blows = (this.blows || 0) + 1; this.lastBlow = q;
+    }
+    landed(q) { q.landed = true; if (q.no < this.shown) return; this.shown = q.no; this.held = q.after || null; q.after = null; if (this.onLand) this.onLand(); }
     /* Notes where the fight is now. Called before every cue and on every tick, so order is kept. */
     sample() {
       const F = this.fight, look = F.look && F.T < F.look.until ? F.look : null, p = F.pos;
@@ -71,6 +88,8 @@
     snap() {
       this.sample();
       for (const q of this.queue) this.apply(q, true);
+      for (const q of [...this.queue, ...this.fx.map(f => f.q), this.thud && this.thud.q]) if (q) { q.landed = true; q.after = null; }
+      this.held = null;
       this.blood.catchUp();
       this.queue = []; this.wait = 0; this.fx = []; this.shake = this.flash = this.slow = 0; this.caption = this.thud = this.tapping = null;
       if (this.over) this.over.t = 9;
@@ -82,6 +101,7 @@
       this.settling = true; for (let n = 0; n < 90; n++) this.step(.1); this.settling = false; this.blood.last = [null, null];
       this.s = s;
       this.fx = []; this.dirty = true; this.still = 0;
+      if (this.onLand) this.onLand();
     }
     apply(q, quiet) {
       if (q.type === 'crowd') { if (!quiet) { this.excited = Math.max(this.excited || 0, q.what === 'boo' || q.what === 'groan' ? 0 : q.power * .9); if (MMA.Sound) MMA.Sound.crowd(q.what, q.power, q.by); } return; }
@@ -112,7 +132,7 @@
       else if (q.type === 'feint') { a.act = { t: 0, dur: .3, step: .75, turn: a.hand * -.25 }; if (q.bit) { d.V[0] += dir[0] * 4.5; d.V[1] += dir[1] * 4.5; d.dip = Math.max(d.dip, .5); } }
       else if (q.type === 'rock') { hear('crack', { power: .6, pan }); this.boom(d.P, 3.2, 'lamp', 14); this.jolt(.32, .12); this.kick(d, dir, .8); d.lit = 1; this.say('Rocked', q.by, 1); }
       else if (q.type === 'down') { if (this.down) hear('fall', { power: q.how === 'ko' ? .95 : .6, pan, wait: .3 }); this.boom(d.P, 5, 'lamp', 26); this.crack(d.P, 3); this.jolt(.55, .35); this.kick(d, dir, 1.2); d.lit = 1; d.pop = .45; this.slow = q.how === 'ko' ? 0 : .3; if (q.how !== 'ko') this.say('Knockdown', q.by, 1.6); }
-      else if (q.type === 'td') { this.push = [dir[0] * 7, dir[1] * 7]; this.fx.push({ k: 'rush', a, x: a.P[0], y: a.P[1], t: 0, life: .5 }); this.thud = { t: .28, slam: q.slam, by: q.by }; this.say(q.slam ? 'Slam' : 'Takedown', q.by, 1.4); }
+      else if (q.type === 'td') { this.push = [dir[0] * 7, dir[1] * 7]; this.fx.push({ k: 'rush', a, x: a.P[0], y: a.P[1], t: 0, life: .5 }); if (this.thud) this.landed(this.thud.q); this.thud = { t: .28, slam: q.slam, by: q.by, q }; this.say(q.slam ? 'Slam' : 'Takedown', q.by, 1.4); }
       else if (q.type === 'stuffed') { hear('stuffed', { pan, wait: .1 }); a.act = { t: 0, dur: .5, step: 1.4 }; this.fx.push({ k: 'guard', a, d, t: -.2, life: .4 }); this.kick(d, dir, .35); }
       else if (q.type === 'rev') { hear('scuffle', { power: .9, pan }); this.boom(this.c, 3.4, mine, 0); a.pop = .25; this.say('Reversal', q.by, 1.2); }
       else if (q.type === 'sub') { hear(q.kind === 'joint' ? 'joint' : 'choke', { power: .7, pan }); this.boom(this.c, 3.8, mine, 0); a.pop = .2; this.say(cap(q.name), q.by, 1.5); }
@@ -252,12 +272,13 @@
     }
     land(f, p) {
       const { a, d, q } = f, dir = toward(a.P, d.P), mat = this.grounded();
+      this.landed(q);
       if (MMA.Sound && !this.settling) MMA.Sound.strike(MMA.STRIKES[q.id], q, p[0] / this.A);
       if (!q.land) {
         if (q.how === 'miss') { this.kick(d, [-dir[1] * -f.off, dir[0] * -f.off], mat ? .12 : .45); return; }
         this.fx.push({ k: 'guard', a, d, t: 0, life: .34 }); this.sparks(p, .5, 'light', 4, [-dir[0], -dir[1]]); this.kick(d, dir, .16); return;
       }
-      const m = clamp(q.shock / 15, .1, 1), open = MMA.STRIKES[q.id].tgt === 'head' ? this.fight.f[d.i].bleeding() : 0;
+      const m = clamp(q.shock / 15, .1, 1), open = MMA.STRIKES[q.id].tgt === 'head' ? this.condition(d.i).bleeding() : 0;
       if (open > .1) this.blood.spray(p, dir, Math.min(1, open) * m);
       const hard = q.q === 'hard', col = hard ? 'lamp' : 'light', r = (.9 + .85 * m + (hard ? .25 : 0)) * f.big;
       this.fx.push({ k: 'star', x: p[0], y: p[1], r, col, rot: this.rng.range(0, TAU), points: hard ? 11 : 8, t: 0, life: hard ? .42 : .28 });
@@ -310,7 +331,8 @@
       const next = this.queue[0];
       if (q.type !== 'strike') return WAIT[q.type] || 0;
       if (next && next.type === 'strike' && next.by === q.by) return this.close() ? this.rng.range(.2, .34) : link(q, next);
-      return next && next.type !== 'pos' ? .16 : .3;
+      /* what the strike did to them waits until it is there */
+      return next && next.type !== 'pos' ? Math.max(.16, flight(q.id, MMA.STRIKES[q.id].type).dur * HIT + .02) : .3;
     }
     /* Too far away to throw: the feet go first. */
     stepIn(q) {
@@ -340,7 +362,7 @@
       const s = this.s, r = this.rng, F = this.fight, t = this.t, pinned = s.fence, edge = this.A - this.R - .15;
       if (this.rush && t >= this.rush.until) {
         const by = this.rush.by; this.rush = null;
-        if (s.range !== 'pocket' && by !== pinned && F.f[1 - by].hurt < 25) this.leave = { i: by, until: t + r.range(.3, .5), side: r.pick([-3.2, -2, 2, 3.2]), back: r.range(1.5, 4.5) };
+        if (s.range !== 'pocket' && by !== pinned && this.condition(1 - by).hurt < 25) this.leave = { i: by, until: t + r.range(.3, .5), side: r.pick([-3.2, -2, 2, 3.2]), back: r.range(1.5, 4.5) };
       }
       if (this.leave && t >= this.leave.until) this.leave = null;
       if (this.cut && t >= this.cut.until) this.cut = null;
@@ -348,7 +370,7 @@
         const wish = x => ({ pocket: 1, kicking: .4, outside: 0 }[x.wants] || 0) + .6 * ((x.m.fence || 1) - 1) + .5 * ((x.m.tempo || 1) - 1) + (F.lastHit === x.idx ? .25 : 0) + r.gauss(0, .45);
         this.lead = wish(F.f[1]) > wish(F.f[0]) ? 1 : 0; this.leadFor = r.range(2.5, 7);
       }
-      const hurt = F.f.findIndex(x => x.hurt > 25), lead = pinned != null ? 1 - pinned : hurt >= 0 ? 1 - hurt : this.lead, back = this.v[1 - lead], E = this.rush, turn = this.round;
+      const hurt = [0, 1].findIndex(i => this.condition(i).hurt > 25), lead = pinned != null ? 1 - pinned : hurt >= 0 ? 1 - hurt : this.lead, back = this.v[1 - lead], E = this.rush, turn = this.round;
       /* which way the one on the outside goes, and how fast. Near the wall: toward the open side, and quickly */
       const wallAt = p => Math.max(...this.walls.map(n => p[0] * n[0] + p[1] * n[1])), [ux, uy] = toward(back.B, this.v[lead].B), tight = pinned == null && wallAt(back.B) > edge - 2.2;
       if ((turn.t -= dt) <= 0 || (tight && !turn.tight)) {
@@ -450,7 +472,7 @@
       if (!free) for (const v of this.v) v.B = this.at(v);
       if (!this.settling) this.blood.step(dt);
 
-      if (this.thud && (this.thud.t -= dt) <= 0) { const d = this.v[1 - this.thud.by], slam = this.thud.slam; if (!this.settling) hear('fall', { power: slam ? 1 : .45, pan: d.P[0] / this.A }); this.dust(d.P, slam ? 5 : 3.8); if (slam) this.crack(d.P, 3.4); d.pop = slam ? .4 : .22; d.lit = slam ? .8 : .3; this.jolt(slam ? .55 : .28, slam ? .15 : 0); this.thud = null; }
+      if (this.thud && (this.thud.t -= dt) <= 0) { const d = this.v[1 - this.thud.by], slam = this.thud.slam; if (!this.settling) hear('fall', { power: slam ? 1 : .45, pan: d.P[0] / this.A }); this.dust(d.P, slam ? 5 : 3.8); if (slam) this.crack(d.P, 3.4); d.pop = slam ? .4 : .22; d.lit = slam ? .8 : .3; this.jolt(slam ? .55 : .28, slam ? .15 : 0); const q = this.thud.q; this.thud = null; this.landed(q); }
       if (this.tapping) { const t = this.tapping, was = Math.floor(t.t / .22), p = this.v[t.i].P; t.t += dt; if (t.how === 'tap' && Math.floor(t.t / .22) > was && t.t < 1) { hear('tap', { pan: p[0] / this.A }); this.fx.push({ k: 'ring', x: p[0], y: p[1], r: this.R * 2.2, col: 'light', t: 0, life: .35, w: .3 }); this.v[t.i].pop = .16; } if (t.t > 1.2) this.tapping = null; }
       for (const f of [...this.fx]) {
         f.t += dt;
@@ -472,7 +494,7 @@
       }
       const dir = toward(base[0], base[1]);
       for (const v of this.v) {
-        const f = v.i ? -1 : 1, hurt = !this.over && this.fight.f[v.i].hurt > 25 ? .16 : 0, step = v.lean * f;
+        const f = v.i ? -1 : 1, hurt = !this.over && this.condition(v.i).hurt > 25 ? .16 : 0, step = v.lean * f;
         const bob = v.low < .5 && !this.calm ? .06 : 0, sway = this.calm ? 0 : hurt * Math.sin(this.t * 6);
         v.P = [base[v.i][0] + v.knock[0] + dir[0] * step - dir[1] * sway + Math.sin(this.t * 3.1 + v.i * 2) * bob, base[v.i][1] + v.knock[1] + dir[1] * step + dir[0] * sway + Math.cos(this.t * 2.7 + v.i) * bob];
         this.inside(v.P, gap); this.inside(v.P, gap);
@@ -576,7 +598,7 @@
       this.disc(g, x, y, R + .08, this.edge); this.disc(g, x, y, R, c.main);
       if (v.low > .05) { g.globalAlpha = Math.min(1, v.low); this.disc(g, x, y, R * .68, c.deep); g.globalAlpha = 1; }
       if (v.lit > .03) { g.globalAlpha = Math.min(.9, v.lit); this.disc(g, x, y, R, '#fff'); g.globalAlpha = 1; }          // lights up when hit
-      const hurt = !this.over && this.fight.f[v.i].hurt > 25;
+      const hurt = !this.over && this.condition(v.i).hurt > 25;
       if (hurt) {                                                                    // seeing stars
         g.strokeStyle = this.col.lamp; g.lineWidth = .14; g.globalAlpha = .5; g.beginPath(); g.arc(x, y, R + .45, 0, TAU); g.stroke(); g.globalAlpha = 1;
         for (let n = 0; n < 3; n++) { const a = n * TAU / 3 + (this.calm ? 0 : this.t * 3.4); this.star(g, x + Math.cos(a) * (R + .45), y + Math.sin(a) * (R + .45), .42, 5, a, this.col.lamp); }

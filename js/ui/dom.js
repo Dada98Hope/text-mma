@@ -35,6 +35,7 @@
   const NS = 'http://www.w3.org/2000/svg';
   const svg = MMA.svg = (tag, props, ...kids) => { const n = document.createElementNS(NS, tag); for (const k in props) n.setAttribute(k, props[k]); n.append(...kids); return n; };
   const ICONS = {
+    info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 11v5.5M12 7.6h.01', list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01', belt: 'M7 9H2v6h5M17 9h5v6h-5M12 6l5 2.5v7L12 18l-5-2.5v-7z',
     target: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8', horn: 'M4 10v4h3l9 5V5l-9 5zM19 9.5a4 4 0 0 1 0 5M8 14.5V20h3v-4', barbell: 'M2 12h2M20 12h2M7 12h10M4 8.5v7M7 6v12M17 6v12M20 8.5v7',
     scale: 'M4 4h16v16H4zM8 11a4.5 4.5 0 0 1 8 0zM12 11l1.5-2.5', paper: 'M6 3h8l4 4v14H6zM9 12h6M9 16h4', heart: 'M12 20C5 15 3 12 3 8.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 9 1.5C21 12 19 15 12 20',
     grow: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5', shrink: 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5',
@@ -80,6 +81,9 @@
     show();
     return { node: el('div', { class: 'stepper', role: 'group', 'aria-label': label }, btn(-1, 'Less:'), out, btn(1, 'More:')), show };
   };
+
+  /* Something only worth a tap. */
+  MMA.more = (title, ...kids) => el('details', { class: 'more' }, el('summary', { 'data-k': 'more' + title }, title, MMA.icon('down')), ...kids.filter(Boolean));
 
   /* Rows that compare two fighters: red value, label, blue value, and a bar split between them. */
   MMA.versus = function (rows) {

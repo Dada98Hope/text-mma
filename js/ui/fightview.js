@@ -6,6 +6,7 @@
   const STATS = [['Significant strikes', s => `${s.sigL} of ${s.sigA}`, s => s.sigL], ['Total strikes', s => `${s.totL} of ${s.totA}`, s => s.totL], ['Head', s => s.head, s => s.head], ['Body', s => s.body, s => s.body], ['Legs', s => s.legs, s => s.legs],
     ['Knockdowns', s => s.kd, s => s.kd], ['Takedowns', s => `${s.tdL} of ${s.tdA}`, s => s.tdL], ['Submission attempts', s => s.sub, s => s.sub], ['Reversals', s => s.rev, s => s.rev], ['Control time', s => MMA.fmt(s.ctrl), s => s.ctrl]];
   const SHORT = STATS.filter(([l]) => /Sig|Knock|Take|Sub|Control/.test(l));
+  const EXTRA = STATS.filter(x => !SHORT.includes(x)), happened = (rows, a, b) => rows.filter(([, , n], i) => !i || n(a) || n(b));       // what nobody has done yet is not worth a line
   const RANK = { big: 3, action: 2, ref: 2, bell: 2, corner: 2, plan: 2 };             // everything else is color, and gives way
   const wide = matchMedia('(min-width: 760px), (orientation: landscape) and (max-height: 520px)');      // same as in style.css: the message and the numbers fit side by side
 
@@ -21,12 +22,20 @@
       this.arena = new MMA.Arena($('arena'), fight);
       this.momentum = new MMA.Momentum(fight); this.bigs = 0;
       this.position = this.buildPosition();
-      this.compare = MMA.versus(STATS); this.hurt = [0, 1].map(i => new MMA.DamageView(fight.f[i])); this.notes = [0, 1].map(() => el('p')); this.trail = el('p', { class: 'trail' });
-      $('compare').replaceChildren(el('div', { class: 'hurts' }, ...this.hurt.map(h => h.node)), this.compare.node, el('div', { class: 'conditions' }, ...this.notes), this.trail);
+      this.compare = MMA.versus(SHORT); this.extra = MMA.versus(EXTRA); this.hurt = [0, 1].map(i => new MMA.DamageView(fight.f[i])); this.notes = [0, 1].map(() => el('p')); this.trail = el('p', { class: 'trail' });
+      $('compare').replaceChildren(el('div', { class: 'hurts' }, ...this.hurt.map(h => h.node)), this.compare.node, el('div', { class: 'conditions' }, ...this.notes), MMA.more('More numbers', this.extra.node, this.trail));
       this.planKey = []; this.asked = null; $('ask').hidden = true; $('fight').classList.remove('asking');
       this.setView($('fight').dataset.view);
       wide.onchange = () => this.setView($('fight').dataset.view);
+      this.arena.onLand = () => this.sync();
       this.render();
+    }
+    /* Everything that shows damage follows the strikes in the live view, and changes as they land. */
+    sync() {
+      const F = this.fight;
+      this.updatePanel(0); this.updatePanel(1); this.updateNow();
+      if (this.arena.behind) return;
+      this.updateMomentum(); this.compare.update(F.total(0), F.total(1)); this.extra.update(F.total(0), F.total(1));
     }
     /* The bell starts a round, the horn ends it, and the clapper warns ten seconds before that. */
     ring(text) { const name = /^Round/.test(text) ? 'bell' : /^The horn/.test(text) ? 'horn' : /clapper/.test(text) ? 'clapper' : null; if (name) MMA.Sound.play(name); }
@@ -43,11 +52,11 @@
        enough to read. If several arrive meanwhile, the one that matters most is next. The rest are only in the full log. */
     offer(e, at) {
       const n = this.next, rank = RANK[e.kind] || 1;
-      if (!n || rank >= n.rank || at - n.at > 4) this.next = { e, at, rank };
+      if (!n || rank >= n.rank || at - n.at > 4) this.next = { e, at, rank, blow: rank === 3 && this.arena ? this.arena.lastBlow : null };
     }
     updateNow() {
       const n = this.next, up = this.up, T = this.fight.T;
-      if (!n) return;
+      if (!n || (n.blow && !n.blow.landed)) return;                                                   // a big one is not given away before it lands
       const stay = up ? (up.rank === 3 ? 2.4 : 1.7) * (1 + this.arena.speed) / 2 : 0;                 // fight seconds: at 5× they pass faster
       if (up && T - up.since < stay && !(n.rank === 3 && up.rank < 3) && this.fight.phase !== 'done') return;
       this.up = { rank: n.rank, since: T }; this.next = null;
@@ -82,17 +91,17 @@
       return { bars, tag };
     }
     updatePanel(i) {
-      const x = this.fight.f[i], p = this.panels[i], level = { stamina: x.stamina, head: 100 - x.dmg.head, body: 100 - x.dmg.body, legs: 100 - x.dmg.legs };
+      const x = this.arena.condition(i), p = this.panels[i], level = { stamina: x.stamina, head: 100 - x.dmg.head, body: 100 - x.dmg.body, legs: 100 - x.dmg.legs };
       for (const b of p.bars) {
         const v = Math.round(level[b.key]);
         b.fill.style.width = b.lag.style.width = v + '%'; b.fill.className = v < 35 ? 'low' : v < 62 ? 'mid' : '';
         b.val.textContent = v;
       }
-      const lost = this.fight.result && this.fight.phase !== 'decision' && this.fight.result.winner === 1 - i && !/Decision/.test(this.fight.result.method);
+      const lost = !this.arena.behind && this.fight.result && this.fight.phase !== 'decision' && this.fight.result.winner === 1 - i && !/Decision/.test(this.fight.result.method);
       const state = lost ? 'Finished' : x.hurt > 55 ? 'Badly hurt' : x.hurt > 22 ? 'Hurt' : x.stamina < 32 ? 'Exhausted' : x.stamina < 55 ? 'Tired' : x.dmg.head > 45 ? 'Battered' : x.stamina < 78 ? 'Working' : 'Fresh';
       p.tag.textContent = state;
       p.tag.className = 'tag' + (x.hurt > 22 || lost ? ' alarm' : '');
-      this.hurt[i].update();
+      this.hurt[i].x = x; this.hurt[i].update();
       this.notes[i].textContent = x.cards ? `${x.cards} yellow card${x.cards > 1 ? 's' : ''}` : '';
     }
 
@@ -119,12 +128,12 @@
       const cell = (i, p, s) => el('td', {}, s ? s.name : p.name, mark(F.f[i], s ? s.slot : p.side));
       const line = (label, p, s) => el('tr', { class: s == null ? 'main' : '' }, cell(0, rows[0][p], s == null ? null : rows[0][p].subs[s]), el('th', { scope: 'row' }, label), cell(1, rows[1][p], s == null ? null : rows[1][p].subs[s]));
       const log = F.f.flatMap((x, i) => x.changes.map(c => ({ i, c }))).sort((a, b) => b.c.at - a.c.at);
+      const open = [...$('plans').querySelectorAll('details[open] > summary')].map(s => s.dataset.k), fold = (title, ...kids) => { const d = MMA.more(title, ...kids); d.open = open.includes(d.firstChild.dataset.k); return d; };
       $('plans').replaceChildren(
-        el('table', { class: 'plan-table' }, el('thead', {}, el('tr', {}, el('th', { scope: 'col', class: 'red' }, F.f[0].short), el('td'), el('th', { scope: 'col', class: 'blue' }, F.f[1].short))),
-          el('tbody', {}, ...[0, 1].flatMap(p => [line(rows[0][p].label, p), ...rows[0][p].subs.map((s, n) => line(s.label, p, n))]))),
-        el('h3', {}, 'Changes'),
-        log.length ? el('ol', { class: 'plan-log' }, ...log.map(({ i, c }) => el('li', {}, el('span', {}, c.clock == null ? `Before round ${c.round + 1}` : `Round ${c.round}, ${MMA.fmt(c.clock)}`), ' ',
-          el('b', { class: i ? 'blue' : 'red' }, F.f[i].short), `: ${F.text(MMA.planName(c))} (${c.by === 'corner' ? 'corner' : 'own idea'})`))) : el('p', { class: 'note' }, 'Both fighters are still on the plan they walked in with.'));
+        el('table', { class: 'plan-table' }, el('tbody', {}, ...[0, 1].map(p => line(rows[0][p].label, p)))),
+        ...[0, 1].map(p => fold(`${rows[0][p].label} in detail`, el('table', { class: 'plan-table' }, el('tbody', {}, ...rows[0][p].subs.map((s, n) => line(s.label, p, n)))))),
+        log.length ? fold('Changes', el('ol', { class: 'plan-log' }, ...log.map(({ i, c }) => el('li', {}, el('span', {}, c.clock == null ? `Before round ${c.round + 1}` : `Round ${c.round}, ${MMA.fmt(c.clock)}`), ' ',
+          el('b', { class: i ? 'blue' : 'red' }, F.f[i].short), `: ${F.text(MMA.planName(c))} (${c.by === 'corner' ? 'corner' : 'own idea'})`)))) : '');
     }
 
     /* ---------- your corner wants an answer ---------- */
@@ -132,7 +141,7 @@
     updateAsk() {
       const F = this.fight, q = F.ask, box = $('ask'); if (q === this.asked) return;
       this.asked = q; box.hidden = !q; $('fight').classList.toggle('asking', !!q && q.hold); if (!q) return;
-      const name = c => F.text(c.to.name), old = c => F.text(c.from.name), by = F.cornerName || 'Your corner', say = what => { F.answer(what); this.render(); };
+      const name = c => F.text(c.to.name), by = F.cornerName || 'Your corner', say = what => { F.answer(what); this.render(); };
       const pick = (k, title, text, fn) => el('button', { type: 'button', class: 'line-btn', 'data-k': 'ask' + k, onclick: fn }, el('span', {}, el('b', {}, title), text ? el('small', {}, text) : null), icon('next'));
       box.className = 'ask' + (q.hold ? ' hold' : '');
       if (!q.hold) {
@@ -143,10 +152,10 @@
       }
       const now = F.text(MMA.OFFENSE[q.f.game.off].name);
       const plan = () => MMA.planner({ title: 'New plan', by, says: q.talk, game: q.f.game, counsel: F.counsel(q.f), words: F.words, use: g => say(g) });
-      box.replaceChildren(el('div', { class: 'coach' }, el('q', {}, q.talk), el('p', {}, el('b', {}, by), ' The break waits for you.')),
-        ...(q.first ? [pick('yes', name(q.first) + (q.second ? ` and ${name(q.second).replace(/^./, c => c.toLowerCase())}` : ''), `Listen to the corner. Instead of “${old(q.first)}”${q.second ? ` and “${old(q.second)}”` : ''}.`, () => say('corner'))] : []),
-        ...(q.own ? [pick('own', name(q.own), `Your own idea. Instead of “${old(q.own)}”.`, () => say('own'))] : []),
-        pick('stay', 'Change nothing', `Stay with “${now}”.`, () => say('stay')), pick('plan', 'Make a new plan', 'Choose everything yourself.', plan));
+      box.replaceChildren(el('div', { class: 'coach' }, el('q', {}, q.talk), el('p', {}, el('b', {}, by))),
+        ...(q.first ? [pick('yes', name(q.first) + (q.second ? ` and ${name(q.second).replace(/^./, c => c.toLowerCase())}` : ''), 'Your corner’s idea', () => say('corner'))] : []),
+        ...(q.own ? [pick('own', name(q.own), 'Your own idea', () => say('own'))] : []),
+        pick('stay', 'Change nothing', now, () => say('stay')), pick('plan', 'Make a new plan', '', plan));
       box.scrollTop = 0; this.setView('feed');
     }
 
@@ -174,7 +183,7 @@
       o.since.textContent = [spot, F.timeout ? 'Time out' : F.pos.since >= 1 ? MMA.fmt(F.pos.since) : ''].filter(Boolean).join('  ');
       const role = i => {
         if (look) return i === F.look.by ? look.a : look.d;
-        if (stand) return F.pos.fence === i ? `back to the ${venue}` : F.pos.fence === 1 - i ? 'cutting off the exits' : 'open space';
+        if (stand) return F.pos.fence === i ? `back to the ${venue}` : F.pos.fence === 1 - i ? 'cutting off the exits' : '';
         return F.text(i === F.pos.top ? P.tl : P.bl);
       };
       o.a.textContent = role(0); o.b.textContent = role(1);
@@ -199,8 +208,8 @@
       const box = $('card'), names = () => el('div', { class: 'card-names' }, el('b', { class: 'red' }, F.f[0].short), el('b', { class: 'blue' }, F.f[1].short));
       box.hidden = !key;
       if (key === 'tape' && F.tape) {                                    // a career: only what everybody knows, and what your coach told you
-        const rows = MMA.versus([['Record', 'rec'], ['Finishes', 'fin'], ['Age', 'age'], ['Style', 'style'], ['From', 'from'], ...(F.tape[0].wt ? [['Weigh-in', 'scale'], ['Fight night', 'night']] : [])].map(([label, k]) => [label, x => x[k], () => 0]));
-        rows.update(...F.tape.map(x => (x.wt ? { ...x, scale: MMA.Career.kg(x.wt[0]), night: MMA.Career.about(x.wt[1]) } : x)));
+        const rows = MMA.versus([['Record', 'rec'], ['Style', 'style'], ['Age', 'age'], ...(F.tape[0].wt ? [['Weight', 'night']] : [])].map(([label, k]) => [label, x => x[k], () => 0]));
+        rows.update(...F.tape.map(x => (x.wt ? { ...x, night: MMA.Career.about(x.wt[1]) } : x)));
         box.replaceChildren(...(F.billing ? [el('p', { class: 'billing' }, F.billing)] : []), el('h2', {}, 'Tale of the tape'), rows.node, ...(F.word ? [el('div', { class: 'coach' }, el('q', {}, F.word.says), el('p', {}, el('b', {}, F.word.by)))] : []));
       } else if (key === 'tape') {
         const main = F.f.map(x => Object.fromEntries(MMA.STATS.map(s => [s.key, Math.round(x.level(s.key))])));
@@ -209,7 +218,7 @@
         box.replaceChildren(...(F.billing ? [el('p', { class: 'billing' }, F.billing)] : []), el('h2', {}, 'Tale of the tape'), el('div', { class: 'tape' }, MMA.crest(main[0], { also: main[1] }), rows.node));
       } else if (key === 'judges') box.replaceChildren(el('h2', {}, 'It goes to the judges'));
       else if (key) {
-        const rows = MMA.versus(SHORT);
+        const rows = MMA.versus(happened(SHORT, F.now(0), F.now(1)));
         rows.update(F.now(0), F.now(1));
         box.replaceChildren(el('h2', {}, `Round ${F.round}`), names(), rows.node);
       }
@@ -231,7 +240,7 @@
       if (F.phase !== 'done') $('clock').textContent = F.phase === 'rest' ? MMA.fmt(F.restEnds - F.T) : `${Math.floor(Math.ceil(left) / 60)}:${String(Math.ceil(left) % 60).padStart(2, '0')}`;
       else $('clock').textContent = F.stopClock != null ? MMA.fmt(F.stopClock) : '0:00';
       $('clock').classList.toggle('late', F.phase === 'round' && left <= 10);
-      this.updatePanel(0); this.updatePanel(1); this.updateMomentum(); this.updateNow(); this.compare.update(F.total(0), F.total(1)); this.updatePlans(); this.updateCard(); this.updateAsk(); this.updatePosition();
+      this.sync(); this.updatePlans(); this.updateCard(); this.updateAsk(); this.updatePosition();
       if (F.phase === 'done' && !this.shown) this.showResult();
     }
 
@@ -240,24 +249,25 @@
       this.shown = true;
       const F = this.fight, r = F.result, w = r.winner == null ? null : F.f[r.winner], judged = r.method === 'Decision' || r.method === 'Draw', whole = F.rules.scoring === 'whole';
       const up = s => s.replace(/^./, c => c.toUpperCase()), known = w && (!F.tape || F.tape[w.idx].mine), main = w && (known ? Object.fromEntries(MMA.STATS.map(s => [s.key, Math.round(w.level(s.key))])) : w.bg.typical);
-      const kids = [], played = F.judges[0].cards.length;
+      const kids = [], folds = [], played = F.judges[0].cards.length;
       if (played && !whole) {
-        kids.push(el('h3', {}, judged ? 'Scorecards' : 'Scorecards at the stoppage'), el('div', { class: 'table-wrap' }, el('table', { class: 'cards' },
+        kids.push(el('div', { class: 'table-wrap' }, el('table', { class: 'cards' },
           el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, 'Judge'), ...F.judges[0].cards.map((_, i) => el('th', { scope: 'col' }, 'R' + (i + 1))), el('th', { scope: 'col' }, 'Total'))),
           el('tbody', {}, ...F.judges.map(j => {
             const t = [0, 1].map(i => j.cards.reduce((s, c) => s + c[i], 0)), side = (a, b) => (a > b ? 'red' : b > a ? 'blue' : '');
             return el('tr', {}, el('th', { scope: 'row' }, j.name), ...j.cards.map(c => el('td', { class: side(c[0], c[1]) }, `${c[0]}–${c[1]}`)), el('td', { class: 'sum ' + side(t[0], t[1]) }, `${t[0]}–${t[1]}`));
           })))));
-      } else if (judged) kids.push(el('h3', {}, 'Judges'), el('ul', { class: 'votes' }, ...F.judges.map(j => el('li', {}, el('span', {}, j.name), el('b', { class: j.pick ? 'blue' : 'red' }, F.f[j.pick].short)))));
+      } else if (judged) kids.push(el('ul', { class: 'votes' }, ...F.judges.map(j => el('li', {}, el('span', {}, j.name), el('b', { class: j.pick ? 'blue' : 'red' }, F.f[j.pick].short)))));
       const names = () => el('div', { class: 'card-names' }, ...F.f.map((x, i) => el('div', {}, el('b', { class: ['red', 'blue'][i] }, x.short), el('small', {}, x.bg.name))));
       /* what it did to them: first after a stoppage, and below the scorecards when it went to the judges */
       const taken = MMA.versus([['head', 'Head damage'], ['body', 'Body damage'], ['legs', 'Leg damage']].map(([k, label]) => [label, x => Math.round(x.dmg[k]) + '%', x => x.dmg[k]]));
       taken.update(F.f[0], F.f[1]);
-      const damage = [el('h3', {}, 'Damage taken'), names(), el('div', { class: 'hurts' }, ...F.f.map(x => new MMA.DamageView(x).node)), taken.node];
-      if (judged) { kids.unshift(names()); kids.push(...damage); } else kids.unshift(...damage);
-      const rows = MMA.versus(STATS);
-      rows.update(F.total(0), F.total(1));
-      kids.push(el('h3', {}, 'Fight stats'), names(), rows.node);
+      /* One thing up front: the damage after a stoppage, the scorecards after a decision. The other one and all the numbers fold out. */
+      const damage = [el('div', { class: 'hurts' }, ...F.f.map(x => new MMA.DamageView(x).node)), taken.node], a = F.total(0), b = F.total(1), rows = MMA.versus(happened(STATS, a, b));
+      rows.update(a, b);
+      const cards = kids.splice(0);
+      if (judged) { kids.push(names(), ...cards); folds.push(MMA.more('Damage', ...damage)); } else { kids.push(names(), ...damage); if (cards.length) folds.push(MMA.more('Scorecards', ...cards)); }
+      kids.push(el('div', { class: 'rows' }, ...folds, MMA.more('Fight stats', rows.node)));
       $('result').className = 'result ' + (w ? ['red', 'blue'][w.idx] : 'even');
       $('result').replaceChildren(
         el('header', { class: 'winner' }, el('div', {}, el('p', { class: 'won' }, w ? 'Winner' : 'No winner'), MMA.bigName('h2', w ? w.name : r.method === 'Draw' ? 'Draw' : 'No contest', w ? F.ranks[w.idx] : ''),

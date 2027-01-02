@@ -39,7 +39,7 @@
 
   /* ---------- the poster ---------- */
   function poster() {
-    const likely = plans(), R = state.rules;
+    const R = state.rules;
     state.fighters.forEach((f, i) => {
       const bg = MMA.BACKGROUNDS[f.background].name;
       $('side' + i).setAttribute('aria-label', `Edit ${i ? 'blue' : 'red'} corner: ${nameOf(i)}, ${bg}, overall ${MMA.overall(f.stats)}`);
@@ -47,7 +47,6 @@
         el('span', { class: 'who' },
           MMA.bigName('span', nameOf(i)),
           el('span', { class: 'style' }, bg),
-          el('span', { class: 'gameplan' }, likely[i][0].name),
           el('span', { class: 'edit' }, icon('edit'), 'Edit')),
         MMA.crest(f.stats, { labels: true, number: true }));
     });
@@ -91,7 +90,7 @@
         return el('div', { class: 'style-row' + (on ? ' on' : '') },
           el('label', {}, el('input', { type: 'radio', name: 'style', value: key, checked: on, onchange: () => { f.background = key; top(); save(); draw(); body.querySelector('input:checked').focus({ preventScroll: true }); } }),
             MMA.crest(b.typical), el('b', {}, b.name)),
-          on ? el('div', { class: 'about' }, el('p', {}, bg.blurb),
+          on ? el('div', { class: 'about' },
             el('dl', {}, el('dt', {}, 'Strong at'), el('dd', {}, list(diff.slice(0, 4))), el('dt', {}, 'Weak at'), el('dd', {}, list(diff.slice(-4).reverse()))),
             el('button', { type: 'button', class: 'plain', onclick: () => { Object.assign(f.stats, bg.typical); f.shape = {}; top(); save(); draw(); } }, `Load typical ${bg.name} stats`)) : null);
       }));
@@ -127,7 +126,7 @@
       const out = el('div', { class: 'stats' }, ...MMA.STATS.map(s => {
         const id = `s-${s.key}`, main = pair(id, s.label, (v, from) => setStat(s.key, v, from)), subs = {}, custom = el('em', {}, 'Custom');
         const reset = el('button', { type: 'button', class: 'plain', onclick: () => { delete f.shape[s.key]; show(s.key); top(); save(); more.focus(); } }, `Reset to ${MMA.BACKGROUNDS[f.background].name} sub-stats`);
-        const panel = el('div', { class: 'subs', id: `${id}-subs`, hidden: true, role: 'group', 'aria-label': `${s.label} sub-stats` },
+        const panel = el('div', { class: 'subs', id: `${id}-subs`, hidden: true, role: 'group', 'aria-label': `${s.label} sub-stats` }, el('p', { class: 'note' }, `${s.hint}.`),
           ...Object.entries(s.subs).map(([k, label]) => {
             const p = subs[k] = pair(`${id}-${k}`, label, (v, from) => setSub(s.key, k, v, from));
             return el('div', { class: 'sub' }, el('label', { htmlFor: `${id}-${k}` }, label), p.num, p.range);
@@ -135,7 +134,7 @@
         const more = el('button', { type: 'button', class: 'more-subs', 'aria-label': `${s.label} sub-stats`, 'aria-controls': panel.id, 'aria-expanded': 'false',
           onclick: () => { panel.hidden = !panel.hidden; more.setAttribute('aria-expanded', String(!panel.hidden)); } }, icon('down'));
         rows[s.key] = { ...main, subs, custom, reset };
-        return el('section', { class: 'stat' }, el('label', { htmlFor: id }, el('b', {}, s.label), custom, el('small', {}, s.hint)), main.num, more, main.range, panel);
+        return el('section', { class: 'stat' }, el('label', { htmlFor: id }, el('b', {}, s.label), custom), main.num, more, main.range, panel);
       }));
       for (const s of MMA.STATS) show(s.key);
       return out;
@@ -144,7 +143,7 @@
     /* plan */
     const planPane = () => el('div', { class: 'plan-cards' },
       ...plans()[i].map(p => el('section', {}, el('h3', {}, p.label), el('p', { class: 'plan-name' }, p.name), el('dl', {}, ...p.subs.flatMap(s => [el('dt', {}, s.label), el('dd', {}, s.name)])))),
-      el('p', { class: 'note' }, 'The most likely plan for this matchup, from both fighters’ stats and styles. The camp can see it differently on fight night, and plans change during the fight.'));
+      el('p', { class: 'note' }, 'Their most likely plan. It can change during the fight.'));
 
     function draw() { body.replaceChildren(tab === 'style' ? stylePane() : tab === 'stats' ? statsPane() : planPane()); }
     const tabs = seg('Fighter', [['style', 'Style'], ['stats', 'Stats'], ['plan', 'Game plan']], () => tab, v => { tab = v; draw(); body.scrollTop = 0; });
@@ -182,10 +181,10 @@
     const pick = (label, key, options) => row(label, add(seg(label, options, () => R()[key], v => { R()[key] = v; edited(); })));
     const tick = (key, label) => { const input = el('input', { type: 'checkbox', class: 'switch', role: 'switch', onchange: e => { R()[key] = e.target.checked; edited(); } }); parts.push({ show() { input.checked = R()[key]; } }); return el('label', { class: 'opt' }, el('span', {}, label), input); };
 
-    box.replaceChildren(head('Rules', () => box.close()), el('div', { class: 'sheet-body' }, list,
+    box.replaceChildren(head('Rules', () => box.close()), el('div', { class: 'sheet-body' }, list, MMA.more('Change the rules',
       el('h3', {}, 'Time'), row('Rounds', count), rounds, row('Rest between rounds', rest),
       el('h3', {}, 'Officials'), pick('Fighting area', 'venue', [['cage', 'Cage'], ['ring', 'Ring']]), pick('Judging', 'scoring', [['must', 'By round'], ['whole', 'Whole fight']]), pick('Referee stand-ups', 'patience', [['quick', 'Quick'], ['normal', 'Normal'], ['long', 'Patient']]),
-      el('h3', {}, 'Allowed on the ground'), tick('groundElbows', 'Elbows'), tick('groundKnees', 'Knees to the head'), tick('soccerKicks', 'Soccer kicks and stomps')));
+      el('h3', {}, 'Allowed on the ground'), tick('groundElbows', 'Elbows'), tick('groundKnees', 'Knees to the head'), tick('soccerKicks', 'Soccer kicks and stomps'))));
     again();
     box.showModal();
     box.querySelector('.done').focus({ preventScroll: true });

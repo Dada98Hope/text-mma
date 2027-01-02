@@ -8,7 +8,7 @@
 
   MMA.planner = function ({ title, by, says, game, counsel, words, use }) {
     const box = $('planner'), body = el('div', { class: 'sheet-body' }), text = s => MMA.fill(s, words);
-    let g = MMA.fixGame(game), open = null;
+    let g = MMA.fixGame(game), open = null, fine = false;
     const at = (side, key) => (key === side ? g[side] : g[side + 'Subs'][key]);
     /* one part of the plan. Tapping it shows every choice, the coach's favorites first */
     const part = (side, key, label, list) => {
@@ -24,7 +24,9 @@
     const draw = hold => {
       const all = counsel.advise(g), best = JSON.stringify(counsel.draft()) === JSON.stringify(g);
       body.replaceChildren(el('div', { class: 'coach' }, el('q', {}, text(says)), el('p', {}, el('b', {}, by))),
-        ...['off', 'def'].flatMap(side => [el('h3', {}, LABEL[side]), ...part(side, side, 'Main plan', all[side]), ...MMA.SLOTS[side].flatMap(([slot, label]) => part(side, slot, label, all[slot]))]),
+        ...['off', 'def'].flatMap(side => part(side, side, LABEL[side], all[side])),
+        el('button', { type: 'button', class: 'fine', 'aria-expanded': String(fine), 'data-k': 'fine', onclick: () => { fine = !fine; open = null; draw('fine'); } }, 'Fine-tune', icon('down')),
+        ...(fine ? ['off', 'def'].flatMap(side => [el('h3', {}, LABEL[side]), ...MMA.SLOTS[side].flatMap(([slot, label]) => part(side, slot, label, all[slot]))]) : []),
         el('button', { type: 'button', class: 'plain', 'data-k': 'coach', disabled: best, onclick: () => { g = counsel.draft(); open = null; draw('coach'); } }, best ? 'This is the coach’s plan' : 'Take the coach’s plan'));
       const b = hold && body.querySelector(`[data-k="${hold}"]`); if (b) b.focus({ preventScroll: true });
     };

@@ -70,7 +70,7 @@
       this.t = F.T; this.at += dt;
       for (const v of this.a.v) {
         const i = v.i;
-        this.owed[i] += Math.max(0, F.f[i].bled - this.seen[i]); this.seen[i] = F.f[i].bled;
+        const bled = this.a.condition(i).bled; this.owed[i] += Math.max(0, bled - this.seen[i]); this.seen[i] = bled;
         /* the engine counts in beats; let it fall evenly in between */
         const now = this.owed[i] * (1 - Math.exp(-dt / 1.2));
         if (now > 0 && this.rng.chance(Math.min(1, now * 3.2))) { const n = Math.min(this.owed[i], .45); this.owed[i] -= n; this.drip(v, n * this.rng.range(.6, 1.4)); }

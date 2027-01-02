@@ -6,7 +6,7 @@
   const draw = () => button.replaceChildren(el('span', {}, `Version ${now}`), el('b', {}, 'What’s new'), ...(seen === now ? [] : [el('i', { title: 'Not read yet' })]));
   const close = el('button', { type: 'button', class: 'done', onclick: () => box.close() }, 'Done');
   button.addEventListener('click', () => {
-    const body = el('div', { class: 'sheet-body' }, ...MMA.VERSIONS.map(x => el('article', { class: 'release' }, el('p', { class: 'note' }, `Version ${x.v}, ${x.date}`), el('h3', {}, x.title),
+    const body = el('div', { class: 'sheet-body' }, ...MMA.VERSIONS.map((x, i) => el('details', { class: 'more release', open: !i }, el('summary', {}, el('span', {}, el('b', {}, x.title), el('small', {}, `Version ${x.v}`)), MMA.icon('down')),
       ...x.parts.flatMap(([name, list]) => [el('h4', {}, name), el('ul', {}, ...list.map(t => el('li', {}, t)))]))));
     box.replaceChildren(el('header', { class: 'sheet-top' }, el('h2', {}, 'What’s new'), close), body);
     box.showModal(); body.scrollTop = 0; close.focus({ preventScroll: true });

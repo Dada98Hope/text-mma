@@ -1,6 +1,15 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.20.0', date: 'January 2027', title: 'Less text everywhere', parts: [
+      ['Career', [
+        'Rankings, Events, World and your fighter show the important part first, and the rest is one tap away. Long lists start short.',
+        'Fighter pages fit on one screen: the numbers, the last three fights, and everything else to fold out.',
+        'Look up a fighter from an organization, and Back takes you to where you were.']],
+      ['Fights', [
+        'The weigh-in, the breaks, the plans and the result are shorter. After a stoppage you see the damage first, after a decision the scorecards.',
+        'Damage, the stars around a hurt fighter and the message about it now come when the strike lands, not just before.',
+        'The round markers under the clock are back in one centered row.']]] },
     { v: '1.19.0', date: 'January 2027', title: 'One thing at a time', parts: [
       ['Career', [
         'The Career screen is new and far shorter. What matters now is on one big card, and everything else is a tile: plan, hype, training, weight, contract and body. A yellow dot means it needs you.',
