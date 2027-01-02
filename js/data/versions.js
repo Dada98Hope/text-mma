@@ -1,6 +1,11 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.19.0', date: 'January 2027', title: 'One thing at a time', parts: [
+      ['Career', [
+        'The Career screen is new and far shorter. What matters now is on one big card, and everything else is a tile: plan, hype, training, weight, contract and body. A yellow dot means it needs you.',
+        'Fight and contract offers have a page each, with the numbers that count and the buttons at the bottom. The reasons and the small print are one tap away.',
+        'The coach keeps it to one line. Your potential and longevity are in the Fighter tab.']]] },
     { v: '1.18.0', date: 'January 2027', title: 'Real footwork', parts: [
       ['Fights', ['In the live view each fighter moves on their own feet now. One presses, the other one circles and looks for the open side, and both push off, plant and show steps that never come.',
         'They step in behind their strikes and leave at an angle. Somebody stuck on the fence slides along it, with the other one in front of them. Tied up, they turn and drag each other around.',

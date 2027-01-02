@@ -35,6 +35,8 @@
   const NS = 'http://www.w3.org/2000/svg';
   const svg = MMA.svg = (tag, props, ...kids) => { const n = document.createElementNS(NS, tag); for (const k in props) n.setAttribute(k, props[k]); n.append(...kids); return n; };
   const ICONS = {
+    target: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8', horn: 'M4 10v4h3l9 5V5l-9 5zM19 9.5a4 4 0 0 1 0 5M8 14.5V20h3v-4', barbell: 'M2 12h2M20 12h2M7 12h10M4 8.5v7M7 6v12M17 6v12M20 8.5v7',
+    scale: 'M4 4h16v16H4zM8 11a4.5 4.5 0 0 1 8 0zM12 11l1.5-2.5', paper: 'M6 3h8l4 4v14H6zM9 12h6M9 16h4', heart: 'M12 20C5 15 3 12 3 8.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 9 1.5C21 12 19 15 12 20',
     grow: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5', shrink: 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5',
     play: 'M8 5v14l11-7z', pause: 'M7 5h4v14H7zM13 5h4v14h-4z', skip: 'M5 5v14l8-7zM13 5v14l8-7z',
     menu: 'M4 7h16M4 12h16M4 17h16', close: 'M6 6l12 12M18 6L6 18', edit: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3', next: 'M9 5l7 7-7 7', down: 'M5 9l7 7 7-7',
