@@ -49,7 +49,7 @@
     if (!o) return;
     o.m = o.m.filter(id => id !== p.id);
     if (o.champ === p.id) C.vacate(W, o);
-    p.org = null; p.of = 0; p.run = ''; delete p.miss;
+    p.org = null; p.of = 0; p.run = ''; delete p.miss; delete p.deal;
   };
   C.vacate = (W, o) => { if (o.champ == null) return; o.reigns.push([o.champ, o.since, W.week, o.df]); o.champ = null; o.vac = W.week; o.df = 0; };
   C.join = function (W, p, o) { C.leaveOrg(W, p); W.free = W.free.filter(id => id !== p.id); p.org = o.id; p.of = 0; p.run = ''; p.moved = W.week; p.top = Math.max(p.top, o.tier); o.m.push(p.id); };
@@ -187,6 +187,7 @@
       const lost = res.win !== 2 && !won;
       if (won) { p.w++; p.st = Math.max(0, p.st) + 1; if (res.how === 'KO') p.ko++; if (res.how === 'SUB') p.sb++; p.leg += Math.pow(o.tier, 3) * .06; }
       else if (lost) { p.l++; p.st = Math.min(0, p.st) - 1; } else { p.d++; p.st = 0; }
+      if (p.id !== W.me) C.fought(W, o, p, won, !!title && won && champ !== p.id);
       p.last = W.week; p.of++; p.bk = 0; p.run = ((p.run || '') + (won ? 'W' : lost ? 'L' : 'D')).slice(-6);      // what this organization has seen of them
       if (p.id !== W.me) {
         p.lon = Math.max(0, p.lon - r.range(.3, 1.3) - (lost && res.how === 'KO' ? r.range(1.5, 5) : lost ? .7 : 0));
@@ -217,7 +218,7 @@
 
   /* ---------- every four weeks: learn, age, cut, retire, sign ---------- */
   C.month = function (W) {
-    const r = W.rng;
+    const r = W.rng; C.renew(W, true);
     for (const o of W.orgs) {
       const order = C.ranking(W, o), n = order.filter(p => ranked(o, p)).length;
       order.forEach((p, i) => {
@@ -233,6 +234,7 @@
     }
     for (const id of W.free.slice()) { const p = W.people[id]; if (id === W.me) continue; C.develop(W, p, 4 / 52, .85); if (C.quits(W, p) || (W.week - p.freed > 20 && r.chance(.15 + Math.max(0, C.age(W, p) - 27) * .03))) C.retire(W, p); }
     for (let tier = 6; tier >= 1; tier--) for (const o of W.orgs) if (o.tier === tier) C.sign(W, o);
+    C.renew(W, false);
   };
   C.quits = function (W, p) {
     const age = C.age(W, p), n = p.w + p.l;
@@ -250,22 +252,26 @@
     if (o.tier === 1) {
       const back = W.free.map(id => W.people[id]).filter(p => p.id !== W.me && p.was <= 2 && p.st > -4 && C.age(W, p) < 31);
       const taste = C.taste(W, o), again = taste === MMA.TASTES.chances ? .5 : .3, home = taste === MMA.TASTES.home ? MMA.NATIONS.findIndex(n => n.name === o.nation) : -1;
-      while (open-- > 0) C.join(W, back.length && r.chance(again) ? back.pop() : C.birth(W, { c: home >= 0 && r.chance(.7) ? home : null, age: r.weighted([[18, 4], [19, 3], [20, 2.5], [21, 2], [22, 1.2], [24, .6]]) + r.next() }), o);
+      while (open-- > 0) C.hire(W, o, back.length && r.chance(again) ? back.pop() : C.birth(W, { c: home >= 0 && r.chance(.7) ? home : null, age: r.weighted([[18, 4], [19, 3], [20, 2.5], [21, 2], [22, 1.2], [24, .6]]) + r.next() }));
       return;
     }
     /* results, form, skill, age, what their scouts believe, and what this organization is looking for */
+    const need = o.m.length < t.size * .7 ? 2 : 0;                                       // short of people: less picky
     const pool = [], eye = (p, x) => pool.push([p, p.elo + 22 * clamp(p.st, 0, 7) + (28 - C.age(W, p)) * 4 - Math.max(0, C.age(W, p) - 31) * 18 + C.ovr(p) * 4 + 4 * C.future(W, o, p) + 4 * C.like(W, o, p) + x + r.gauss(0, 35)]);
     for (const q of W.orgs) {
       const step = o.tier - q.tier;
-      if (step < 1 || step > 2) continue;
-      for (const id of q.m) { const p = W.people[id], held = q.champ === id; if (held && q.df < 2 && W.week - q.since < 60) continue; if (id !== W.me && !p.bk && p.st >= (step === 2 ? 5 : o.tier === 6 ? 2 : 1) && p.of >= 2 && W.week - (p.moved || 0) > 20) eye(p, held ? 90 : 0); }
+      if (step < 0 || step > 2 || q === o) continue;
+      /* whoever is under contract costs money to get out, unless they may step up for free. With one fight left it is cheaper to wait. At the same level only whoever is fought out may move */
+      for (const id of q.m) {
+        const p = W.people[id], d = p.deal, held = q.champ === id; if (id === W.me || !d) continue;
+        if (!step) { if (d.left <= 0 && !p.bk && !held && !p.miss && p.st > 0) eye(p, -20); continue; }
+        if (d.left === 1 && !d.c.out && r.chance(.5)) continue;
+        if (held && q.df < 2 && W.week - q.since < 60) continue; if (id !== W.me && !p.bk && p.st >= (step === 2 ? 5 : o.tier === 6 ? 2 : 1) - need && p.of >= (need ? 1 : 2) && W.week - (p.moved || 0) > 20) eye(p, (held ? 90 : 0) - 1.5 * C.buyout(W, o, p));
+      }
     }
-    for (const id of W.free) { const p = W.people[id]; if (id !== W.me && p.was >= o.tier && p.st > -5 && (p.was > o.tier || p.st >= 0 || r.chance(.1))) eye(p, -40); }
+    for (const id of W.free) { const p = W.people[id]; if (id !== W.me && p.was >= o.tier && p.st > -5 && (p.was > o.tier || p.st >= 0 || r.chance(need ? .6 : .1))) eye(p, -40); }
     pool.sort((a, b) => b[1] - a[1]);
-    for (const [p] of pool.slice(0, open)) {
-      if (o.tier === 6) C.news(W, `${p.n} (${C.record(p)}) signs with ${o.name}.`, 3, o.id);
-      C.join(W, p, o);
-    }
+    for (const [p] of pool) { if (open <= 0) break; if (C.hire(W, o, p)) open--; }
   };
 
   /* ---------- once a year: organizations come and go, and the year's best is named ---------- */
@@ -323,7 +329,7 @@
     }
     first.sort((a, b) => b.elo - a.elo);
     const order = W.orgs.slice().sort((a, b) => b.tier - a.tier);
-    for (let tier = 6; tier >= 1; tier--) { const list = order.filter(o => o.tier === tier); for (let n = 0; n < T[tier].size * list.length; n++) { const o = list[n % list.length], p = first.shift(); C.join(W, p, o); p.of = 1; p.w = Math.round(Math.max(0, (C.age(W, p) - 18) * r.range(.9, 2))); p.l = Math.round(p.w * r.range(.1, .6)); } }
+    for (let tier = 6; tier >= 1; tier--) { const list = order.filter(o => o.tier === tier); for (let n = 0; n < T[tier].size * list.length; n++) { const o = list[n % list.length], p = first.shift(); C.join(W, p, o); p.deal = C.dealFor(W, o, p, 'renew'); p.deal.left = r.int(1, p.deal.n); p.of = 1; p.w = Math.round(Math.max(0, (C.age(W, p) - 18) * r.range(.9, 2))); p.l = Math.round(p.w * r.range(.1, .6)); } }
     for (let y = 0; y < years; y++) { for (let n = 0; n < 52; n++) C.tick(W); yield { W, year: C.year(W) - 1, done: y + 1, of: years }; }
     return W;
   };

@@ -75,7 +75,7 @@
       const r = this.rng;
       a.spend(.15, 'striking');
       const bit = r.chance(sigmoid((a.eff('strike.feint') - d.eff('iq.read')) / MMA.TUNE.skillGap - .1));
-      this.note(a, 'feint', bit);
+      this.note(a, 'feint', bit); this.cue('feint', a, { bit });
       if (bit) this.opening = { by: a.idx, until: this.T + 6, bonus: .5 };
       if (r.chance(bit ? .5 : .15)) this.say('move', bit ? this.line(T.feint) : '{d} is not biting on the feints.', a);
       return r.range(1, 2.2);
@@ -108,8 +108,20 @@
         return [c, c.w * w * fit[c.rng]];
       }));
     },
+    /* The strike that follows on from another one, for this fighter and against this opponent. Nothing if the body has nowhere to go. */
+    flowOn(a, d, id) {
+      const next = Object.entries(MMA.FLOW[id] || {}).map(([to, w]) => { const s = MMA.STRIKES[to]; return [to, w * styleOf(a, s) * this.worth(a, d, s) * (s.type === 'kick' ? a.eff('strike.kicks') / 75 : 1) * (s.big && a.stamina < 45 ? .4 : 1)]; });
+      return next.some(x => x[1] > 0) ? this.rng.weighted(next) : null;
+    },
+    /* A combination is a plan, and it bends: a whiff can end it early, and a clean shot invites another one. */
+    carryOn(a, d, hit, n, left) {
+      const T = MMA.TUNE.combo, r = this.rng, craft = (a.eff('strike.speed') + a.s.iq.selection) / 150, wind = .4 + .6 * a.stamina / 100;
+      if (left) return hit.land || !r.chance(T.bail * (hit.how === 'miss' ? 1.4 : .6) * craft) ? undefined : false;
+      const p = T.more * craft * wind * (hit.land ? 1.35 : .45) * (a.m.long || 1) / (a.m.single || 1) * (MMA.STRIKES[hit.id].type === 'kick' ? .5 : 1);
+      return n < 5 && r.chance(Math.min(.5, p)) ? this.flowOn(a, d, hit.id) : null;
+    },
     exchange(a, d, o = {}) {
-      const r = this.rng, combo = o.seq ? { seq: o.seq, rng: 'pocket' } : this.pickCombo(a, d);
+      const r = this.rng, combo = o.seq ? { seq: o.seq, rng: 'pocket' } : this.pickCombo(a, d), seq = combo.seq.slice();
       let bonus = o.bonus || 0;
       if (this.opening && this.opening.by === a.idx && this.T < this.opening.until) { bonus += this.opening.bonus; this.opening = null; }
       if (this.range === 'outside' && combo.rng !== 'long' && a.wants !== 'outside') bonus -= .3;
@@ -119,13 +131,16 @@
       bonus += look.hit;
       const res = [];
       let event = null;
-      for (const id of combo.seq) {
-        const tgt = MMA.STRIKES[id].tgt;
+      for (let i = 0; i < seq.length; i++) {
+        const id = seq[i], tgt = MMA.STRIKES[id].tgt;
         const hit = this.strike(a, d, MMA.STRIKES[id], { bonus: bonus + (tgt === 'head' ? look.head : tgt === 'body' ? look.body : 0), counter: o.counter });
         res.push(hit);
         bonus += hit.land ? .12 : -.04;
         event = this.impact(a, d, hit);
         if (event) break;
+        const then = this.carryOn(a, d, hit, res.length, seq.length - 1 - i);
+        if (then === false) break;
+        if (then) seq.push(then);
       }
       this.say(event ? 'big' : 'action', MMA.describeExchange(x => this.line(x), r, res, { counter: o.counter, swarm: o.swarm, legs: d.dmg.legs, quiet: !!event }), a);
       const landed = res.some(h => h.land);
@@ -145,7 +160,7 @@
         const p = .05 + gaps * (.05 + d.eff('iq.read') / 100 * .13) + (this.range === 'pocket' ? .08 : 0);
         if (r.chance(Math.min(.6, p * (d.m.counter || 1)))) {
           if (r.chance(Math.min(.6, .16 * d.plan.td * (d.m.reactive || 1)))) { this.pending = () => this.shoot(d, a, { reactive: true }); return r.range(.6, 1); }
-          this.pending = () => this.exchange(d, a, { counter: true, bonus: .22, seq: r.weighted([[['cross'], 4], [['leadHook'], 4], [['jab', 'cross'], 2], [['cross', 'leadHook'], 2], [['uppercut'], 1.5], [['cross', 'lowKick'], 1], [['overhand'], 1.2]]) });
+          this.pending = () => this.exchange(d, a, { counter: true, bonus: .22, seq: r.weighted(MMA.answersTo((res.slice().reverse().find(h => !h.land) || res[res.length - 1]).id)) });
           return r.range(.6, 1.1);
         }
       }
@@ -171,7 +186,7 @@
     swarm(a, d) {
       const r = this.rng, seq = [];
       const pool = [['cross', 4], ['leadHook', 4], ['rearHook', 3], ['uppercut', 3], ['overhand', 2], ['bodyHook', 1.4], ['stepElbow', 1 * (a.bg.strikes.elbow || 1)], ['headKick', .8 * a.eff('strike.kicks') / 70], ['flyingKnee', .5]];
-      for (let i = r.int(2, 4); i > 0; i--) seq.push(r.weighted(pool));
+      for (let i = r.int(2, 4); i > 0; i--) { const last = seq[seq.length - 1]; seq.push((last && this.flowOn(a, d, last)) || r.weighted(pool)); }
       this.exchange(a, d, { seq, swarm: true, bonus: .15 });
       return r.range(1.4, 2.4);
     },
@@ -203,7 +218,7 @@
         if (how === 'block' && s.pow > 4) d.spend(.25, 'striking');
         this.spoil(a, d, s, how, from, side);
         this.noteStrike(a, s, { land: false });
-        this.cue('strike', a, { id: s.id, land: false, how, shock: 0, side });
+        this.cue('strike', a, { id: s.id, land: false, how, shock: 0, side, from });
         return { id: s.id, land: false, how, shock: 0 };
       }
       d.reads[s.id] = (d.reads[s.id] || 0) + 1;
@@ -218,7 +233,7 @@
       if (!o.nostat) { st.totL++; if (!s.minor) { st.sigL++; st[s.tgt]++; } }
       st.impact += shock * (s.tgt === 'head' ? 1 : s.tgt === 'body' ? .85 : .7);
       this.noteStrike(a, s, { land: true, shock });
-      this.cue('strike', a, { id: s.id, land: true, q, shock, side });
+      this.cue('strike', a, { id: s.id, land: true, q, shock, side, from });
       this.knuckles(a, s, shock, from);
       return { id: s.id, land: true, q, shock, side };
     },

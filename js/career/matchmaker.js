@@ -110,7 +110,7 @@
     return n;
   };
   /* Somebody who has sat around wants a fight, and has to be paid anyway. */
-  const idle = (W, p, at = W.week) => (p.of ? clamp(at - p.last - 14, 0, 40) * 1.2 : 20);
+  const idle = (W, p, at = W.week) => (p.of ? clamp(at - p.last - 14, 0, 40) * 1.2 + (p.deal && p.deal.c.busy && at - p.last > 16 ? 8 : 0) : 20);
 
   /* The fights for one night, best for the organization first: [a, b] pairs. */
   C.pairs = function (v, ready, n, at) {
@@ -174,17 +174,19 @@
   /* Somebody lost an opponent, and you are healthy and about as good. */
   C.canStepIn = function (W, o, q, left) {
     const p = W.me == null ? null : W.people[W.me], my = W.my;
-    if (!p || p.org !== o.id || !p.of || my.fight || my.offers.length > 1 || my.offers.some(x => x.title) || left < 2 || q.id === o.champ || o.champ === p.id || W.week < p.out || C.healedBy(W) > W.week) return false;
+    if (!p || p.org !== o.id || !p.of || my.fight || C.overdue(W) || my.offers.length > 1 || my.offers.some(x => x.title) || left < 2 || q.id === o.champ || o.champ === p.id || W.week < p.out || C.healedBy(W) > W.week) return false;
     return Math.abs(C.rank(W, p) - C.rank(W, q)) <= 10 && C.may(W, o, p, q, false, o.next);
   };
   C.stepIn = function (W, q) {
     const v = C.view(W, C.orgOf(W, W.people[W.me])), o = v.o;
     return offer(v, o.next, q, 'Short notice', `${C.last(q.n)} lost an opponent to injury. They pay extra, and nobody will blame you for saying no.`, 1.5, { soft: true });
   };
+  /* What a fight pays somebody just for showing up: the contract, and then rank and name. */
+  C.purse = (o, pay, at, draw, more = 1) => Math.round(T[o.tier].purse * pay * (1 + Math.max(0, 8 - at) * .08 + draw / 400) * more / 50) * 50;
   function offer(v, week, x, kind, why, more, o2 = {}) {
     const { W, o } = v, p = W.people[W.me], me = v.info.get(p.id), c = MMA.sigmoid(C.edge(p, x));
     return { foe: x.id, kind, why, title: !!o2.title, top: !o2.title && C.isTop(v, p, x), week, until: Math.min(W.week + 5, week - 1), soft: !!o2.soft || (c < .2 && !o2.title),
-      pay: Math.round(T[o.tier].purse * (W.my.pay || 1) * (1 + Math.max(0, 8 - me.at) * .08 + me.draw / 400) * more * (o2.title ? 2.5 : 1) / 50) * 50 };
+      pay: C.purse(o, W.my.pay || 1, me.at, me.draw, more * (o2.title ? 2.5 : 1)) };
   }
   /* What the matchmaker puts in front of you, if anything. Usually one fight. People who sell tickets get a say. */
   C.offersFor = function (W) {
@@ -193,7 +195,7 @@
     return [];
   };
   function offersOn(v, date) {
-    const { W, o } = v, p = W.people[W.me], my = W.my, r = W.rng, me = v.info.get(p.id), open = x => x !== p && !x.bk && x.out <= date, say = me.draw >= 60 && !my.no;
+    const { W, o } = v, p = W.people[W.me], my = W.my, r = W.rng, me = v.info.get(p.id), open = x => x !== p && !x.bk && x.out <= date && C.bound(x), say = me.draw >= 60 && !my.no;
     const make = (x, kind, why, more, o2) => offer(v, date, x, kind, why, more, o2);
     const line = v.line.filter(x => x === p || open(x)), c = o.champ == null ? null : W.people[o.champ], due = date - o.lastTitle >= 12;
     if (c === p && !due) return [];

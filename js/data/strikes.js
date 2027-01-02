@@ -115,4 +115,36 @@
     [['switchKick'], 1.7], [['jab', 'switchKick'], .9], [['cross', 'switchKick'], .9], [['switchHigh'], .5], [['cross', 'switchHigh'], .35], [['axeKick'], .25], [['hookKick'], .3], [['sideKick', 'hookKick'], .2],
     [['thighTeep'], 1.6], [['teep', 'cross'], 1], [['calfKick', 'cross'], 1.2], [['jab', 'calfKick'], 2.4], [['spinSide'], .35], [['jumpFront'], .2], [['stepKnee'], .9], [['jab', 'stepKnee'], .7], [['switchKnee'], .25], [['fenceKick'], .5]
   ].map(([seq, w]) => ({ seq, w, rng: seq.some(id => MMA.STRIKES[id].rng === 'pocket') ? 'pocket' : MMA.STRIKES[seq[0]].rng }));
+
+  /* What a body can throw next. The weight that went into one strike loads the other side, or the same hand drops from
+     head to body and back. After a big kick or a spin there is nothing: the feet have to come home first. */
+  MMA.FLOW = {
+    jab: { cross: 9, jab: 3, leadHook: 1.6, overhand: 2, uppercut: 1.4, bodyCross: 2, lowKick: 1.6, calfKick: 1.4, stepKnee: .4, headKick: .3 },
+    cross: { leadHook: 9, bodyHook: 3, shovel: 1, jab: 1.6, switchKick: .8, insideLeg: 1, lowKick: 1, switchHigh: .25 },
+    leadHook: { cross: 6, lowKick: 3, uppercut: 1.8, rearHook: 1.8, overhand: 1, bodyCross: 1.4, calfKick: 1.2, bodyKick: 1, headKick: .4, bodyHook: 1 },
+    rearHook: { leadHook: 6, bodyHook: 3, shovel: 1, switchKick: .5 },
+    uppercut: { leadHook: 8, bodyHook: 2.5 },
+    overhand: { leadHook: 5, bodyHook: 1.6 },
+    bodyJab: { cross: 4, overhand: 3, leadHook: 1.2 },
+    bodyCross: { leadHook: 6, shovel: .8 },
+    bodyHook: { leadHook: 6, cross: 3, uppercut: 2, rearHook: 1 },
+    shovel: { leadHook: 4, cross: 4, overhand: 1 },
+    superman: { leadHook: 2, lowKick: 4 },
+    blitz: { leadHook: 4, lowKick: 1 },
+    gazelle: { cross: 5, uppercut: 2, lowKick: 1 },
+    casting: { leadHook: 5, bodyHook: 1 },
+    insideLeg: { cross: 5, overhand: 1 }, oblique: { cross: 3, jab: 1 }, thighTeep: { cross: 3 }, teep: { cross: 4, jab: 2 },
+    lowKick: { jab: 2, leadHook: 1 }, calfKick: { cross: 2, jab: 2 }, bodyKick: { cross: 3, leadHook: 1 }, switchKick: { cross: 3 }, sideKick: { cross: 1.5, backfist: .4 },
+    stepElbow: { leadHook: 2, stepKnee: 1.5 }, upElbow: { leadHook: 2 }, stepKnee: { leadHook: 2, stepElbow: 1.2, cross: 1 }
+  };
+  /* What comes back at a strike that did not land: straight over a slow hook, a hook around a cross, the hand over a returning leg. */
+  MMA.ANSWERS = {
+    jab: [[['cross'], 5], [['jab', 'cross'], 3], [['overhand'], 2], [['leadHook'], 1.5], [['cross', 'leadHook'], 2], [['calfKick'], .8]],
+    cross: [[['leadHook'], 5], [['leadHook', 'cross'], 2], [['cross'], 2.5], [['uppercut'], 1], [['cross', 'leadHook'], 1.5], [['bodyHook'], 1]],
+    hook: [[['cross'], 5], [['cross', 'leadHook'], 2.5], [['uppercut'], 2], [['jab', 'cross'], 2], [['bodyHook', 'leadHook'], 1]],
+    legs: [[['cross'], 6], [['jab', 'cross'], 3], [['cross', 'leadHook'], 2], [['lowKick'], 1]],
+    kick: [[['cross'], 4], [['cross', 'leadHook'], 2], [['lowKick'], 1.6], [['insideLeg', 'cross'], 1.2], [['overhand'], 1]],
+    other: [[['cross'], 4], [['leadHook'], 4], [['jab', 'cross'], 2], [['cross', 'leadHook'], 2], [['uppercut'], 1.5], [['cross', 'lowKick'], 1], [['overhand'], 1.2]]
+  };
+  MMA.answersTo = id => { const s = MMA.STRIKES[id]; return MMA.ANSWERS[/jab/i.test(id) ? 'jab' : /cross|blitz|superman/i.test(id) ? 'cross' : /hook$|overhand|casting|gazelle|shovel/i.test(id) ? 'hook' : s.type === 'kick' ? (s.tgt === 'legs' ? 'legs' : 'kick') : 'other']; };
 })(globalThis.MMA = globalThis.MMA || {});

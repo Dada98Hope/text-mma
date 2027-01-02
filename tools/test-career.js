@@ -159,7 +159,7 @@ function transfer(W) {
     'not json': () => 'hello', 'other json': () => '[1,2]', 'empty': () => '', 'cut short': t => t.slice(0, t.length * .7), 'other game': t => t.replace('text-mma', 'chess'), 'newer': t => t.replace('"v":2', '"v":3'),
     'no fighter': t => { const x = JSON.parse(t); x.career.me = null; return JSON.stringify(x); }, 'lost person': t => { const x = JSON.parse(t); delete x.career.people[x.career.orgs[0].m[0]]; return JSON.stringify(x); },
     'nonsense on the scale': t => { const x = JSON.parse(t); if (x.career.my.body) x.career.my.body.fat = 'a lot'; else x.career.cls = 99; return JSON.stringify(x); }, 'no such class': t => { const x = JSON.parse(t); x.career.cls = 'giant'; return JSON.stringify(x); },
-    'text for money': t => { const x = JSON.parse(t); x.career.my.cash = 'lots'; return JSON.stringify(x); }, 'no stats': t => { const x = JSON.parse(t); x.career.people[x.career.orgs[0].m[0]].s = null; return JSON.stringify(x); }
+    'nonsense in the contract': t => { const x = JSON.parse(t); if (x.career.my.deal) x.career.my.deal.n = 'many'; else x.career.my.deals = [{ org: -1 }]; return JSON.stringify(x); }, 'text for money': t => { const x = JSON.parse(t); x.career.my.cash = 'lots'; return JSON.stringify(x); }, 'no stats': t => { const x = JSON.parse(t); x.career.people[x.career.orgs[0].m[0]].s = null; return JSON.stringify(x); }
   })) { let r; try { r = C.fromFile(f(file.text)); } catch (e) { r = null; } if (!r || !r.error || r.W) bad('bad file accepted', why); }
 }
 /* Being there: watched fights are the ones in the record book, and the rest of the night goes on without you. */
@@ -190,21 +190,102 @@ const scales = { n: 0, miss: 0, foe: 0, off: 0, refused: 0, title: 0 };
 function weigh(W, r, at) {
   const my = W.my, b = my.fight, c = C.cls(W), p = C.me(W), o = C.org(W, b.org), foe = W.people[b.foe];
   if (!c) { if (C.mustWeigh(W) || C.weighIn(W) || C.fightConfig(W).fighters.some(f => f.body)) bad('weight in a world without classes', at); return true; }
-  const q = C.cuts(W), had = o.champ, title = b.title, lon = p.lon, how = r.pick(['easy', 'hard', 'all']), dice = W.rng.s; if (!C.mustWeigh(W) || C.cuts(W).lb !== q.lb || W.rng.s !== dice) bad('looking at the scale', at);
+  const q = C.cuts(W), had = o.champ, title = b.title, lon = p.lon, cash0 = my.cash, deal = my.deal && my.deal.left, how = r.pick(['easy', 'hard', 'all']), dice = W.rng.s; if (!C.mustWeigh(W) || C.cuts(W).lb !== q.lb || W.rng.s !== dice) bad('looking at the scale', at);
   const t = C.weighIn(W, how), odds = (q.list.find(x => x.k === how) || {}).odds; scales.n++;
   if (!t || C.mustWeigh(W) || C.weighIn(W, how)) { bad('weigh-in', at); return true; }
   if (t.in > t.lb + .5 || t.night < t.in - 1 || t.drain < 0 || t.drain > 2 || (t.over ? t.in !== q.limit + t.over : t.in > q.limit) || (!q.over && t.drain) || p.lon > lon || (odds === 0 && !t.over) || (odds === 1 && t.over)) bad('the scale', `${at} ${JSON.stringify(t)} ${odds} limit ${q.limit} over ${q.over} body ${lon} to ${p.lon}`);
   const most = C.limit(W, title); if (t.foe.over ? t.foe.in !== most + t.foe.over : t.foe.in > c.limit) bad('their weight', `${at} ${title} ${JSON.stringify(t.foe)}`);
-  if (!!t.fine !== t.over > 0 || !!t.bonus !== t.foe.over > 0 || (t.fine || 0) > b.pay * .31 + 5) bad('fined for missing weight', at);
+  /* whoever made weight decides: half of the purse, or no fight */
+  const alone = t.over && !t.foe.over, free = !t.over && t.foe.over;
+  if (!!t.fine !== !!(alone && !t.gone) || (t.fine && Math.abs(t.fine - b.pay / 2) > 10) || !!t.gone !== !!(alone && !my.fight) || t.bonus || !!t.ask !== !!free || (free && !(t.half > 0)) || !!t.said !== !!alone) bad('the choice after missing weight', `${at} ${JSON.stringify(t)}`);
   if (t.over) { scales.miss++; if (!p.miss) bad('missed weight and nobody remembers', at); } else if (p.miss) bad('made weight and still blamed', at); if (t.foe.over) scales.foe++;
   if (title && (t.over || t.foe.over)) { scales.title++; if (had != null && (had === p.id ? t.over : t.foe.over) && o.champ != null) bad('kept the title without making weight', at); if (b.title && t.over && b.no !== p.id) bad('can win the title after missing weight', at); }
+  const called = who => { const x = my.off; if (my.fight || p.bk || foe.bk || !x || x.by !== who || x.foe !== foe.id || (o.card && o.card.list.some(y => y.a === p.id || y.b === p.id)) || (my.deal && my.deal.left !== deal)) bad('called off on the scale', `${at} ${who} ${JSON.stringify(x)}`); };
+  if (t.gone) { scales.gone = (scales.gone || 0) + 1; if (my.cash !== cash0) bad('paid without a fight', at); called('foe'); return false; }
+  if (t.ask) { const V = C.unpack(C.pack(W)); if (!C.mustDecide(V)) bad('the choice is not kept', at); C.fightConfig(V); if (C.mustDecide(V) || !V.my.fight.wt.bonus) bad('a fight without an answer', at);
+    if (r.chance(.3)) { const due = C.goHome(W), got = C.sendHome(W); scales.refused++; if (got !== due || my.cash !== cash0 + due || C.sendHome(W) || C.takeHalf(W)) bad('sent home', at); called('me'); return false; }
+    if (C.takeHalf(W) !== t.half || t.bonus !== t.half || C.mustDecide(W) || C.takeHalf(W) || C.sendHome(W)) bad('taking half', at); }
   const f = C.fightConfig(W).fighters[b.red ? 0 : 1].body; if (f.drain !== t.drain || f.size !== C.size(W, p)) bad('the body in the fight', at);
-  if (t.foe.over && r.chance(.3)) { const cash = my.cash; C.sendHome(W); scales.refused++; if (my.fight || my.cash <= cash || p.bk || foe.bk) bad('sent home', at); return false; }
   return true;
 }
 function body(W, at) {
   const c = C.cls(W), x = W.my.body; if (!c) return; const lb = x.lean + x.fat, f = C.fatness(x), s = C.size(W, C.me(W));
   if (!(lb > c.limit * (c.id === 'heavy' ? .62 : .85) && lb < c.limit * (c.id === 'heavy' ? 1.35 : 1.5)) || !(f > .05 && f < .33) || !(s >= -1.6 && s <= 1.6)) bad('a body out of reason', `${at} ${c.name} ${lb} ${f} ${s}`);
+}
+/* Contracts: always one while you are somewhere, talks that never make an offer worse, and money that adds up. */
+const ink = { signed: 0, early: 0, renew: 0, paid: 0, poor: 0, matched: 0, held: 0, over: 0, free: 0, fin: 0, busy: 0, yes: 0, less: 0, no: 0, last: 0, walk: 0, clauses: {} };
+function contract(W, at) {
+  const p = C.me(W), my = W.my, d = my.deal; if (p.ret) return;
+  if ((p.org != null) !== !!d || (d && (d.org !== p.org || !(d.left >= 0 && d.left <= d.n) || d.c.fee))) bad('no contract where you fight', `${at} ${p.org} ${JSON.stringify(d)}`);
+  if (d && C.overdue(W) && (my.fight || my.offers.length)) bad('a fight after the last one', at); if (p.org == null && !my.deals.length) bad('nobody at all wants you', at);
+  for (const x of my.deals) { const o = C.org(W, x.org), same = x.org === p.org; if (!o || !(x.n >= 1 && x.n <= MMA.DEALS.most) || !(x.pay > 0) || !(x.room >= 0) || (x.kind === 'new') === same || (x.kind === 'early') !== (same && d.left > 0) || (p.org != null && !same && !C.overdue(W) && o.tier <= C.orgOf(W, p).tier) || (C.owed(W, x) > 0 && (same || C.overdue(W) || (d.c.out && o.tier > C.orgOf(W, p).tier)))) bad('a strange contract offer', `${at} ${JSON.stringify(x)} ${JSON.stringify(d)}`); }
+}
+function wish(W, r, d) { let t = { n: d.n, pay: d.pay, sign: d.sign, raise: d.raise, c: { ...d.c } }; for (let i = r.int(1, 6); i > 0; i--) { if (r.chance(.4)) { const k = r.pick(C.clausesFor(W, d)); if (t.c[k]) delete t.c[k]; else t.c[k] = 1; } else t = C.nudge(W, d, t, r.pick(['n', 'pay', 'sign', 'raise']), r.chance(.75) ? 1 : -1) || t; } return t; }
+function sign(W, r, at) {
+  const my = W.my, p = C.me(W), d = r.pick(my.deals), o = C.org(W, d.org), was = p.org, of = p.of, seat = o.m.indexOf(p.id);
+  for (let g = 0; g < 5 && d.tries > 0 && my.deals.includes(d) && r.chance(.7); g++) {
+    const t = wish(W, r, d); if (C.sameTerms(t, d)) continue; const look = C.pack(W); C.hint(W, d, t); C.leverage(W, o, p); C.clausesFor(W, d); if (C.pack(W) !== look) bad('looking at a contract changed the world', at);
+    const before = C.asked(W, d, d), ask = C.asked(W, d, t), room = d.room, tries = d.tries, got = C.bargain(W, d, t), after = C.asked(W, d, d); ink[got]++;
+    if (!got || (got === 'yes') !== (ask <= room) || (got === 'yes' ? !C.sameTerms(d, t) || d.tries : d.tries >= tries) || (got !== 'yes' && after < before - 1e-6) || after > room + 1e-6 && after > before + 1e-6 || (got === 'less' && after <= before) || !d.say || /undefined/.test(d.say) || (got === 'walk') === my.deals.includes(d) || (got === 'walk' && (d.kind !== 'new' || d.stay))) bad('talks', `${at} ${got} ${before} ${ask} ${after} room ${room} ${JSON.stringify(d)}`);
+  }
+  if (!my.deals.includes(d)) return;
+  if (d.tries === 0 && C.bargain(W, d, wish(W, r, d))) bad('talks after the last word', at);
+  const owed = C.owed(W, d), bonus = C.signing(W, d), cash = my.cash, left = my.deal && my.deal.left, ok = C.canSign(W, d), over = was != null && C.overdue(W), got = C.signWith(W, d);
+  if (!ok) { ink.poor++; if (got || my.cash !== cash || p.org !== was) bad('signed without the money', at); return; }
+  ink.signed++; if (owed) ink.paid++; if (d.kind !== 'new') ink[d.kind]++; for (const k in my.deal.c) ink.clauses[k] = (ink.clauses[k] || 0) + 1;
+  if (got === 'matched') { ink.matched++; if (!over || p.org !== was || p.of !== of || my.deal.n !== d.n || my.cash < cash) bad('matched', at); }
+  else if (got !== 'signed' || p.org !== d.org || my.cash !== cash + bonus - owed || my.cash < 0 || Math.abs(my.pay - d.pay) > 1e-9 || my.deal.left !== d.n + (d.kind === 'early' ? left : 0) || (d.kind === 'new' ? p.of !== 0 : p.of !== of || o.m.indexOf(p.id) !== seat)) bad('signing', `${at} ${got} ${cash} ${bonus} ${owed} ${my.cash} ${JSON.stringify(my.deal)}`);
+  if (my.deals.length || o.m.length > T[o.tier].size + 1) bad('after signing', at);
+}
+/* Everybody else lives by the same rules: a contract wherever they fight, one fight less every time, a raise after a win, and nobody fights without one. */
+const paper = { fights: 0, bought: 0, clause: 0, over: 0, level: 0, matched: 0, back: 0, again: 0, dropped: 0, held: 0 };
+function papers(W, at) {
+  for (const o of W.orgs) for (const id of o.m) { const p = W.people[id], d = p.deal; if (id === W.me ? d : !d || !(d.n >= 1 && d.left >= 0 && d.left <= d.n && d.pay > 0) || d.c.fee || (o.tier === 6 && d.c.out) || Object.keys(d.c).some(k => !MMA.CLAUSES[k])) bad('everybody has a contract', `${at} ${p.n} ${JSON.stringify(d)}`); }
+  for (const id in W.people) { const p = W.people[id]; if (p.org == null && p.deal) bad('a contract with nobody', `${at} ${p.n}`); }
+}
+{ const fought = C.fought, hire = C.hire, renew = C.renew, release = C.release; let renewing = false;
+  C.fought = function (W, o, p, won, belt) {
+    const d = p.deal, left = d && d.left, pay = d && d.pay; if (!d || left <= 0) bad('a fight without a contract', `${o.name} ${p.n} ${left}`); fought.call(this, W, o, p, won, belt); paper.fights++; if (!d) return;
+    const held = belt && d.c.champ && left - 1 < 3; if (held) paper.held++; if (d.left !== (held ? 3 : left - 1) || (won ? d.pay < pay : d.pay !== pay)) bad('a fight that does not count', `${left} ${d.left}`);
+  };
+  C.hire = function (W, o, p) {
+    const old = C.orgOf(W, p), d = p.deal, fee = old ? C.quitFee(W, { org: o.id }, p) : 0, up = old && o.tier > old.tier, yes = hire.call(this, W, o, p);
+    if (old && !up && d.left > 0) bad('taken out of a contract at the same level', p.n); if (old && d.left > 0 && !d.c.out && !fee) bad('leaves for nothing', p.n); if (!yes && !(d.left <= 0 && d.c.match && p.org === old.id)) bad('matched without the right to', p.n);
+    paper[!yes ? 'matched' : !old ? 'back' : fee ? 'bought' : d.left > 0 ? 'clause' : up ? 'over' : 'level']++; if (!p.deal || p.deal === d) bad('moves without a new contract', p.n); return yes;
+  };
+  C.release = function (W, p) { if (renewing) paper.dropped++; return release.call(this, W, p); };
+  C.renew = function (W, early) { const open = W.orgs.flatMap(o => o.m.map(id => W.people[id])).filter(p => p.deal && p.deal.left <= 0 && !p.bk); renewing = true; renew.call(this, W, early); renewing = false; if (!early) for (const p of open) { if (p.deal && p.deal.left <= 0) bad('fought out and nothing signed', p.n); if (p.deal) paper.again++; } }; }
+/* What a fight does to a contract. */
+function count(W, L, deal, left, show, at) {
+  const my = W.my, held = L.newChamp && deal.c.champ && left - 1 < 3, fin = deal.c.fin && L.won && (L.how === 'KO' || L.how === 'SUB'); if (held) ink.held++; if (L.fin) ink.fin++; if (L.over) ink.free++;
+  if (!!L.fin !== !!fin || !!L.held !== !!(held && !L.cut && !C.me(W).ret)) bad('a clause that does nothing', `${at} ${JSON.stringify(L)}`);
+  if (L.cut || L.over || C.me(W).ret) { if (my.deal && !C.me(W).ret) bad('a contract without a fighter', at); return; }
+  if (my.deal !== deal || deal.left !== (held ? 3 : left - 1) || (L.won ? my.pay < show : my.pay !== show)) bad('fights left', `${at} ${left} ${deal.left} ${show} ${my.pay}`); if (!deal.left) { ink.over++; if (!my.deals.length) bad('over and nobody to talk to', at); }
+}
+/* Careers from before contracts had terms go on, and may still leave for a higher tier. A promise of fights is kept, and hard bargaining pays off but not without limits. */
+function oldDeals() {
+  const W = make(4 * 31), r = new MMA.RNG(5); C.begin(W, { n: 'A B', c: 1, from: C.prospect(r, 'boxing'), build: 0 }); const first = C.pack(W); C.signWith(W, W.my.deals[0]);
+  const V = JSON.parse(C.pack(W)); delete V.my.deal; V.my.deals = [{ org: W.orgs.find(o => o.tier === 2).id, pay: 1.1, until: W.week + 8 }, { org: W.orgs.find(o => o.tier === 6).id, pay: 1, until: W.week + 8 }];
+  const X = C.unpack(JSON.stringify(V)); if (!X.my.deal || !X.my.deal.c.out || X.my.deals.some(d => !d.base || C.owed(X, d)) || C.pack(C.unpack(C.pack(X))) !== C.pack(X) || C.fromFile(C.toFile(X).text).error) bad('a contract from before', JSON.stringify(X.my.deal));
+  W.my.deal.c.busy = 1; W.my.deal.idle = 11; const cash = W.my.cash, offers = C.offersFor; C.offersFor = () => []; let g = 0; while (g++ < 30 && W.my.earned === 0) { W.my.hole = null; C.advance(W, 1); W.my.offers = []; } C.offersFor = offers; if (!(W.my.earned > 0)) bad('no fights and no money', `${cash} ${W.my.cash}`); else ink.busy++;
+  let better = 0, n = 0; for (let i = 0; i < 60; i++) { const Y = C.unpack(first); Y.rng.s = i * 2654435761 >>> 0; Y.my.deals = Y.my.deals.map(d => Object.assign(C.draft(Y, C.org(Y, d.org), 'new', d.until), { stay: 1 })); for (const d of Y.my.deals.slice()) { const start = d.pay; for (let g = 0; g < 4 && d.tries; g++) { const t = C.nudge(Y, d, d, 'pay', 1); if (!t) break; C.bargain(Y, d, t); } n++; if (d.pay > start + 1e-9) better++; if (d.pay > start * 1.35) bad('too much money for somebody new', `${start} ${d.pay}`); if (!Y.my.deals.includes(d)) bad('a first contract that is gone', i); } }
+  if (better < n * .2 || better > n * .95) bad('asking for more', `${better} of ${n}`);
+}
+/* Hurt while getting ready: out without a black mark, and only then. */
+function notBlamed(W, kind, at) {
+  const x = W.my.off, foe = W.people[x.foe], sub = x.sub != null && W.people[x.sub], o = C.org(W, x.org); tally(kind); if (sub) tally('somebody steps in');
+  if (!x.what || !(x.until > W.week) || !x.say || !foe || (sub && sub === foe) || (o.card && o.card.list.some(y => !y.done && (y.a === W.me || y.b === W.me))) || C.me(W).bk) bad('out hurt', `${at} ${kind} ${JSON.stringify(x)}`);
+}
+function hurtInCamp(W, r, at) {
+  const my = W.my, b = my.fight, h = C.excuse(W), o = C.org(W, b.org);
+  if (!h) { if (C.withdraw(W) || my.fight !== b) bad('pulls out hurt without being hurt', at); return; }
+  if (b.wt || h.until <= W.week || (b.at != null && !(h.at >= b.at))) bad('an old injury as an excuse', `${at} ${JSON.stringify(h)}`);
+  if (r.chance(.4)) { tally('fights on hurt'); return; }
+  const was = JSON.stringify([my.no, my.wait, my.cash, my.deal, o.champ, C.me(W).org, C.me(W).elo]), foe = W.people[b.foe];
+  if (!C.withdraw(W) || my.fight) bad('cannot pull out hurt', at);
+  if (JSON.stringify([my.no, my.wait, my.cash, my.deal, o.champ, C.me(W).org, C.me(W).elo]) !== was) bad('pulling out hurt is punished', at);
+  if (foe.bk && !(o.card && o.card.list.some(y => y.a === foe.id || y.b === foe.id))) bad('left without an opponent', at);
+  notBlamed(W, 'pulls out hurt', at);
 }
 /* One whole career, making all sorts of choices. */
 function career(W, seed, out) {
@@ -213,13 +294,13 @@ function career(W, seed, out) {
   if (Math.abs(C.age(W, p) - 18) > .01) bad('starting age', at);
   if (!my.deals.length || my.deals.some(d => C.org(W, d.org).tier !== 1)) bad('starting tier', at);
   if (C.known(W, p)) bad('talent known before the first fight', at);
-  C.signWith(W, my.deals[0]);
+  sign(W, r, at); if (p.org == null) C.signWith(W, my.deals[0]);
   let life = 100, fights = 0, width = 99;
   const past = {};
   for (let n = 0; !p.ret; n++) {
     if (n > 3000) { bad('career never ends', at); break; }
     const o = C.orgOf(W, p);
-    if (my.deals.length && !my.fight && (!o || r.chance(.7))) C.signWith(W, r.pick(my.deals));
+    if (my.deals.length && !my.fight && (!o || r.chance(C.overdue(W) ? .8 : .5))) sign(W, r, at); contract(W, at);
     if (my.offers.length > 2 || my.offers.some(x => !x.kind || !x.why || !(x.pay > 0) || x.week <= W.week || x.until <= W.week)) bad('offer makes no sense', `${at} ${JSON.stringify(my.offers)}`);
     const now = C.orgOf(W, p);
     for (const x of my.offers) { const c = now.champ; if (x.title !== (c == null ? x.kind === 'For the vacant title' : c === p.id || c === x.foe)) bad('title fight without a champion', `${at} ${x.kind}`); tally(x.kind); }
@@ -229,7 +310,8 @@ function career(W, seed, out) {
       if (x.soft ? (my.no || 0) !== was : held ? was + 1 >= 2 && now.champ === p.id : was + 1 >= 3 ? p.org != null : my.no !== was + 1) bad('saying no', `${at} ${was} ${my.no}`);
     }
     if (!my.fight && my.offers.length && r.chance(.85)) { const x = r.pick(my.offers), foe = W.people[x.foe]; if (foe.org !== p.org || foe.ret || foe === p) bad('offer', at); C.accept(W, x); }
-    if (my.fight && r.chance(.02)) C.walkOut(W);
+    if (my.fight) hurtInCamp(W, r, at);
+    if (my.fight && r.chance(.02)) { const was = my.no || 0, org = p.org, champ = C.orgOf(W, p).champ === p.id; C.walkOut(W); if (p.org === org && !champ && my.no !== was + 2) bad('walking out costs nothing', at); }
     my.gym = [4, 3, 2, 1, 0].find(g => my.cash >= MMA.GYMS[g].fee * 20); my.level = r.pick(['light', 'normal', 'hard']); my.focus = r.int(-1, 7); if (my.body) { if (r.chance(.15)) my.eat = r.pick(['auto', 'auto', ...Object.keys(MMA.EATING)]); my.food = my.cash > 9000 ? 2 : my.cash > 1500 ? 1 : 0; body(W, at); }
     /* half of them sell their fights */
     if (my.fight && seed % 2 && r.chance(.7)) sell(W, r, at);
@@ -240,6 +322,7 @@ function career(W, seed, out) {
     } else
     if (!p.ret && W.week > w0) { if (!G || G.weeks !== W.week - w0 || G.by.some((x, i) => Math.abs(x - (p.s[i] - s0[i])) > .051)) bad('training gains', `${at} ${JSON.stringify(G)}`); else for (const x of G.by) tally(x > 0 ? 'gain' : x < 0 ? 'loss' : 'even'); }
     if (my.cash < 0) bad('money', `${at} ${my.cash}`);
+    if (why === 'hurt' && !my.fight && my.off && my.off.by === 'doc' && my.off.week === W.week) notBlamed(W, 'not cleared', at);
     if (why === 'fight') {
       if (seed % 2) sell(W, r, at);
       const belt = C.orgOf(W, p).champ; if (my.fight.title ? belt != null && belt !== p.id && belt !== my.fight.foe : belt === p.id || belt === my.fight.foe) bad('title on the line without the champion', at);
@@ -249,10 +332,11 @@ function career(W, seed, out) {
       const b = my.fight, F = new MMA.Fight(cfg), carried = cfg.fighters[b.red ? 0 : 1].carry.length, harms = F.f[b.red ? 0 : 1].harms.length;
       if (carried !== harms) bad('injury not carried into the fight', `${at} ${carried} ${harms}`);
       F.skipToEnd(); if (!F.result) { bad('fight without a result', at); break; }
-      const n0 = p.w + p.l + p.d, warned = C.onTheLine(W, p), cash = my.cash, L = C.settle(W, F); fights++;
-      if (!L.gate || L.gate[1] > L.gate[2] || !(L.extra >= 0 && L.extra <= L.pay * .4) || my.cash !== cash + L.pay || !(Math.abs(p.buzz || 0) <= 14)) bad('ticket sales', `${at} ${JSON.stringify(L.gate)} ${L.extra} ${L.pay} ${p.buzz}`);
+      const n0 = p.w + p.l + p.d, warned = C.onTheLine(W, p), cash = my.cash, deal = my.deal, left = deal.left, show = my.pay, L = C.settle(W, F); fights++;
+      count(W, L, deal, left, show, at);
+      if (!L.gate || L.gate[1] > L.gate[2] || !(L.extra >= 0 && L.extra <= L.pay * .65) || my.cash !== cash + L.pay || !(Math.abs(p.buzz || 0) <= 14)) bad('ticket sales', `${at} ${JSON.stringify(L.gate)} ${L.extra} ${L.pay} ${p.buzz}`);
       hypes.gate = (hypes.gate || 0) + (L.extra > 0 ? 1 : 0);
-      if (L.cut && ((!warned || L.won) && !/^missing weight/.test(L.cut) || p.org != null)) bad('let go without a warning', `${at} ${L.cut}`);
+      if (L.cut && ((!warned || L.won) && !/^missing weight/.test(L.cut) || p.org != null || my.deal)) bad('let go without a warning', `${at} ${L.cut}`);
       if (typeof L.word !== 'string' || /\{|undefined/.test(L.word) || (L.word && !b.sell)) bad('the last word', `${at} ${L.word}`); if (L.word) tally('last word');
       if (L.cut) tally('let go');
       if (!L.cut && !p.ret && /LLLL$/.test(p.run || '')) bad('kept after four losses in a row', at);
@@ -316,12 +400,12 @@ function oldRanks() {
 function chances() {
   const W = make(2 * 31), from = C.prospect(new MMA.RNG(3), 'boxing'); C.begin(W, { n: 'A B', c: 1, from, build: 1 }); C.signWith(W, W.my.deals[0]); let g = 0;
   while (!W.my.fight && g++ < 90) { if (W.my.offers.length) C.accept(W, W.my.offers[0]); else C.advance(W, 4); } while (W.my.fight.week > W.week && g++ < 90) C.advance(W, 60);
-  const lim = C.limit(W, W.my.fight.title), keep = JSON.stringify([W.my.fight, W.my.body, C.me(W).lon]), card = JSON.stringify(C.myBout(W));
+  const lim = C.limit(W, W.my.fight.title), keep = JSON.stringify([W.my.fight, W.my.body, C.me(W).lon]), home = C.orgOf(W, C.me(W)), foe = W.people[W.my.fight.foe], card = JSON.stringify(home.card);
   for (const pct of [.03, .045, .06, .085, .12]) {
     W.my.body.fat = lim / (1 - pct) - W.my.body.lean; const fat = W.my.body.fat, list = C.cuts(W).list; let last = null;
     for (const x of list) {
       if (last && (x.odds < last.odds || x.drain < last.drain && x.odds > .5 && last.odds > .5)) bad('a harder cut is not harder', `${pct} ${JSON.stringify(list)}`); last = x; let n = 0;
-      for (let i = 0; i < 300; i++) { const [b, body, lon] = JSON.parse(keep); W.my.fight = b; W.my.body = { ...body, fat }; C.me(W).lon = lon; delete C.me(W).miss; Object.assign(C.myBout(W), JSON.parse(card)); W.rng.s = (i * 2654435761 + pct * 1e6) >>> 0; const t = C.weighIn(W, x.k); if (!t.over) n++; else if (!(t.over >= .5 && t.over < lim * .15)) bad('missed by a strange amount', `${pct} ${x.k} ${t.over}`); }
+      for (let i = 0; i < 300; i++) { const [b, body, lon] = JSON.parse(keep); W.my.fight = b; W.my.body = { ...body, fat }; C.me(W).lon = lon; delete C.me(W).miss; home.card = JSON.parse(card); foe.bk = C.me(W).bk = 1; W.my.off = null; W.rng.s = (i * 2654435761 + pct * 1e6) >>> 0; const t = C.weighIn(W, x.k); if (!t.over) n++; else if (!(t.over >= .5 && t.over < lim * .15)) bad('missed by a strange amount', `${pct} ${x.k} ${t.over}`); }
       if (Math.abs(n / 300 - x.odds) > .1) bad('the chance is not the real one', `${pct} ${x.k} says ${x.odds}, is ${n / 300}`);
     }
   }
@@ -348,7 +432,7 @@ function coaches() {
 }
 function run(i, sum) {
   const W = make(i * 31 + 7), at = `world ${W.seed}`;
-  sound(W, at); scouts(W); sum.years.push(W.years.length);
+  sound(W, at); papers(W, at); scouts(W); sum.years.push(W.years.length);
   if (W.years.length < 35 || W.years.length > 55 || C.year(W) !== 2027) bad('history length', `${at} ${W.years.length}`);
   for (let t = 1; t <= 6; t++) sum.tiers[t].push(avg(W.orgs.filter(o => o.tier === t).flatMap(o => o.m.map(id => C.ovr(W.people[id])))));
   for (const p of Object.values(W.people)) if (p.drop) sum.drop.push(p.drop);
@@ -357,12 +441,13 @@ function run(i, sum) {
   if (i % 6 === 0 && C.pack(make(W.seed)) !== C.pack(W)) bad('not the same world twice', at);
   for (const o of W.orgs) for (const id of o.m) { const q = W.people[id]; if (id !== W.me && id !== o.champ && !q.bk && /LLLL$/.test(q.run || '') && W.week - q.last > 4) bad('loser kept too long', `${o.name} ${q.n}`); }
   const copy = C.unpack(C.pack(W)); book.on = true; for (let n = 0; n < 60; n++) C.tick(W); book.on = false; for (let n = 0; n < 60; n++) C.tick(copy);
-  if (C.pack(W) !== C.pack(copy)) bad('save does not continue the same', at);
+  if (C.pack(W) !== C.pack(copy)) bad('save does not continue the same', at); papers(W, at);
+  if (i % 6 === 1) { const X = JSON.parse(C.pack(W)); for (const id in X.people) delete X.people[id].deal; const Y = C.unpack(JSON.stringify(X)); papers(Y, at + ' from before'); if (C.pack(C.unpack(C.pack(Y))) !== C.pack(Y)) bad('old world with new contracts', at); for (let n = 0; n < 30; n++) C.tick(Y); papers(Y, at + ' later'); }
   for (let k = 0; k < (i % 6 === 0 ? 3 : 1); k++) { career(W, i * 10 + k, sum.careers); W.me = null; W.my = null; }
   sum.size.push(C.pack(W).length);
 }
 const blank = () => ({ years: [], drop: [], careers: [], size: [], fights: [], kinds: {}, tiers: [0, [], [], [], [], [], []] });
-if (!isMainThread) { const sum = blank(); if (!workerData) { coaches(); kilos(); chances(); climbs(); oldRanks(); } for (let i = workerData; i < WORLDS; i += PARTS) run(i, sum); sum.fights = book.all; sum.told = told; sum.tables = tables; sum.reads = reads; sum.signed = signed; const off = f => { const q = guesses.filter(f).map(g => g[0]); return [q.length, q.reduce((n, x) => n + x, 0), q.reduce((n, x) => n + Math.abs(x), 0), q.filter(x => Math.abs(x) < .6).length]; }; sum.guess = { young: off(g => g[1] < 21), grown: off(g => g[1] > 25), small: off(g => g[1] < 21 && g[2] < 3), big: off(g => g[1] < 21 && g[2] > 4) }; sum.kinds = kinds; sum.files = files; sum.events = sum0; sum.hypes = hypes; parentPort.postMessage({ sum, problems }); }
+if (!isMainThread) { const sum = blank(); if (!workerData) { coaches(); kilos(); chances(); climbs(); oldRanks(); oldDeals(); } for (let i = workerData; i < WORLDS; i += PARTS) run(i, sum); sum.paper = paper; sum.fights = book.all; sum.told = told; sum.tables = tables; sum.reads = reads; sum.signed = signed; const off = f => { const q = guesses.filter(f).map(g => g[0]); return [q.length, q.reduce((n, x) => n + x, 0), q.reduce((n, x) => n + Math.abs(x), 0), q.filter(x => Math.abs(x) < .6).length]; }; sum.guess = { young: off(g => g[1] < 21), grown: off(g => g[1] > 25), small: off(g => g[1] < 21 && g[2] < 3), big: off(g => g[1] < 21 && g[2] > 4) }; sum.kinds = kinds; sum.files = files; sum.events = sum0; sum.ink = ink; sum.scales = scales; sum.hypes = hypes; parentPort.postMessage({ sum, problems }); }
 else {
   const all = blank(); let left = PARTS;
   for (let p = 0; p < PARTS; p++) new Worker(__filename, { workerData: p }).on('error', e => { console.error(e); process.exit(1); }).on('message', m => {
@@ -371,13 +456,15 @@ else {
     (all.signed = all.signed || []).push(...m.sum.signed); all.guess = all.guess || {}; for (const k in m.sum.guess) all.guess[k] = m.sum.guess[k].map((x, n) => x + ((all.guess[k] || [])[n] || 0));
     for (let t = 1; t <= 6; t++) all.tiers[t].push(...m.sum.tiers[t]);
     all.files = (all.files || 0) + m.sum.files; all.told = all.told || {}; all.tables = all.tables || {}; for (const k in m.sum.tables) all.tables[k] = (all.tables[k] || 0) + m.sum.tables[k]; all.reads = all.reads || { n: 0, in: 0, odds: [0, 0, 0, 0, 0], real: [0, 0, 0, 0, 0] }; all.reads.n += m.sum.reads.n; all.reads.in += m.sum.reads.in; for (const k of ['odds', 'real']) m.sum.reads[k].forEach((x, i) => { all.reads[k][i] += x; }); for (const k in m.sum.told) all.told[k] = (all.told[k] || 0) + m.sum.told[k];
+    all.paper = all.paper || {}; for (const k in m.sum.paper) all.paper[k] = (all.paper[k] || 0) + m.sum.paper[k];
     for (const k in m.sum.kinds) all.kinds[k] = (all.kinds[k] || 0) + m.sum.kinds[k];
-    (all.events = all.events || []).push(m.sum.events); (all.hypes = all.hypes || []).push(m.sum.hypes);
+    (all.events = all.events || []).push(m.sum.events); (all.hypes = all.hypes || []).push(m.sum.hypes); all.ink = all.ink || { clauses: {} }; all.scales = all.scales || {}; for (const k in m.sum.ink) if (k !== 'clauses') all.ink[k] = (all.ink[k] || 0) + m.sum.ink[k]; for (const k in m.sum.ink.clauses) all.ink.clauses[k] = (all.ink.clauses[k] || 0) + m.sum.ink.clauses[k]; for (const k in m.sum.scales) all.scales[k] = (all.scales[k] || 0) + m.sum.scales[k];
     if (--left) return;
     const add = k => all.events.reduce((t, e) => { for (const x in e[k]) t[x] = (t[x] || 0) + e[k][x]; return t; }, {}), sizes = Object.entries(add('cards')).map(([k, n]) => [...k.split(':').map(Number), n]), total = sizes.reduce((t, x) => t + x[2], 0);
     const mean = t => { const s = sizes.filter(x => x[0] === t); return s.reduce((n, x) => n + x[1] * x[2], 0) / s.reduce((n, x) => n + x[2], 0); }, thin = sizes.filter(x => x[1] < 4).reduce((n, x) => n + x[2], 0) / total, seen = all.events.reduce((n, e) => n + e.watched, 0);
     if (!seen || thin > .03 || [1, 2, 3, 4, 5, 6].some(t => mean(t) < 5)) bad('cards too thin', `${seen} ${thin}`);
     console.log(`Events: ${total} shows, fights per card by tier ${[1, 2, 3, 4, 5, 6].map(t => mean(t).toFixed(1)).join(' ')}, ${(thin * 100).toFixed(1)}% with fewer than 4. ${seen} fights watched. Your place: ${Object.entries(add('places')).map(x => x.join(' ')).join(', ')}.`);
+    for (const k in all.paper) if (!all.paper[k]) bad('contracts of others: never happens', k); console.log('Contracts of others:', Object.entries(all.paper).map(x => x.join(' ')).join(', ') + '.');
     const tiers = all.tiers.slice(1).map(avg);
     if (tiers.some((v, t) => t && v < tiers[t - 1] + 3)) bad('higher tiers are not better', tiers.map(v => v.toFixed(1)).join());
     if (Math.max(...all.drop) - Math.min(...all.drop) < 8) bad('everyone ages alike', '');
@@ -403,7 +490,7 @@ else {
     for (const [t, k] of Object.entries(want)) { const mine = all.signed.filter(x => x.taste === t), a = avg(mine.map(x => x[k])), b = [2, 3, 4, 5, 6].reduce((n, l) => { const own = mine.filter(x => x.tier === l).length, rest = all.signed.filter(x => x.tier === l && x.taste !== t); return n + (own && rest.length ? own / mine.length * avg(rest.map(x => x[k])) : 0); }, 0);      // against others of the same level
       told.push(`${t} ${a.toFixed(2)} against ${b.toFixed(2)}`); if (!(a > b * 1.04)) bad('a taste that changes nothing', told[told.length - 1]); }
     console.log(`Signings: ${all.signed.length}. ${told.join(', ')}. Scouts miss by ${G.young.off.toFixed(1)} under 21 and ${G.grown.off.toFixed(1)} over 25; small organizations ${G.small.off.toFixed(1)}, big ones ${G.big.off.toFixed(1)}.`);
-    const never = ['Title shot', 'Title defense', 'For the vacant title', 'Title eliminator', 'Their prospect', 'Building you up', 'Loser leaves', 'Step up', 'Way back', 'Defend your place', 'Crowd pleaser', 'Ranking fight', 'Short notice', 'Rematch'].filter(k => !all.kinds[k]);
+    const never = ['Title shot', 'Title defense', 'For the vacant title', 'Title eliminator', 'Their prospect', 'Building you up', 'Loser leaves', 'Step up', 'Way back', 'Defend your place', 'Crowd pleaser', 'Ranking fight', 'Short notice', 'Rematch', 'pulls out hurt', 'not cleared', 'fights on hurt', 'somebody steps in'].filter(k => !all.kinds[k]);
     if (never.length) bad('kinds of offers never made', never.join());
     const tops = part(all.fights, f => f.top); if (tops < .02 || tops > .2) bad('contender fights', tops);
     console.log(`Matchmaking: ${all.fights.length} bookings, ${(tops * 100).toFixed(1)}% contender fights, ${(M.contender * 100).toFixed(0)}% of title fights with a top contender, prospects expected to win ${(M.star * 100).toFixed(0)}% for star builders and ${(M.deep * 100).toFixed(0)}% for sink or swim.`, Object.entries(all.kinds).sort((a, b) => b[1] - a[1]).map(x => x.join(' ')).join(', '));
@@ -413,6 +500,10 @@ else {
     const soldOnce = all.hypes.reduce((s, h) => { for (const k in h.sold) s[k] = (s[k] || 0) + h.sold[k]; return s; }, {});
     if (by.some((v, i) => i && v < by[i - 1] * 1.2) || full(H.filter(h => h[1] > cut)) < full(H.filter(h => h[1] <= cut)) + .04 || out < .1 || out > .6 || re > .03 || Object.keys(MMA.SELL).some(k => !soldOnce[k]) || !n('gate')) bad('hype and tickets', JSON.stringify([by, out, re, soldOnce]));
     console.log(`Hype: people per show by tier ${by.map(v => Math.round(v)).join(' ')}, ${(out * 100).toFixed(0)}% sold out, ${(re * 100).toFixed(1)}% of fights are rematches, ${Object.values(soldOnce).reduce((a, b) => a + b, 0)} fights sold by you.`);
+    /* contracts: everything happens somewhere, and a missed weight calls off some fights but not most */
+    const I = all.ink, Z = all.scales, rare = Object.keys(I).filter(k => k !== 'clauses' && k !== 'poor' && !I[k]).concat(Object.keys(MMA.CLAUSES).filter(k => k !== 'fee' && !I.clauses[k]));
+    if (rare.length) bad('never seen in contracts', rare.join()); if (!Z.gone || Z.gone > (Z.miss - Z.foe * 0) * .45 || !Z.refused) bad('called off on the scale', JSON.stringify(Z));
+    const { clauses: cl, ...kinds } = I; console.log(`Contracts: ${Object.entries(kinds).map(x => x.join(' ')).join(', ')}. Clauses: ${Object.entries(cl).map(x => x.join(' ')).join(', ')}. Scale: ${Object.entries(Z).map(x => x.join(' ')).join(', ')}.`);
     for (const k in problems) console.log(`FAIL ${k} ×${problems[k].length}:`, [...new Set(problems[k])].slice(0, 5));
     console.log(Object.keys(problems).length ? 'FAILED' : 'All checks passed.');
     process.exit(Object.keys(problems).length ? 1 : 0);

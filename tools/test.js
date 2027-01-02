@@ -29,7 +29,7 @@ function stage() {
 }
 function arena(part) {                                   // 24 fights, shared between the cores
   let smears = 0, pools = 0;
-  const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), walk = { n: 0, one: 0, fast: 0, late: 0, quick: 0 };
   for (let i = part; i < 24; i += PARTS) {
     const cfg = { fighters: [0, 1].map(k => ({ name: 'F' + k, background: bgs[(i * (k ? 3 : 1) + k) % bgs.length], stats: MMA.BACKGROUNDS[bgs[(i * (k ? 3 : 1) + k) % bgs.length]].typical })), rules: rules[i % 5], seed: i };
     const f = new MMA.Fight(cfg), plain = new MMA.Fight(cfg), count = {};
@@ -40,7 +40,13 @@ function arena(part) {                                   // 24 fights, shared be
     while (f.phase !== 'done') {
       f.advance(.2); v.sample(); mo.sample();
       if (!(Math.abs(mo.value) <= 1)) bad('momentum out of range', mo.value);
-      for (let n = 0; n < 3; n++) v.tick(.05);
+      for (let n = 0; n < 3; n++) {
+        const was = v.v.map(x => x.B.slice()), on = v.loose(); v.tick(.05);
+        if (!on || !v.loose()) continue;
+        /* on the feet, each of them moves on their own, and nobody jumps across the cage or stands inside the other one */
+        const d = v.v.map((x, k) => far(x.B, was[k]) / .05); walk.n++; if (Math.abs(d[0] - d[1]) > .5) walk.one++; if (Math.max(...d) > 16) walk.fast++;
+        if (far(v.v[0].B, v.v[1].B) < v.R * 1.9) bad('standing inside each other', i);
+      }
       for (const x of v.v) for (const w of v.walls) if (!(x.P[0] * w[0] + x.P[1] * w[1] < v.A - v.R)) bad('outside the cage', f.pos.id);
       v.draw();
       /* tied up, the dots overlap, both still show, and the one in control is on top */
@@ -55,21 +61,22 @@ function arena(part) {                                   // 24 fights, shared be
     if (lost > 15 && area < lost * .02) bad('blood is missing', `${i}: ${area.toFixed(2)} for ${lost.toFixed(0)}`);                // many drops or a few big pools
     if (B.marks.length > 1200) bad('too much blood to draw', B.marks.length);
     for (const m of B.marks) if (!B.inside(m.x, m.y, 0) || !(m.load >= 0 && m.load <= 1) || !(m.born <= B.t + .01) || !Number.isFinite(m.x + m.y + m.r + 0 || m.w)) bad('odd blood', JSON.stringify(m));
+    for (const q of f.events) if (/undefined/.test(q.text)) bad('text', q.text);
     smears += B.marks.length - drops.length; pools += drops.filter(m => m.r > .4).length;
     const sum = k => f.total(0)[k] + f.total(1)[k], same = (a, b, k) => { if ((a || 0) !== b) bad('live view missed something', `${k}: ${a} of ${b}`); };
     same(count.striketrue, sum('totL'), 'strikes'); same(count.td, sum('tdL'), 'takedowns'); same(count.down, sum('kd'), 'knockdowns'); same(count.sub, sum('sub'), 'submissions'); same(count.rev, sum('rev'), 'reversals');
   }
-  for (const name of ['tie', 'pummel', 'release', 'slide', 'settle', 'rise', 'fall', 'stuffed']) if (!MMA.Sound.heard[name]) bad('never heard', name);
-  if (!MMA.Sound.hits) bad('never heard', 'strikes');
+  if (walk.n < 500 || walk.one < walk.n * .4 || walk.fast > walk.n * .01) bad('footwork', JSON.stringify(walk));
+  const noise = { ...MMA.Sound.heard, strikes: MMA.Sound.hits || 0 };
   /* every step of a submission has its own sound */
   const f = new MMA.Fight({ fighters: [0, 1].map(k => ({ name: 'F' + k, background: bgs[k], stats: MMA.BACKGROUNDS[bgs[k]].typical })), rules: rules[0], seed: 1 }), v = new MMA.Arena({ getContext: () => blank, clientWidth: 360, clientHeight: 300 }, f);
   for (const [q, name] of [[{ type: 'reach' }, 'reach'], [{ type: 'sub', name: 'x', kind: 'choke' }, 'choke'], [{ type: 'sub', name: 'x', kind: 'crank' }, 'choke'], [{ type: 'sub', name: 'x', kind: 'joint' }, 'joint'], [{ type: 'squeeze', kind: 'choke', tight: 120 }, 'squeeze'],
     [{ type: 'squeeze', kind: 'joint', tight: -5 }, 'creak'], [{ type: 'free' }, 'slip'], [{ type: 'tap', how: 'snap' }, 'snap'], [{ type: 'tap', how: 'sleep' }, 'limp']]) { const was = MMA.Sound.heard[name] || 0; v.apply({ by: 0, ...q }, false); if (MMA.Sound.heard[name] !== was + 1) bad('wrong sound', JSON.stringify(q)); }
-  return [smears, pools];
+  return [smears, pools, noise];
 }
 /* The crowd only watches: any crowd, or the usual one, and the fight is the same. Favorites get cheered, full arenas are no quieter than small halls, and no line is left with a gap in it. */
 function crowds(part) {
-  const seen = {}, told = x => JSON.stringify([x.result, x.f.map(y => [y.stamina, y.dmg, y.hurt]), x.events.filter(e => e.kind !== 'crowd').map(e => [e.kind, e.side, e.text, e.clock])]);
+  const seen = {}, told = x => JSON.stringify([x.result, x.f.map(y => [y.stamina, y.dmg, y.hurt]), x.events.filter(e => e.kind !== 'crowd').map(e => [e.kind, e.side, e.text, e.clock])], (k, v) => (typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v));          // the clock adds up in other steps, so not to the last decimal
   for (let i = part; i < 90; i += PARTS) {
     const cfg = { fighters: [0, 1].map(k => ({ name: 'Test F' + k, background: bgs[(i * (k ? 3 : 1) + k) % bgs.length], stats: MMA.BACKGROUNDS[bgs[(i * (k ? 3 : 1) + k) % bgs.length]].typical })), rules: rules[i % 5], seed: i * 13 + 1 }, was = {};
     const fights = [null, { hall: 'X', sold: 90, cap: 400, hype: 5, love: [.1, .9] }, { hall: 'X', sold: 3000, cap: 3000, hype: 60, love: [.9, .2] }, { hall: 'X', sold: 55000, cap: 55000, hype: 100, love: [.5, .5] }].map((crowd, n) => {
@@ -143,6 +150,17 @@ function anatomy() {
   for (const k in MMA.TAKEDOWNS) for (const x of [...MMA.TAKEDOWNS[k].from, ...MMA.TAKEDOWNS[k].land.map(l => l[0])]) if (!P[x]) bad('unknown position', k + ' ' + x);
   for (const k in MMA.SUBS) for (const x in MMA.SUBS[k].from) if (!P[x]) bad('unknown position', k + ' ' + x);
 }
+/* Combinations a body can throw: every strike leads somewhere real, nothing follows a leap or a big kick, and a combination that grows or answers stays standing. */
+function flows() {
+  const S = MMA.STRIKES, spent = id => S[id].big || S[id].type === 'spin';
+  for (const id in MMA.FLOW) { if (!S[id] || spent(id)) bad('combination', id); for (const to in MMA.FLOW[id]) if (!S[to] || S[to].rng === 'ground' || S[to].rng === 'clinch' || !(MMA.FLOW[id][to] > 0)) bad('combination', `${id} ${to}`); }
+  for (const id in S) for (const [seq] of MMA.answersTo(id)) for (const x of seq) if (!S[x]) bad('answer', `${id} ${x}`);
+  const known = new Set(MMA.COMBOS.flatMap(c => c.seq.slice(1).map((x, n) => c.seq[n] + ' ' + x))), seen = {}; let long = 0, all = 0;
+  const say = MMA.describeExchange; MMA.describeExchange = function (l, r, res, o) { all++; if (res.length > 2) long++; if (res.length > 5) bad('endless combination', res.length); for (let i = 1; i < res.length; i++) { const k = res[i - 1].id + ' ' + res[i].id; seen[k] = 1; if (!o.swarm && !known.has(k) && !(MMA.FLOW[res[i - 1].id] || {})[res[i].id] && !Object.values(MMA.ANSWERS).flat().some(([q]) => q.join(' ').includes(k))) bad('a combination nobody throws', k); } return say.apply(this, arguments); };
+  for (let i = 0; i < 120; i++) new MMA.Fight({ fighters: [bgs[i % 7], bgs[(i * 3 + 1) % 7]].map(k => ({ name: k, background: k, stats: MMA.BACKGROUNDS[k].typical })), rules: U, seed: i }).skipToEnd();
+  MMA.describeExchange = say;
+  if (Object.keys(seen).length < 60 || long / all < .06 || long / all > .25) bad('combinations out of line', `${Object.keys(seen).length} ${long / all}`);
+}
 const seenPlan = new Set(), adopt = P.adopt;
 P.adopt = function (f, c, by) { seenPlan.add(c.to.id); return adopt.call(this, f, c, by); };
 /* Always one offense and one defense plan, each with a fitting sub-plan in every slot. */
@@ -200,7 +218,7 @@ if (!isMainThread) {
   stage(); const blood = arena(workerData), people = crowds(workerData), sizes = bodies(workerData);
   parentPort.postMessage({ fights, blood, people, sizes, problems, seen: [seenPos, seenMove, seenTd, seenSub, seenStrike, seenPlan] });
 } else {
-  const heard = {}, sizes = [0, 0, 0, 0, 0, 0]; let left = PARTS, smears = 0, pools = 0;                                     // the cores start on the fights while this one does the rest
+  const heard = {}, noises = {}, sizes = [0, 0, 0, 0, 0, 0]; let left = PARTS, smears = 0, pools = 0;                                     // the cores start on the fights while this one does the rest
   for (let p = 0; p < PARTS; p++) {
     const w = new Worker(__filename, { workerData: p });
     w.on('error', e => { console.error(e); process.exit(1); });
@@ -209,15 +227,16 @@ if (!isMainThread) {
       for (const k in m.problems) (problems[k] = problems[k] || []).push(...m.problems[k]);
       [seenPos, seenMove, seenTd, seenSub, seenStrike, seenPlan].forEach((s, n) => m.seen[n].forEach(x => s.add(x)));
       for (const k in m.people) heard[k] = (heard[k] || 0) + m.people[k];
-      m.sizes.forEach((n, i) => { sizes[i] += n; }); smears += m.blood[0]; pools += m.blood[1];
+      m.sizes.forEach((n, i) => { sizes[i] += n; }); smears += m.blood[0]; pools += m.blood[1]; for (const k in m.blood[2]) noises[k] = (noises[k] || 0) + m.blood[2][k];
       if (--left) return;
       for (const k of ['cheer', 'roar', 'gasp', 'groan', 'boo', 'clap', 'chant']) if (!heard[k]) bad('the crowd never does this', k);
+      for (const k of ['tie', 'pummel', 'release', 'slide', 'settle', 'rise', 'fall', 'stuffed', 'strikes']) if (!noises[k]) bad('never heard', k);
       if (!smears || !pools) bad('blood does not pool or smear', `${smears} smears, ${pools} pools`);
       if (sizes[0] / sizes[4] > .47 || sizes[3] < sizes[2] * 1.5 || sizes[5] !== sizes[4]) bad('bodies do not count', sizes.join());
       report();
     });
   }
-  stage(); anatomy(); previews(); deciding(); bosses(); randomFighters(); corners(); bleeding(); versions();
+  stage(); anatomy(); previews(); deciding(); bosses(); flows(); randomFighters(); corners(); bleeding(); versions();
 }
 /* The newest version comes first, and every one says what changed. */
 function versions() {

@@ -13,6 +13,7 @@
     groundPow: .82,     // scales ground strike damage
     groundStop: 27,    // unanswered damage before the referee stops ground and pound
     standStop: 29,
+    combo: { more: .17, bail: .2 },     // how readily a landed combination grows, and how often a missed one is cut short
     shoot: .28, clinch: .24,           // how often fighters try to change the fight
     standup: 2.3,      // bonus to getting back to the feet
     lopsided: 13,     // round margin that earns a 10-8

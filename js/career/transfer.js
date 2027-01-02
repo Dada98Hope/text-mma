@@ -38,6 +38,12 @@
     if (W.cls != null && !MMA.CLASSES[W.cls]) return false;
     if (my.body && !([my.body.lean, my.body.fat, my.build].every(num) && my.body.lean > 50 && my.body.fat > 0 && MMA.EATING[my.eat] && MMA.FOOD[my.food] && W.cls != null)) return false;
     if (W.cls != null && !p.ret && !my.body) return false;
+    const terms = d => d && Number.isInteger(d.n) && d.n > 0 && [d.sign, d.raise].every(num) && d.c && typeof d.c === 'object' && Object.keys(d.c).every(k => MMA.CLAUSES[k]);
+    for (const o of W.orgs) for (const id of o.m) { const d = W.people[id].deal; if (d && !(terms(d) && num(d.left) && num(d.pay) && d.pay > 0)) return false; }
+    if (!my.deals.every(d => terms(d) && terms(d.base) && [d.pay, d.base.pay, d.until, d.room, d.tries].every(num) && d.pay > 0 && d.base.pay > 0 && str(d.say) && W.orgs.some(o => o.id === d.org))) return false;
+    if ((p.org != null) !== !!my.deal || (my.deal && !(terms(my.deal) && my.deal.org === p.org && num(my.deal.left) && num(my.deal.from)))) return false;
+    if (my.off && !(W.people[my.off.foe] && C.org(W, my.off.org) && [my.off.week, my.off.miss, my.off.pay].every(num) && str(my.off.say))) return false;
+    if (my.fight && my.fight.wt && my.fight.wt.ask && !num(my.fight.wt.half)) return false;
     for (const q of [my.fight && my.fight.wt, my.last && my.last.wt]) if (q && ![q.lb, q.in, q.over, q.drain, q.night, q.foe && q.foe.in, q.foe && q.foe.over, q.foe && q.foe.night].every(num)) return false;
     if (p.org != null && !C.orgOf(W, p)) return false;
     return W.fights.every(f => list(f) && W.people[f[1]] && W.people[f[2]] && C.org(W, f[6])) && [...my.offers, ...(my.fight ? [my.fight] : [])].every(x => W.people[x.foe] && num(x.week) && num(x.pay));

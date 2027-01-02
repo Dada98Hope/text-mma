@@ -3,7 +3,8 @@
  * It only watches. The engine sends short cues (a strike, a takedown, a tap) through fight.onCue and
  * this file plays them back in order. Nothing here can change a fight.
  *
- * Units: one unit is about a foot. Both dots hang off one shared center and one axis (red to blue).
+ * Units: one unit is about a foot. On the feet and apart, each fighter walks on their own (see walk). Tied up, on the
+ * mat and between rounds, both dots hang off one shared center and one axis (red to blue).
  * A dot with a dark middle is on the mat. A notch shows where a standing fighter faces.
  */
 (function (MMA) {
@@ -23,8 +24,18 @@
     if (type === 'knee') return { curve: .25, thick: 1.15, dur: .4, big: 1.2 };
     if (kick) return { curve: /teep|front|side|oblique|stomp|heel|upkick/i.test(id) ? .15 : type === 'spin' || /wheel|hook/i.test(id) ? 2.2 : 1.6, thick: 1.25, dur: .52, big: 1.25 };
     if (type === 'elbow') return { curve: .8, thick: 1, dur: .34, big: 1.05 };
-    return { curve: type === 'spin' ? 1.8 : /hook|over|hammer|casting/i.test(id) ? 1.6 : /upper|shovel|gazelle/i.test(id) ? 1 : .12, thick: .9, dur: .38, big: 1 };
+    const wide = /hook|over|hammer|casting/i.test(id);
+    return { curve: type === 'spin' ? 1.8 : wide ? 1.6 : /upper|shovel|gazelle/i.test(id) ? 1 : .12, thick: .9, dur: type === 'spin' ? .5 : /jab/i.test(id) ? .29 : /over|casting|gazelle|superman/i.test(id) ? .42 : wide ? .36 : .33, big: 1 };
   }
+  /* The time from one strike to the next. Hands follow each other quickly, a kick has to wait for the hips, and a spin or a jump needs room. */
+  const AIRBORNE = /^(superman|blitz|gazelle|flyingKnee|switchKnee|jumpFront|fenceKick)$/, SPIN = s => s.type === 'spin';
+  function link(one, two) {
+    const a = MMA.STRIKES[one.id], b = MMA.STRIKES[two.id], kick = s => s.type === 'kick' || s.type === 'knee';
+    const t = SPIN(b) || AIRBORNE.test(two.id) ? .46 : kick(b) ? (kick(a) ? .5 : .33) : kick(a) ? .4 : b.type === 'elbow' ? .27 : one.from && one.from === two.from ? .27 : .2;
+    return t + (SPIN(a) ? .12 : 0) + (one.q === 'hard' ? .04 : 0);
+  }
+  /* How close a strike needs the other one to be, measured from edge to edge. */
+  const REACH = s => (s.type === 'kick' ? 1.5 : s.type === 'spin' ? 1.2 : s.type === 'punch' ? .75 : .4);
 
   class Arena {
     constructor(canvas, fight) {
@@ -34,10 +45,11 @@
       this.walls = Array.from({ length: this.ring ? 4 : 8 }, (_, i, n = this.ring ? 4 : 8) => [Math.cos(i * TAU / n), Math.sin(i * TAU / n)]);
       this.calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
       this.queue = []; this.wait = 0; this.key = ''; this.s = null; this.fx = []; this.t = 0;
-      this.c = [0, 0]; this.phi = this.phiT = 0; this.way = [0, 0]; this.turn = .3; this.turnFor = 0; this.push = [0, 0];
+      this.c = [0, 0]; this.phi = this.phiT = 0; this.push = [0, 0]; this.drift = { turn: 0, go: [0, 0], t: 0 };
+      this.lead = 0; this.leadFor = 0; this.round = { dir: 1, pace: 0, t: 0 }; this.rush = this.leave = this.cut = null;
       this.zoom = 1; this.shake = 0; this.flash = 0; this.slow = 0; this.caption = null; this.down = null; this.over = null;
       this.tied = 0; this.R = 1; this.k = 16; this.playing = true; this.speed = 1; this.dirty = true; this.still = 0;
-      this.v = [0, 1].map(i => ({ i, a: i ? 8 : -8, l: 0, low: 0, P: [i ? 8 : -8, 0], face: i ? PI : 0, knock: [0, 0], spin: 0, act: null, lit: 0, pop: 0, size: 1, hand: 1 }));
+      this.v = [0, 1].map(i => ({ i, a: i ? 8 : -8, l: 0, low: 0, P: [i ? 8 : -8, 0], face: i ? PI : 0, knock: [0, 0], spin: 0, act: null, lit: 0, pop: 0, size: 1, hand: 1, B: [i ? 8 : -8, 0], V: [0, 0], seen: null, gait: { on: false, t: 0 }, poke: null, pokeIn: 1 + i, lean: 0, twist: 0, dip: 0 }));
       this.blood = new MMA.Blood(this);
       fight.onCue = q => { this.sample(); this.queue.push(q); };
       this.sample(); this.snap();
@@ -62,8 +74,8 @@
       this.blood.catchUp();
       this.queue = []; this.wait = 0; this.fx = []; this.shake = this.flash = this.slow = 0; this.caption = this.thud = this.tapping = null;
       if (this.over) this.over.t = 9;
-      for (const v of this.v) { v.act = null; v.knock = [0, 0]; v.spin = v.lit = v.pop = 0; }
-      this.push = [0, 0];
+      for (const v of this.v) { v.act = v.poke = v.seen = null; v.knock = [0, 0]; v.V = [0, 0]; v.spin = v.lit = v.pop = v.lean = v.twist = v.dip = 0; }
+      this.push = [0, 0]; this.rush = this.leave = this.cut = null;
       /* skipped to the start of a round: settle them in their corners, and let them walk out from there */
       const s = this.s, opening = s.phase === 'round' && this.fight.clock <= 1;
       if (opening) this.s = Object.assign({}, s, { phase: 'rest' });
@@ -97,6 +109,7 @@
       else if (q.type === 'tussle') return hear(this.grounded() ? 'slide' : 'pummel', { power: .25, pan });
       const dir = toward(a.P, d.P), mine = q.by ? 'blue' : 'red', theirs = q.by ? 'red' : 'blue';
       if (q.type === 'strike') this.swing(a, d, q);
+      else if (q.type === 'feint') { a.act = { t: 0, dur: .3, step: .75, turn: a.hand * -.25 }; if (q.bit) { d.V[0] += dir[0] * 4.5; d.V[1] += dir[1] * 4.5; d.dip = Math.max(d.dip, .5); } }
       else if (q.type === 'rock') { hear('crack', { power: .6, pan }); this.boom(d.P, 3.2, 'lamp', 14); this.jolt(.32, .12); this.kick(d, dir, .8); d.lit = 1; this.say('Rocked', q.by, 1); }
       else if (q.type === 'down') { if (this.down) hear('fall', { power: q.how === 'ko' ? .95 : .6, pan, wait: .3 }); this.boom(d.P, 5, 'lamp', 26); this.crack(d.P, 3); this.jolt(.55, .35); this.kick(d, dir, 1.2); d.lit = 1; d.pop = .45; this.slow = q.how === 'ko' ? 0 : .3; if (q.how !== 'ko') this.say('Knockdown', q.by, 1.6); }
       else if (q.type === 'td') { this.push = [dir[0] * 7, dir[1] * 7]; this.fx.push({ k: 'rush', a, x: a.P[0], y: a.P[1], t: 0, life: .5 }); this.thud = { t: .28, slam: q.slam, by: q.by }; this.say(q.slam ? 'Slam' : 'Takedown', q.by, 1.4); }
@@ -132,7 +145,10 @@
       const was = this.s, live = q.phase === 'round';
       this.s = q;
       if (!was) return;
-      if (live && was.phase !== 'round') { this.down = this.over = null; this.asleep = false; this.way = [0, 0]; }
+      if (live && was.phase !== 'round') { this.down = this.over = null; this.asleep = false; this.round.t = this.leadFor = 0; }
+      if (q.angle != null && was.angle !== q.angle) this.cut = { i: q.angle, dir: this.rng.chance(.5) ? 1 : -1, until: this.t + .55 };
+      /* whoever gets the better of it covers the ground: the other one is caught where they stand */
+      if (live && !this.settling && was.phase === 'round' && was.id === 'stand' && q.id !== 'stand' && q.top != null && q.fence == null) { const a = this.v[q.top], [x, y, n] = toward(a.P, this.v[1 - q.top].P), m = clamp(n - 1.5, 0, 5) * 2; this.push = [x * m, y * m]; }
       if (q.phase === 'rest') this.down = null;
       if (q.id !== was.id) {
         this.down = null;
@@ -187,7 +203,8 @@
     /* ---------- effects ---------- */
     say(text, by, life, last) { this.excited = last ? 3 : Math.max(this.excited || 0, .75); if (this.caption && this.caption.last && !last) return; this.caption = { text, by, t: 0, life, last }; }
     jolt(shake, flash) { if (this.calm) return; this.shake = Math.max(this.shake, shake); this.flash = Math.max(this.flash, flash); }
-    kick(v, dir, m) { v.knock[0] += dir[0] * m; v.knock[1] += dir[1] * m; }
+    /* A hit moves the body at once, and the feet have to catch up with it. */
+    kick(v, dir, m) { v.knock[0] += dir[0] * m * .7; v.knock[1] += dir[1] * m * .7; v.V[0] += dir[0] * m * 3; v.V[1] += dir[1] * m * 3; }
     boom(p, r, col, sparks) {
       this.fx.push({ k: 'ring', x: p[0], y: p[1], r, col, t: 0, life: .35 + r * .08, w: .24 + r * .09 });
       if (r > 3) this.fx.push({ k: 'ring', x: p[0], y: p[1], r: r * .6, col, t: -.08, life: .35 + r * .06, w: .16 });
@@ -212,16 +229,17 @@
     /* A strike: a fist, foot, knee or elbow flies from one dot to the other, and lands when it gets there. */
     swing(a, d, q) {
       const s = MMA.STRIKES[q.id], f = flight(q.id, s.type), [, , n] = toward(a.P, d.P), near = this.close();
-      a.hand = /^(jab|lead|body(Jab|Hook)|switch|shovel)/i.test(q.id) ? -1 : /^(cross|rear|over|upper)/.test(q.id) ? 1 : -a.hand;
-      if (s.type === 'spin' && !this.grounded()) a.spin = TAU;
-      a.act = { t: 0, dur: f.dur, step: near ? .2 : clamp(n - this.R * 2 - (f.thick > 1.2 ? 1.5 : .7), .3, 2.2) };
+      a.hand = q.from ? (q.from === 'left' ? -1 : 1) : -a.hand;
+      if (s.type === 'spin' && !this.grounded()) a.spin = TAU * a.hand;
+      if (!near) { this.charge(q); if (s.tgt === 'body' && s.type === 'punch') a.dip = 1; }
+      a.act = { t: 0, dur: f.dur, step: near ? .2 : clamp(n - this.R * 2 - REACH(s), .25, 1.5), turn: s.type === 'spin' ? 0 : -a.hand * (near ? .15 : s.type === 'kick' ? .7 : /jab/i.test(q.id) ? .25 : .5) };
       /* where on the dot it lands: straight on for the head, off to a side for the body and legs */
       const side = { head: .15, body: .75, legs: 1.2 }[s.tgt] || 0;
-      this.fx.push({ k: 'limb', a, d, q, ...f, curve: Math.max(f.curve, near ? .8 : 0) * a.hand, side: side * a.hand, off: this.rng.chance(.5) ? 1 : -1, t: 0, hitAt: f.dur * HIT, life: f.dur * HIT + .2 });
+      this.fx.push({ k: 'limb', a, d, q, ...f, hand: a.hand, curve: Math.max(f.curve, near ? .8 : 0) * a.hand, side: side * a.hand, off: this.rng.chance(.5) ? 1 : -1, t: 0, hitAt: f.dur * HIT, life: f.dur * HIT + .2 });
     }
     /* The path of a strike right now: start, bend, end. */
     path(f) {
-      const { a, d, q } = f, R = this.R, [x, y, n] = toward(a.P, d.P), from = [a.P[0] + x * R * .5, a.P[1] + y * R * .5];
+      const { a, d, q } = f, R = this.R, [x, y, n] = toward(a.P, d.P), h = f.hand * R * .6, from = [a.P[0] + x * R * .5 - y * h, a.P[1] + y * R * .5 + x * h];          // out of the shoulder or hip it starts from
       let to = f.at;
       if (!to) {
         if (q.how === 'miss' && !q.land) to = [d.P[0] + x * .5 - y * f.off * (R + .55), d.P[1] + y * .5 + x * f.off * (R + .55)];
@@ -242,7 +260,7 @@
       const m = clamp(q.shock / 15, .1, 1), open = MMA.STRIKES[q.id].tgt === 'head' ? this.fight.f[d.i].bleeding() : 0;
       if (open > .1) this.blood.spray(p, dir, Math.min(1, open) * m);
       const hard = q.q === 'hard', col = hard ? 'lamp' : 'light', r = (.9 + .85 * m + (hard ? .25 : 0)) * f.big;
-      this.fx.push({ k: 'star', x: p[0], y: p[1], r, col, rot: this.rng.range(0, TAU), points: hard ? 11 : 8, t: 0, life: hard ? .5 : .36 });
+      this.fx.push({ k: 'star', x: p[0], y: p[1], r, col, rot: this.rng.range(0, TAU), points: hard ? 11 : 8, t: 0, life: hard ? .42 : .28 });
       this.boom(p, r * 1.7, col, Math.round((5 + 12 * m) * f.big));
       this.sparks(p, r, col, hard ? 8 : 2, dir);
       d.lit = Math.max(d.lit, .55 + .45 * m); d.pop = Math.max(d.pop, .1 + .18 * m);
@@ -280,34 +298,134 @@
     }
     tick(dt) {
       this.wait -= dt;
-      while (this.wait <= 0 && this.queue.length) { const q = this.queue.shift(); this.apply(q, false); this.wait = Math.max(0, this.wait) + (WAIT[q.type] || 0); }
+      while (this.wait <= 0 && this.queue.length) {
+        const q = this.queue[0];
+        if (this.stepIn(q)) break;
+        this.queue.shift(); this.apply(q, false); this.wait = Math.max(0, this.wait) + this.pause(q);
+      }
       this.step(dt);
     }
+    /* Strikes of one combination run into each other. Everything else gets a moment of its own. */
+    pause(q) {
+      const next = this.queue[0];
+      if (q.type !== 'strike') return WAIT[q.type] || 0;
+      if (next && next.type === 'strike' && next.by === q.by) return this.close() ? this.rng.range(.2, .34) : link(q, next);
+      return next && next.type !== 'pos' ? .16 : .3;
+    }
+    /* Too far away to throw: the feet go first. */
+    stepIn(q) {
+      if (q.type !== 'strike' || q.near || !this.loose()) return false;
+      q.near = true;
+      const far = toward(this.v[0].B, this.v[1].B)[2] - this.R * 2 - REACH(MMA.STRIKES[q.id]);
+      if (far < .7) return false;
+      this.charge(q); this.wait = clamp(far / 10, .08, 1); this.rush.until += this.wait;
+      return true;
+    }
+    /* One of them goes forward behind strikes. The other one gives ground, or stands there and trades. */
+    charge(q) {
+      const r = this.rng, on = this.rush && this.rush.by === q.by && this.t < this.rush.until, next = this.queue.find(x => x.type === 'strike' && x !== q);
+      if (!on) this.rush = { by: q.by, back: r.chance(.28) ? .2 : r.range(1, 3.6), side: r.range(-1.6, 1.6) };
+      this.rush.gap = this.R * 2 + REACH(MMA.STRIKES[q.id]); this.rush.until = this.t + (next && next.by === q.by ? .62 : .34); this.leave = null;
+    }
+    /* On the feet, apart, and fighting. */
+    loose() { const s = this.s; return s.phase === 'round' && !this.over && s.id === 'stand' && !this.down && !s.pause; }
     at(v) { const c = Math.cos(this.phi), s = Math.sin(this.phi); return [this.c[0] + v.a * c - v.l * s, this.c[1] + v.a * s + v.l * c]; }
+    /* ---------- footwork ---------- */
+    /*
+     * Two people with their own feet. One presses and wants the middle, the other one circles away from them. Both watch the
+     * distance, a moment late, and correct it in short steps: push off, plant, look, push off again. Now and then one of them
+     * shows a step in that never comes. Behind strikes the feet really go, and afterwards they leave at an angle.
+     */
+    walk(dt) {
+      const s = this.s, r = this.rng, F = this.fight, t = this.t, pinned = s.fence, edge = this.A - this.R - .15;
+      if (this.rush && t >= this.rush.until) {
+        const by = this.rush.by; this.rush = null;
+        if (s.range !== 'pocket' && by !== pinned && F.f[1 - by].hurt < 25) this.leave = { i: by, until: t + r.range(.3, .5), side: r.pick([-3.2, -2, 2, 3.2]), back: r.range(1.5, 4.5) };
+      }
+      if (this.leave && t >= this.leave.until) this.leave = null;
+      if (this.cut && t >= this.cut.until) this.cut = null;
+      if ((this.leadFor -= dt) <= 0) {
+        const wish = x => ({ pocket: 1, kicking: .4, outside: 0 }[x.wants] || 0) + .6 * ((x.m.fence || 1) - 1) + .5 * ((x.m.tempo || 1) - 1) + (F.lastHit === x.idx ? .25 : 0) + r.gauss(0, .45);
+        this.lead = wish(F.f[1]) > wish(F.f[0]) ? 1 : 0; this.leadFor = r.range(2.5, 7);
+      }
+      const hurt = F.f.findIndex(x => x.hurt > 25), lead = pinned != null ? 1 - pinned : hurt >= 0 ? 1 - hurt : this.lead, back = this.v[1 - lead], E = this.rush, turn = this.round;
+      /* which way the one on the outside goes, and how fast. Near the wall: toward the open side, and quickly */
+      const wallAt = p => Math.max(...this.walls.map(n => p[0] * n[0] + p[1] * n[1])), [ux, uy] = toward(back.B, this.v[lead].B), tight = pinned == null && wallAt(back.B) > edge - 2.2;
+      if ((turn.t -= dt) <= 0 || (tight && !turn.tight)) {
+        const room = d => -wallAt([back.B[0] - uy * d * 3, back.B[1] + ux * d * 3]), open = Math.sign(room(1) - room(-1)) || 1;
+        turn.dir = tight && Math.abs(room(1) - room(-1)) > .3 ? open : r.chance(.64) ? turn.dir : -turn.dir;
+        turn.pace = tight ? r.range(2.4, 4) : r.chance(.22) ? r.range(0, .4) : r.range(.9, 3) * (hurt >= 0 ? 1.3 : 1); turn.t = tight ? r.range(.8, 1.6) : r.range(.7, 2.8);
+      }
+      turn.tight = tight;
+      if (pinned != null) {
+        const along = n => back.B[0] * n[0] + back.B[1] * n[1], best = this.walls.reduce((m, n, i) => (along(n) > along(this.walls[m]) ? i : m), 0);
+        if (this.wall == null || along(this.walls[best]) > along(this.walls[this.wall]) + .35) this.wall = best;
+      }
+      for (const v of this.v) {
+        const o = this.v[1 - v.i], f = F.f[v.i], press = v.i === lead;
+        if (!v.seen) v.seen = o.B.slice();
+        const late = ease(E ? 14 : 8, dt); v.seen[0] += (o.B[0] - v.seen[0]) * late; v.seen[1] += (o.B[1] - v.seen[1]) * late;
+        const [x, y, n] = toward(v.B, v.seen), fit = (.72 + .28 * f.stamina / 100) * (1 - .3 * f.dmg.legs / 100) * (.85 + f.s.strike.footwork / 500);
+        const off = n - GAP[s.range];
+        let fwd, side, quick = false, wx = 0, wy = 0;
+        if (E && E.by === v.i) { fwd = clamp((n - E.gap) * 9, -3, 10.5); side = E.side * .3; quick = true; }
+        else if (E) { fwd = pinned === v.i ? 0 : -E.back; side = E.side; quick = E.back > 1; }
+        else if (this.leave && this.leave.i === v.i) { fwd = -this.leave.back; side = this.leave.side; quick = true; }
+        else {
+          /* small errors are left alone; the one pressing closes the distance, the other one opens it */
+          const err = Math.sign(off) * Math.max(0, Math.abs(off) - .3);
+          fwd = clamp(err * 2.6, -5.5, 4.6) * ((err > 0) === press ? 1 : .3); quick = Math.abs(err) > 1.6;
+          side = press ? -turn.dir * turn.pace * .45 : turn.dir * turn.pace;
+          if (press) { const d = Math.hypot(...v.B); if (d > .5) { const m = Math.min(1.1, d * .2) / d; wx -= v.B[0] * m; wy -= v.B[1] * m; } }
+          if ((v.pokeIn -= dt) <= 0) { v.pokeIn = r.range(.9, 3.4); v.poke = { t: 0, dur: r.range(.34, .6), m: r.range(1.4, 3.6) * (r.chance(.75) ? 1 : -1) }; }
+        }
+        if (this.cut && this.cut.i === v.i) { side += this.cut.dir * 4.5; quick = true; }
+        if (v.poke) { if ((v.poke.t += dt) > v.poke.dur) v.poke = null; else if (!E) fwd += v.poke.m * Math.sin(TAU * v.poke.t / v.poke.dur); }
+        wx += x * fwd - y * side; wy += y * fwd + x * side;
+        if (pinned != null && !(E && E.by === pinned)) {                                 // one has the wall at their back, the other one stays in front of them
+          const w = this.walls[this.wall], out = v.B[0] * w[0] + v.B[1] * w[1];
+          if (v.i === pinned) { const m = clamp((edge - .2 - out) * 3.5, 0, 7), l = turn.dir * turn.pace * .6; wx = w[0] * m - w[1] * l; wy = w[1] * m + w[0] * l; quick = m > 2; }
+          else { const g = E ? E.gap : GAP[s.range] + (v.poke ? -.4 : 0), tx = o.B[0] - w[0] * g - v.B[0], ty = o.B[1] - w[1] * g - v.B[1], far = Math.hypot(tx, ty) || 1, m = Math.min(far * 3, E ? 10 : 6.5) / far; wx = tx * m; wy = ty * m; quick = far > 1.5 || !!E; }
+        }
+        /* the feet: push off, plant */
+        if ((v.gait.t -= dt) <= 0) { v.gait.on = !v.gait.on; v.gait.t = v.gait.on ? r.range(.16, .28) : r.range(.08, .28); }
+        const go = (quick ? 1 : v.gait.on ? 1.5 : .3) * fit, k = ease(quick ? 15 : 10, dt);
+        v.V[0] += (wx * go - v.V[0]) * k; v.V[1] += (wy * go - v.V[1]) * k;
+      }
+      for (const v of this.v) { v.B[0] += v.V[0] * dt; v.B[1] += v.V[1] * dt; this.inside(v.B, this.R + .15); this.inside(v.B, this.R + .15); }
+      /* nobody walks through anybody */
+      const [a, b] = this.v, [x, y, n] = toward(a.B, b.B), over = this.R * 2 + .15 - n;
+      if (over > 0) { a.B[0] -= x * over / 2; a.B[1] -= y * over / 2; b.B[0] += x * over / 2; b.B[1] += y * over / 2; for (const v of this.v) this.inside(v.B, this.R + .15); }
+      /* the pair follows its two halves, so tying up carries on from where they are */
+      const g = toward(a.B, b.B);
+      this.c = [(a.B[0] + b.B[0]) / 2, (a.B[1] + b.B[1]) / 2]; this.phi += wrap(Math.atan2(g[1], g[0]) - this.phi); this.phiT = this.phi;
+      a.a = -g[2] / 2; b.a = g[2] / 2; a.l = b.l = 0;
+    }
     step(dt) {
       this.t += dt;
-      const s = this.s, r = this.rng, live = s.phase === 'round' && !this.over, free = live && s.id === 'stand' && !this.down && !s.pause;
+      const s = this.s, r = this.rng, live = s.phase === 'round' && !this.over, free = this.loose();
       if (this.over) this.over.t += dt;
       const tied = this.close();
       this.tied += ((tied ? 1 : 0) - this.tied) * ease(5, dt);
       this.R = Math.max(1, 10 / this.k) * (1 + .3 * this.tied);                       // never too small to see on a phone
       const L = this.layout();
 
-      /* the shared axis: circle each other, square up to the wall, or go back to the corners */
+      if (free) this.walk(dt);
+      /* tied up, nobody stands still: they turn, lean and drag each other about, and less so on the mat */
+      const work = live && tied ? (this.grounded() ? .35 : 1) * (this.fight.sub ? .5 : 1) : 0, D = this.drift;
+      if (work && (D.t -= dt) <= 0) { const a = r.range(0, TAU), m = r.chance(.3) ? .1 : r.range(.3, 1); D.t = r.range(.5, 1.9); D.turn = r.range(-.75, .75) * m; D.go = [Math.cos(a) * m * 1.5, Math.sin(a) * m * 1.5]; }
+      /* the shared axis: square up to the wall, or go back to the corners */
       if (!live && !this.over) this.phiT = this.phi + wrap(-this.phi);
-      else if (live && s.fence != null && this.wall != null && !this.down) {
+      else if (live && !free && s.fence != null && this.wall != null && !this.down) {
         const n = this.walls[this.wall], want = Math.atan2(n[1], n[0]) + (s.fence ? 0 : PI);
-        this.phiT = this.phi + wrap(want - this.phi);
-      } else if (free) {
-        if ((this.turnFor -= dt) <= 0) { this.turnFor = r.range(1.5, 5); this.turn = r.range(.12, .5) * (r.chance(.6) ? Math.sign(this.turn) || 1 : -Math.sign(this.turn) || 1); this.way = [r.range(-.42, .42) * this.A, r.range(-.42, .42) * this.A]; }
-        this.phiT += this.turn * (s.angle != null ? 2.2 : 1) * dt;
-      }
+        this.phiT = this.phi + wrap(want + D.turn * work * .35 - this.phi);
+      } else if (work) this.phiT += D.turn * work * dt;
       this.phi += (this.phiT - this.phi) * ease(3.2, dt);
 
       /* the shared center */
       let go = this.c, pace = 5;
-      if (live && s.fence != null && this.wall != null) { const n = this.walls[this.wall], side = n[0] * this.c[0] + n[1] * this.c[1]; go = [this.c[0] + n[0] * (this.A - side), this.c[1] + n[1] * (this.A - side)]; pace = 6; }
-      else if (free) { go = this.way; pace = .9; }
+      if (live && !free && s.fence != null && this.wall != null) { const n = this.walls[this.wall], side = n[0] * this.c[0] + n[1] * this.c[1]; go = [this.c[0] + n[0] * (this.A - side), this.c[1] + n[1] * (this.A - side)]; pace = 6; }
+      else if (work) { go = [this.c[0] + D.go[0], this.c[1] + D.go[1]]; pace = Math.hypot(...D.go) * work; }
       else if (!live && !this.over) go = [0, 0];
       const [gx, gy, far] = toward(this.c, go), hop = Math.min(far, pace * dt), fade = Math.exp(-5 * dt);
       if (go !== this.c && far > .01) { this.c[0] += gx * hop; this.c[1] += gy * hop; }
@@ -316,14 +434,20 @@
       const e = ease(tied || this.down ? 6.5 : 4, dt), sub = live ? this.fight.sub : null;
       for (const v of this.v) {
         const [a, l, low] = L[v.i], walk = 8 * dt, back = Math.exp(-6 * dt);
-        v.a += clamp((a - v.a) * e, -walk, walk); v.l += clamp((l - v.l) * e, -walk, walk); v.low += (low - v.low) * ease(7, dt);
+        if (!free) { v.a += clamp((a - v.a) * e, -walk, walk); v.l += clamp((l - v.l) * e, -walk, walk); v.V[0] *= back; v.V[1] *= back; v.seen = null; }
+        v.low += (low - v.low) * ease(7, dt);
         v.knock[0] *= back; v.knock[1] *= back; v.spin *= Math.exp(-7 * dt); v.lit *= Math.exp(-6 * dt); v.pop *= Math.exp(-8 * dt);
         /* ducking for a shot, or being squeezed */
-        const want = free && s.low === v.i ? .8 : sub && sub.d.idx === v.i && !this.calm ? 1 - .16 * clamp(sub.tight / 100, 0, 1) * (.6 + .4 * Math.sin(this.t * 7)) : 1;
+        v.dip *= Math.exp(-5 * dt);
+        const want = free && s.low === v.i ? .8 : free && v.dip > .1 ? 1 - .2 * v.dip : sub && sub.d.idx === v.i && !this.calm ? 1 - .16 * clamp(sub.tight / 100, 0, 1) * (.6 + .4 * Math.sin(this.t * 7)) : 1;
         v.size += (want - v.size) * ease(9, dt);
         if (v.act && (v.act.t += dt) > v.act.dur) v.act = null;
+        /* the weight goes into a strike and comes back, without a jump when the next one starts early */
+        const act = v.act, into = act ? Math.sin(PI * clamp(act.t / act.dur, 0, 1)) : 0, k = ease(act ? 24 : 12, dt);
+        v.lean += ((act ? act.step * into : 0) - v.lean) * k; v.twist += ((act ? (act.turn || 0) * into : 0) - v.twist) * k;
       }
       this.locate();
+      if (!free) for (const v of this.v) v.B = this.at(v);
       if (!this.settling) this.blood.step(dt);
 
       if (this.thud && (this.thud.t -= dt) <= 0) { const d = this.v[1 - this.thud.by], slam = this.thud.slam; if (!this.settling) hear('fall', { power: slam ? 1 : .45, pan: d.P[0] / this.A }); this.dust(d.P, slam ? 5 : 3.8); if (slam) this.crack(d.P, 3.4); d.pop = slam ? .4 : .22; d.lit = slam ? .8 : .3; this.jolt(slam ? .55 : .28, slam ? .15 : 0); this.thud = null; }
@@ -348,11 +472,11 @@
       }
       const dir = toward(base[0], base[1]);
       for (const v of this.v) {
-        const f = v.i ? -1 : 1, act = v.act, hurt = !this.over && this.fight.f[v.i].hurt > 25 ? .16 : 0, step = act ? act.step * Math.sin(PI * clamp(act.t / act.dur, 0, 1)) * f : 0;
+        const f = v.i ? -1 : 1, hurt = !this.over && this.fight.f[v.i].hurt > 25 ? .16 : 0, step = v.lean * f;
         const bob = v.low < .5 && !this.calm ? .06 : 0, sway = this.calm ? 0 : hurt * Math.sin(this.t * 6);
         v.P = [base[v.i][0] + v.knock[0] + dir[0] * step - dir[1] * sway + Math.sin(this.t * 3.1 + v.i * 2) * bob, base[v.i][1] + v.knock[1] + dir[1] * step + dir[0] * sway + Math.cos(this.t * 2.7 + v.i) * bob];
         this.inside(v.P, gap); this.inside(v.P, gap);
-        v.face = Math.atan2(dir[1] * f, dir[0] * f) + v.spin;
+        v.face = Math.atan2(dir[1] * f, dir[0] * f) + v.spin + v.twist;
       }
     }
     inside(p, gap) { for (const n of this.walls) { const o = p[0] * n[0] + p[1] * n[1] - (this.A - gap); if (o > 0) { p[0] -= n[0] * o; p[1] -= n[1] * o; } } }

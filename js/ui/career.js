@@ -175,11 +175,20 @@
   }
 
   function fightCard(b) {
-    const p = C.me(W), foe = W.people[b.foe], o = C.org(W, b.org), left = b.week - W.week, two = b.red ? [p, foe] : [foe, p], half = (x, i) => el('div', { class: `half ${i ? 'blue' : 'red'}` }, MMA.bigName('p', x.n, tag(x)), el('p', {}, `${bg(x)}, ${C.record(x)}`), el('p', {}, `${age(x)} years old`), C.cls(W) ? el('p', {}, b.wt ? `${C.kg((x === p ? b.wt : b.wt.foe).in)} on the scale` : C.sizeText(W, x)) : null);
+    const p = C.me(W), foe = W.people[b.foe], o = C.org(W, b.org), left = b.week - W.week, hurt = C.excuse(W), hurtIn = hurt && b.brave !== hurt.name + hurt.until ? hurt : null, two = b.red ? [p, foe] : [foe, p], half = (x, i) => el('div', { class: `half ${i ? 'blue' : 'red'}` }, MMA.bigName('p', x.n, tag(x)), el('p', {}, `${bg(x)}, ${C.record(x)}`), el('p', {}, `${age(x)} years old`), C.cls(W) ? el('p', {}, b.wt ? `${C.kg((x === p ? b.wt : b.wt.foe).in)} on the scale` : C.sizeText(W, x)) : null);
     return el('section', { class: 'bill' }, el('div', { class: 'bill-sides' }, half(two[0], 0), half(two[1], 1), el('span', { class: 'vs', 'aria-hidden': 'true' }, 'VS')),
       el('div', { class: 'bill-foot' }, el('div', {}, el('b', {}, `${o.name} ${b.ev}`), el('p', {}, `${b.title ? 'For the title. ' : b.top ? 'Contender fight. ' : ''}${left <= 0 ? 'Fight week is here' : `Fight in ${weeks(left)}, ${C.day(W, b.week)}`}`), el('p', {}, `${up(length(o, b.title || b.top))}.${ways(o)}`), el('p', {}, `${money(b.pay)}, and the same again if you win`), job() ? el('p', { class: 'warn' }, job()) : null),
-        b.wt ? weighed(b) : C.mustWeigh(W) ? el('p', { class: 'warn' }, 'You still have to make weight.') : null, advice(b), planLine(), ...selling(o, b), onCard(o, b),
-        el('div', { class: 'bill-do' }, btn('Look them up', () => profile(foe)), b.wt && b.wt.foe.over ? btn('Refuse to fight', () => ask('Send them home?', `${foe.n} missed weight, so nobody will blame you. You get ${money(Math.round(b.pay / 20) * 10)}, half of your purse, and there is no fight tonight.`, 'Refuse to fight', () => { C.sendHome(W); done(true); })) : null, C.mustWeigh(W) ? btn('Go to the weigh-in', () => scale()) : left <= 0 ? btn('Just the result', () => fight(true)) : btn('Pull out', () => ask('Pull out of the fight?', 'You lose the purse, and the matchmaker will hold it against you far more than turning a fight down.' + (o.champ === W.me ? ' They will also take your title away.' : W.my.no ? ' It will end your contract.' : ''), 'Pull out', () => { C.walkOut(W); done(); })))));
+        b.wt ? weighed(b) : C.mustWeigh(W) ? el('p', { class: 'warn' }, 'You still have to make weight.') : null, C.mustDecide(W) ? decide(b) : null, hurtIn ? camp(b, hurtIn) : null, advice(b), planLine(), ...selling(o, b), onCard(o, b),
+        el('div', { class: 'bill-do' }, btn('Look them up', () => profile(foe)), C.mustDecide(W) ? null : C.mustWeigh(W) ? btn('Go to the weigh-in', () => scale()) : left <= 0 ? btn('Just the result', () => fight(true)) : null, hurtIn || b.wt || C.mustDecide(W) ? null : hurt ? btn('Pull out hurt', () => ask('Pull out with a doctor\'s note?', outText(b, o), 'Pull out', () => { C.withdraw(W); done(true); })) : left <= 0 || C.mustWeigh(W) ? null : btn('Pull out', () => ask('Pull out of the fight?', 'You lose the purse, and the matchmaker will hold it against you far more than turning a fight down.' + (o.champ === W.me ? ' They will also take your title away.' : W.my.no ? ' It will end your contract.' : ''), 'Pull out', () => { C.walkOut(W); done(); })))));
+  }
+  /* Hurt while getting ready for it. Staying in and pulling out are both fine, and you can still change your mind before the weigh-in. */
+  const AILS = { hand: 'You would feel that hand with everything it hits.', arm: 'Your punches and your grip on that side would suffer.', leg: 'You would move worse and kick with less on that side.', ribs: 'You would run out of breath sooner, and they will go after the ribs.' };
+  const outText = (b, o) => `If you pull out you do not get the purse, but nobody holds it against you. ${o.champ === W.me ? 'You keep the title, and the' : 'The'} fight does not count in your contract. They look for somebody else for ${C.last(W.people[b.foe].n)}, and call you again when you are healed.`;
+  function camp(b, h) {
+    const o = C.org(W, b.org), spare = b.week - h.until, go = b.week - W.week;
+    return el('div', { class: 'decide camp' }, el('p', {}, el('b', {}, 'You are hurt.'), ` ${h.name}, about ${weeks(h.until - W.week)} to heal${go > 0 ? `, and the fight is in ${weeks(go)}` : ', and it is fight week'}. `,
+      spare >= 4 ? `The doctor says it heals in time, but you lose a good part of your camp.` : spare >= 0 ? 'The doctor says it only just heals in time, with hardly any real training before the fight.' : `The doctor says it will not be healed by then. ${AILS[h.kind] || ''}`),
+      el('div', { class: 'offer-do' }, btn('Pull out', () => { C.withdraw(W); done(true); }, 'plain', 'campOut'), btn('Stay in the fight', () => { b.brave = h.name + h.until; done(); }, 'plain strong', 'campIn')), el('p', { class: 'note' }, outText(b, o)));
   }
   /* The plan for the fight: the coach's, until you make your own. */
   function planLine() {
@@ -229,23 +238,87 @@
         el('div', { class: 'offer-do' }, btn('Turn it down', () => (!x.soft && x.why && my.offers.length < 2 && ((my.no || 0) > 1 || (o.champ === W.me && my.no)) ? ask(o.champ === W.me ? 'Give up your title?' : 'Lose your contract?', C.mood(W), 'Turn it down', no) : no()), 'plain', 'no' + x.foe), btn('Take the fight', () => { C.accept(W, x); done(true); }, 'plain strong', 'take' + x.foe)));
     })), el('p', { class: 'note' }, `They want an answer within ${weeks(Math.max(1, Math.min(...my.offers.map(x => x.until)) - W.week))}. ${my.offers.some(x => x.why && !x.soft) ? 'No answer counts as a no.' : 'They will not hold it against you if you say no.'}`));
   }
-  function deals() {
-    const now = C.orgOf(W, C.me(W));
-    return block(now ? 'Someone else wants you' : W.my.last || W.my.left ? 'Who will have you' : 'Choose where to start', el('div', { class: 'offers' }, ...W.my.deals.map((d, i) => {
-      const o = C.org(W, d.org), champ = W.people[o.champ], r = C.rules(o), go = () => { C.signWith(W, d); view.org = null; done(true); };
-      return el('article', { class: 'offer' }, el('p', { class: 'kind' }, `Tier ${o.tier}, ${T[o.tier].name.toLowerCase()}`), el('h3', {}, el('button', { type: 'button', class: 'name-link', onclick: () => club(o), 'data-k': 'o' + o.id }, o.name)),
-        el('p', {}, `${o.city}. ${up(length(o))}. In the ${r.venue}.${ways(o)}${o.rules.soccerKicks ? ' Soccer kicks allowed.' : ''}`), el('p', {}, champ ? `Champion ${champ.n}.` : 'No champion.'), el('p', {}, el('b', {}, 'Signs: '), `${C.taste(W, o).name.toLowerCase()}. ${C.taste(W, o).blurb}`), el('p', {}, el('b', {}, 'Matchmaker: '), `${C.booker(W, o).name.toLowerCase()}. ${C.booker(W, o).blurb}`), C.pitch(W, o, C.me(W)) ? el('p', { class: 'why' }, C.pitch(W, o, C.me(W))) : null, quote(C.fit(W, o, i)),
-        el('div', { class: 'offer-foot' }, el('b', {}, `From ${money(Math.round(T[o.tier].purse * d.pay / 50) * 50)} a fight`), btn('Sign', () => (now && now.champ === W.me ? ask('Give up your title?', `Signing with ${o.name} means leaving the ${now.name} title behind.`, `Sign with ${o.name}`, go) : go()), 'plain strong', 'sign' + o.id)));
-    })));
+  /* ---------- contracts ---------- */
+  const fightsOf = n => (n === 1 ? '1 fight' : `${n} fights`), pct = x => `${Math.round(x * 100)}%`, K = MMA.CLAUSES;
+  const clauses = (c, good) => Object.keys(K).filter(k => c[k] && !!K[k].good === good);
+  /* The terms in a few lines. */
+  const summary = d => {
+    const o = C.org(W, d.org), pay = money(C.show0(o, d.pay)), owed = C.owed(W, d), a = clauses(d.c, true), b = clauses(d.c, false);
+    return el('dl', { class: 'facts terms' }, ...[['Length', fightsOf(d.n)], ['To show', `from ${pay}`], ['To win', 'the same again'], d.raise && ['After a win', `+${pct(d.raise)}`], d.sign && ['For signing', money(C.signing(W, d))], a.length && ['For you', a.map(k => K[k].name).join(', ')], b.length && ['For them', b.map(k => K[k].name).join(', ')], owed && ['To get out now', `−${money(owed)}`]].filter(Boolean).flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)]));
+  };
+  function signing(d) {
+    const o = C.org(W, d.org), now = C.orgOf(W, C.me(W)), my = W.my, other = now && now !== o, owed = C.owed(W, d), why = [];
+    const go = () => { const got = C.signWith(W, d); $('c-sheet').close(); view.org = null; done(true); if (got === 'matched') ask('They matched it', `${now.name} pays you the same as ${o.name} would have. That is their right, so you stay with them.`); };
+    if (other && now.champ === W.me) why.push(`You leave the ${now.name} title behind.`);
+    if (owed) why.push(`Getting out of your contract costs ${money(owed)}.`);
+    if (other && C.overdue(W) && my.deal.c.match && o.tier <= now.tier) why.push(`${now.name} may match this offer, and then you stay with them.`);
+    return why.length ? ask(`Sign with ${o.name}?`, why.join(' '), `Sign with ${o.name}`, go) : go();
   }
+  const broke = d => (C.canSign(W, d) ? null : el('p', { class: 'warn' }, `You cannot pay the ${money(C.owed(W, d))} it takes to get out of your contract. Ask them to pay it, or wait.`));
+  const signBtn = d => { const b = btn('Sign', () => signing(d), 'plain strong', 'sign' + d.org); b.disabled = !C.canSign(W, d); return b; };
+  function deals() {
+    const my = W.my, now = C.orgOf(W, C.me(W)), over = C.overdue(W), others = my.deals.filter(d => !now || d.org !== now.id).length, left = Math.min(...my.deals.map(d => d.until)) - W.week;
+    return block(over ? 'Your contract is over' : now ? (others ? 'Someone else wants you' : 'They want to keep you') : my.last || my.left ? 'Who will have you' : 'Choose where to start', el('div', { class: 'offers' }, ...my.deals.map((d, i) => {
+      const o = C.org(W, d.org), champ = W.people[o.champ], r = C.rules(o), own = now === o;
+      return el('article', { class: 'offer' }, el('p', { class: 'kind' }, d.kind === 'early' ? `New contract, on top of the fight you have left` : d.kind === 'renew' ? 'New contract where you are' : `Tier ${o.tier}, ${T[o.tier].name.toLowerCase()}`), el('h3', {}, el('button', { type: 'button', class: 'name-link', onclick: () => club(o), 'data-k': 'o' + o.id }, o.name)),
+        ...(own ? [el('p', {}, d.kind === 'early' ? 'Sign now and you are safe. Fight out your contract first, and a win makes you worth more, but a loss makes you worth less.' : 'You keep your place in the ranking.')] : [el('p', {}, `${o.city}. ${up(length(o))}. In the ${r.venue}.${ways(o)}${o.rules.soccerKicks ? ' Soccer kicks allowed.' : ''}`), el('p', {}, champ ? `Champion ${champ.n}.` : 'No champion.'), el('p', {}, el('b', {}, 'Signs: '), `${C.taste(W, o).name.toLowerCase()}. ${C.taste(W, o).blurb}`), el('p', {}, el('b', {}, 'Matchmaker: '), `${C.booker(W, o).name.toLowerCase()}. ${C.booker(W, o).blurb}`), C.pitch(W, o, C.me(W)) ? el('p', { class: 'why' }, C.pitch(W, o, C.me(W))) : null, quote(C.fit(W, o, i))]),
+        summary(d), broke(d), el('div', { class: 'offer-do' }, btn(d.agreed ? 'Read it again' : d.tries ? 'Negotiate' : 'Their last offer', () => talks(d), 'plain', 'talk' + o.id), signBtn(d)));
+    })), left < 500 ? el('p', { class: 'note' }, `They want an answer within ${weeks(Math.max(1, left))}.${over ? ' If you sign nowhere, you are a free agent.' : ''}`) : null);
+  }
+  /* Contract talks: change what you like, see what your coach thinks, and ask. */
+  function talks(d) {
+    let want = { n: d.n, pay: d.pay, sign: d.sign, raise: d.raise, c: Object.assign({}, d.c) };
+    const o = C.org(W, d.org), S = C.dealer(W, o), L = C.leverage(W, o, C.me(W)), box = el('div', { class: 'talks' });
+    const reset = () => { want = { n: d.n, pay: d.pay, sign: d.sign, raise: d.raise, c: Object.assign({}, d.c) }; };
+    const put = () => { const got = C.bargain(W, d, want); save(); if (got === 'walk') { $('c-sheet').close(); done(true); return ask('They walked out', `${d.say} The offer from ${o.name} is gone.`); } reset(); draw(); box.parentNode.scrollTop = 0; };
+    function draw() {
+      const hold = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.k : null, open = d.tries > 0, same = C.sameTerms(d, want), list = C.clausesFor(W, d), at = (k, v) => [el('small', { class: 'was' }, same || v == null ? '' : v)];
+      const row = (k, name, text, was) => { const less = C.nudge(W, d, want, k, -1), more = C.nudge(W, d, want, k, 1), step = (x, sign, word) => el('button', { type: 'button', class: 'step', 'data-k': `${k}${word}`, disabled: !open || !x, 'aria-label': `${name}: ${word}`, onclick: () => { want = x; draw(); } }, sign);
+        return el('div', { class: 'opt' }, el('span', {}, name, text !== was ? el('small', {}, `They offer ${was}`) : null), el('div', { class: 'stepper' }, step(less, '−', 'less'), el('output', {}, text), step(more, '+', 'more'))); };
+      const cash = (t, k) => money(k === 'pay' ? C.show0(o, t.pay) : Math.round(C.show0(o, t.pay) * t.sign / 50) * 50);
+      const pick = k => el('button', { type: 'button', 'aria-pressed': String(!!want.c[k]), disabled: !open, 'data-k': 'cl' + k, onclick: () => { const c = Object.assign({}, want.c); if (c[k]) delete c[k]; else c[k] = 1; want = Object.assign({}, want, { c }); draw(); } }, el('b', {}, K[k].name), el('small', {}, k === 'fee' ? `They pay the ${money(C.quitFee(W, d))} it costs to leave your contract now.` : K[k].blurb), !want.c[k] !== !d.c[k] ? el('small', { class: 'fits' }, want.c[k] ? (K[k].good ? 'You ask for this' : 'You give them this') : K[k].good ? 'You give this up' : 'You want this out') : null);
+      const group = (good, title) => { const a = list.filter(k => !!K[k].good === good); return a.length ? [el('h3', {}, title), el('div', { class: 'choices' }, ...a.map(pick))] : []; };
+      box.replaceChildren(el('p', { class: 'dealer' }, el('b', {}, o.name), ` ${S.name}. ${S.blurb}`), el('p', { class: 'heard' }, el('b', {}, 'They say: '), d.say),
+        L.up.length || L.down.length ? el('p', { class: 'whys' }, [L.up.length && `For you: ${list2(L.up)}.`, L.down.length && `Against you: ${list2(L.down)}.`].filter(Boolean).join(' ')) : '',
+        row('n', 'Fights', String(want.n), String(d.n)), row('pay', 'To show', cash(want, 'pay'), cash(d, 'pay')), row('sign', 'For signing', cash(want, 'sign'), cash(d, 'sign')), row('raise', 'More after a win', pct(want.raise), pct(d.raise)),
+        el('p', { class: 'note' }, 'A win pays the show money again. Your rank and your name add to it.'),
+        ...group(true, 'Clauses for you'), ...group(false, 'Clauses for them'), broke(d) || '',
+        el('div', { class: 'talk-foot' }, open && !same ? quote(C.hint(W, d, want)) : el('p', { class: 'note' }, open ? `Change what you want to change. They will listen ${d.tries === 1 ? 'one more time' : d.tries === 2 ? 'twice more' : 'three times'}.` : d.agreed ? 'You have a deal. Only your name is missing.' : 'They will not change it again.'),
+          el('div', { class: 'offer-do' }, same ? btn('Think about it', () => $('c-sheet').close()) : btn('Undo changes', () => { reset(); draw(); }), same ? signBtn(d) : btn('Ask for this', put, 'plain strong', 'put'))));
+      if (hold) { const b = box.querySelector(`[data-k="${hold}"]:not(:disabled)`); if (b) b.focus({ preventScroll: true }); }
+    }
+    draw(); sheet('Contract talks', [box]); $('c-sheet').addEventListener('close', () => render(false), { once: true });
+  }
+  /* The contract you have. */
+  function contract() {
+    const d = W.my.deal, o = C.orgOf(W, C.me(W)); if (!d || !o) return null;
+    const open = () => sheet('Your contract', [el('p', { class: 'dealer' }, el('b', {}, o.name)), facts([['Fights left', d.left > 0 ? `${d.left} of ${d.n}` : 'None'], ['To show', `from ${money(C.show0(o, W.my.pay || 1))}`], ['To win', 'the same again'], ['After a win', d.raise ? `+${pct(d.raise)}` : 'No raise'], ['Since', C.date(W, d.from)]]),
+      ...[[true, 'Clauses for you'], [false, 'Clauses for them']].flatMap(([good, title]) => { const a = clauses(d.c, good); return a.length ? [el('h3', {}, title), el('ul', { class: 'clauses' }, ...a.map(k => el('li', {}, el('b', {}, K[k].name), el('small', {}, K[k].blurb))))] : []; }),
+      el('p', { class: 'note' }, d.left <= 0 ? 'You have fought out this contract.' : `They can let you go after bad results. Leaving early costs ${money(Math.round(C.show0(o, W.my.pay || 1) * d.left * MMA.DEALS.quit / 50) * 50)}${d.c.out ? ', but a higher tier may sign you for free' : ''}.`)]);
+    return block('Contract', el('button', { type: 'button', class: 'line-btn first', 'data-k': 'deal', onclick: open }, el('span', {}, el('b', {}, d.left > 0 ? `${d.left} of ${fightsOf(d.n)} left` : 'No fights left'), el('small', {}, `${o.name}. From ${money(C.show0(o, W.my.pay || 1))} to show, and the same again to win.`)), icon('next')));
+  }
+  /* A fight that fell through on the scale. */
+  function calledOff() {
+    const x = W.my.off; if (!x || W.my.fight || W.week - x.week > 1) return null;
+    const foe = W.people[x.foe];
+    if (x.what) {
+      const sub = x.sub != null && W.people[x.sub], left = x.until - W.week;
+      return block('Out hurt', el('p', {}, x.by === 'doc' ? 'The doctors will not clear you, so you will not fight ' : 'You pulled out of the fight with ', link(foe), `. ${x.what.replace(/^./, c => c.toUpperCase())}${left > 0 ? `, ${weeks(left)} to heal` : ''}. `, ...(sub ? [link(sub), ' takes your place.'] : [x.early ? `There is time enough to find ${C.last(foe.n)} somebody else.` : 'They found nobody else, so the fight is off.'])),
+        el('p', { class: 'heard' }, el('b', {}, `${C.last(foe.n)}: `), x.say), el('p', { class: 'note' }, `It does not count as a fight in your contract, and nobody blames you.${x.belt && C.org(W, x.org).champ === W.me ? ' You keep the title.' : ''} They call again when you are healed.`));
+    }
+    return block('No fight', el('p', {}, x.by === 'foe' ? `You missed weight by ${C.kg(x.miss)}, and ` : 'You will not fight ', link(foe), x.by === 'foe' ? ' will not fight you. You get no money, and the matchmaker will remember it.' : `, who missed weight by ${C.kg(x.miss)}. Making weight still paid you ${money(x.pay)}.`), x.say ? el('p', { class: 'heard' }, el('b', {}, `${C.last(foe.n)}: `), x.say) : null, el('p', { class: 'note' }, 'It does not count as a fight in your contract.'));
+  }
+  /* They missed weight, and it is up to you. */
+  const decide = b => { const foe = W.people[b.foe], then = fn => () => { fn(W); const box = $('c-sheet'); if (box.open) box.close(); else done(true); };
+    return el('div', { class: 'decide' }, el('p', {}, el('b', {}, 'It is up to you.'), ` ${C.last(foe.n)} came in ${C.kg(b.wt.foe.over)} too heavy. Half of their purse is ${money(b.wt.half)}.`), el('div', { class: 'offer-do' }, btn('Call it off', then(C.sendHome), 'plain', 'callOff'), btn(`Fight for ${money(b.wt.half)} more`, then(C.takeHalf), 'plain strong', 'takeHalf')), el('p', { class: 'note' }, `Call it off and you still get ${money(C.goHome(W))} for making weight. Nobody will blame you.`)); };
   /* Why the ranking moved as far as it did. */
-  const list = a => a.join(', ').replace(/, ([^,]*)$/, ' and $1');
+  const list = a => a.join(', ').replace(/, ([^,]*)$/, ' and $1'), list2 = a => list(a.slice(0, 4));
   const climbed = w => (w && (w.up.length || w.down.length) ? el('p', { class: 'note' }, [w.up.length && `What moved you up: ${list(w.up)}.`, w.down.length && `What held you back: ${list(w.down)}.`].filter(Boolean).join(' ')) : null);
   function aftermath(L) {
     const foe = W.people[L.foe], how = L.how === 'KO' ? `by ${/stoppage/.test(L.detail) ? L.detail : 'knockout'} in round ${L.round}` : L.how === 'SUB' ? `by ${L.detail} in round ${L.round}` : L.how === 'DEC' ? 'on the scorecards' : '';
     const moved = L.cut || L.to == null ? null : L.to === 0 ? 'Champion' : L.from == null ? `New at ${ordinal(L.to)}` : L.from === L.to ? `Still ${ordinal(L.to)}` : `${ordinal(L.from)} to ${ordinal(L.to)}`;
     return el('section', { class: 'block after ' + (L.won ? 'up' : L.lost ? 'down' : '') }, el('h2', {}, L.newChamp ? 'You are the champion' : L.lostBelt ? 'You lost the title' : L.won ? (L.title ? 'You keep the title' : 'You won') : L.lost ? 'You lost' : 'A draw'),
-      el('p', {}, L.won ? 'Against ' : L.lost ? 'To ' : 'With ', link(foe, L.tag), ` ${how}`.trimEnd() + '.'), L.word ? el('p', { class: 'last-word' }, L.word) : null, facts([['Paid', money(L.pay)], L.wt && L.wt.fine && ['Missed weight', `−${money(L.wt.fine)}`], L.wt && L.wt.bonus && ['They missed weight', `+${money(L.wt.bonus)}`], L.extra && ['From ticket sales', money(L.extra)], L.gate && ['Crowd', seats(L.gate[1], L.gate[2], true)], L.buzz && ['Your name', L.buzz > 1.5 ? 'Much bigger now' : L.buzz > 0 ? 'A little bigger' : L.buzz > -1.5 ? 'A little smaller' : 'Much smaller now'], moved && ['Ranking', moved], ['Longevity', `−${L.cost}%`], L.hurt.length && ['Injuries', L.hurt.map(h => `${h.name} (${weeks(h.until - L.week)})`).join(', ')], L.cut && ['Contract', `${C.org(W, L.org).name} let you go${typeof L.cut === 'string' ? ` after ${L.cut}` : ''}`]]), climbed(L.why));
+      el('p', {}, L.won ? 'Against ' : L.lost ? 'To ' : 'With ', link(foe, L.tag), ` ${how}`.trimEnd() + '.'), L.word ? el('p', { class: 'last-word' }, L.word) : null, facts([['Paid', money(L.pay)], L.wt && L.wt.fine && ['Missed weight', `−${money(L.wt.fine)}`], L.wt && L.wt.bonus && ['They missed weight', `+${money(L.wt.bonus)}`], L.fin && ['Finish bonus', money(L.fin)], L.extra && ['From ticket sales', money(L.extra)], L.gate && ['Crowd', seats(L.gate[1], L.gate[2], true)], L.buzz && ['Your name', L.buzz > 1.5 ? 'Much bigger now' : L.buzz > 0 ? 'A little bigger' : L.buzz > -1.5 ? 'A little smaller' : 'Much smaller now'], moved && ['Ranking', moved], ['Longevity', `−${L.cost}%`], L.hurt.length && ['Injuries', L.hurt.map(h => `${h.name} (${weeks(h.until - L.week)})`).join(', ')], L.cut && ['Contract', `${C.org(W, L.org).name} let you go${typeof L.cut === 'string' ? ` after ${L.cut}` : ''}`], L.over && ['Contract', `Over, and ${C.org(W, L.org).name} has no new one for you`], L.held && ['Contract', 'Three more fights, because you won the title']]), climbed(L.why));
   }
   function training(p) {
     const my = W.my, s = C.stats(p), lim = limits(p), set = (k, v) => { my[k] = v; done(); }, hurt = C.hurtNow(W), g = MMA.GYMS[my.gym], got = C.gains(W), by = i => (got && i >= 0 ? got.by[i] : 0), time = got && (got.weeks === 1 ? 'the last week' : `the last ${got.weeks} weeks`);
@@ -276,17 +349,17 @@
   }
   /* The weigh-in. What you do in the last days is up to you. */
   function scale() {
-    const b = W.my.fight, q = C.cuts(W), go = k => { C.weighIn(W, k); save(); reveal(b, q.limit); };                    // kept first, so closing the page changes nothing
+    const b = W.my.fight, q = C.cuts(W), x = C.myBout(W), o = C.org(W, b.org), hall = C.gate && x ? C.gate(W, o).hall : o.city, go = k => { C.weighIn(W, k); save(); reveal(b, q.limit, hall); };                    // kept first, so closing the page changes nothing
     sheet('Weigh-in', [el('p', {}, `You weigh ${C.kg(q.lb)}. The limit is ${C.kg(q.limit)}${b.title ? ' for a title fight' : q.limit > C.cls(W).limit ? ', with the extra half a kilo everybody gets when no title is on the line' : ''}.`),
       ...(q.list.length ? [el('p', { class: q.pct > .08 ? 'warn' : '' }, `${C.less(q.lb, q.limit)} has to go. That is ${C.cutText(q.pct)}.`), ...q.list.map(x => { const n = Math.round(x.odds * 100); return el('button', { type: 'button', class: 'line-btn cut-btn', 'data-k': 'cut' + x.k, onclick: () => go(x.k) }, el('span', {}, el('b', {}, MMA.CUTS[x.k].name), el('small', {}, `${MMA.CUTS[x.k].blurb} ${worn(x.drain)}`)), el('span', { class: `odds ${n >= 75 ? 'good' : n >= 40 ? '' : 'poor'}` }, el('b', {}, `${n}%`), el('small', {}, 'to make it'))); }),
-        el('p', { class: 'note' }, `Missing weight costs 20 to 30% of your purse${b.title ? ', and you cannot win the title' : ''}. The matchmaker will remember it too.`)] : [el('p', {}, 'Nothing to cut.'), btn('Step on the scale', () => go('none'), 'plain strong')])]);
+        el('p', { class: 'note' }, `If you miss, ${C.last(W.people[b.foe].n)} can take half of your purse or call the fight off${b.title ? ', and you cannot win the title' : ''}. The matchmaker will remember it too.`)] : [el('p', {}, 'Nothing to cut.'), btn('Step on the scale', () => go('none'), 'plain strong')])]);
   }
   /*
    * The scale, in front of everybody: first the opponent, then you, and the number takes its time. The result is already saved, this only shows it.
    * A tap anywhere jumps to the end. People who asked for less motion see the end at once.
    */
-  function reveal(b, lim) {
-    const box = $('c-sheet'), w = b.wt, foe = W.people[b.foe], o = C.org(W, b.org), x = C.myBout(W), you = C.last(foe.n), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, S = MMA.Sound, timers = [];
+  function reveal(b, lim, hall) {
+    const box = $('c-sheet'), w = b.wt, foe = W.people[b.foe], o = C.org(W, b.org), you = C.last(foe.n), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, S = MMA.Sound, timers = [];
     const num = n => (Math.round(n / MMA.LBS * 10) / 10).toFixed(1), part = (who, name) => { const n = el('b', { class: 'rv-num' }), v = el('p', { class: 'rv-say' }); return { n, v, node: el('div', { class: `rv-who ${who}` }, el('p', { class: 'rv-name' }, name), el('p', { class: 'rv-scale' }, n, ' kg'), v) }; };
     const A = part('them', foe.n), B = part('me', C.me(W).n), end = el('div', { class: 'rv-end', role: 'status' }), skip = el('button', { type: 'button', class: 'done' }, 'Skip');
     /* where the number slows down: just above the limit when it is close, and nowhere near it when it is not */
@@ -300,11 +373,10 @@
       if (over || !box.open) return; over = true; timers.forEach(clearTimeout); cancelAnimationFrame(frame); box.classList.remove('hush'); box.classList.add('told', w.over ? 'rv-lost' : 'rv-won');
       A.node.hidden = B.node.hidden = false; B.node.classList.add('on'); verdict(A, w.foe.over, w.foe.in); verdict(B, w.over, w.in);
       const n = Math.round(w.odds * 100), luck = w.how === 'none' ? '' : w.over ? (n >= 75 ? `It was ${n}% to work out. Not today.` : n <= 3 ? 'That was never going to be enough.' : `You had a ${n}% chance.`) : n < 40 ? `A ${n}% chance, and you made it.` : '';
-      end.replaceChildren(el('h3', {}, w.over ? 'You missed weight' : 'You made weight'), ...(luck ? [el('p', { class: 'rv-luck' }, luck)] : []), weighed(b, true), el('button', { type: 'button', class: 'cta', onclick: () => box.close() }, 'Continue'));
+      end.replaceChildren(el('h3', {}, w.over ? 'You missed weight' : 'You made weight'), ...(luck ? [el('p', { class: 'rv-luck' }, luck)] : []), weighed(b, true), w.ask ? decide(b) : el('button', { type: 'button', class: 'cta', onclick: () => box.close() }, 'Continue'));
       skip.textContent = 'Done'; S.play('fall', { power: .9 }); noise(w.over ? (w.over > 3 ? 'boo' : 'groan') : 'roar', w.over ? .8 : .75);
-      end.lastChild.focus({ preventScroll: true });
+      (end.querySelector('.cta, .strong') || skip).focus({ preventScroll: true });
     };
-    const hall = C.gate && x ? C.gate(W, o).hall : o.city;
     box.className = 'sheet full c-sheet reveal'; box.setAttribute('aria-label', 'Weigh-in');
     box.replaceChildren(el('header', { class: 'sheet-top' }, el('h2', {}, 'Weigh-in'), skip), el('div', { class: 'sheet-body' }, el('p', { class: 'rv-where' }, `${o.name} ${b.ev}, ${hall}`), A.node, B.node, el('p', { class: 'rv-lim' }, `Limit ${C.kg(lim)}`), end));
     skip.onclick = e => { e.stopPropagation(); if (over) box.close(); else finish(); };
@@ -324,11 +396,19 @@
     at(5600, () => { box.classList.add('hush'); B.v.textContent = 'Still moving'; run(B, near, near - (w.how === 'none' ? 0 : .35), 1500, .9); });
     at(7100, finish);
   }
+  /* What the one who made weight decided. */
+  function judged(b) {
+    const w = b.wt, foe = W.people[b.foe], you = C.last(foe.n), said = w.said ? [el('p', { class: 'heard' }, el('b', {}, `${you}: `), w.said)] : [];
+    if (w.gone) return [el('p', { class: 'warn' }, `${you} will not fight you. There is no fight tonight, and no money.`), ...said];
+    if (w.fine) return [el('p', {}, `${you} takes half of your purse, ${money(w.fine)}, and the fight is on.`), ...said];
+    if (w.bonus) return [el('p', {}, `You took ${money(w.bonus)} of their purse, and the fight is on.`)];
+    return w.over && w.foe.over ? [el('p', {}, 'You both missed, so nobody pays anybody.')] : [];
+  }
   /* How it went, for both. */
   function weighed(b, short) {
     const w = b.wt, foe = W.people[b.foe], by = n => `missed weight by ${C.kg(n)}`;
-    return el('div', { class: 'weighed' }, el('p', { class: w.over && !short ? 'warn' : '' }, short ? null : el('b', {}, w.over ? `You ${by(w.over)}.` : 'You made weight.'), ` ${w.fine ? `That costs you ${money(w.fine)}. ` : ''}${w.in < w.lb ? worn(w.drain) : 'No weight cut, so you are fresh.'}`), w.foe.over ? el('p', {}, el('b', {}, `${foe.n} ${by(w.foe.over)}.`), ` You get ${money(w.bonus)} of their purse.`) : null,
-      w.took != null ? el('p', {}, `${w.took === W.me ? 'You lost' : `${foe.n} lost`} the title on the scale.`) : null, w.off ? el('p', {}, 'The title is not on the line any more.') : b.no != null ? el('p', {}, `${b.no === W.me ? 'You' : foe.n} cannot win the title tonight.`) : null, el('p', { class: 'note' }, `In the cage it will be about ${C.about(w.night)} against ${C.about(w.foe.night)}.`));
+    return el('div', { class: 'weighed' }, el('p', { class: w.over && !short ? 'warn' : '' }, short ? null : el('b', {}, w.over ? `You ${by(w.over)}.` : 'You made weight.'), w.gone ? null : ` ${w.in < w.lb ? worn(w.drain) : 'No weight cut, so you are fresh.'}`), w.foe.over ? el('p', {}, el('b', {}, `${foe.n} ${by(w.foe.over)}.`), ``) : null,
+      ...judged(b), w.took != null ? el('p', {}, `${w.took === W.me ? 'You lost' : `${foe.n} lost`} the title on the scale.`) : null, w.off ? el('p', {}, 'The title is not on the line any more.') : b.no != null ? el('p', {}, `${b.no === W.me ? 'You' : foe.n} cannot win the title tonight.`) : null, w.gone ? null : el('p', { class: 'note' }, `In the cage it will be about ${C.about(w.night)} against ${C.about(w.foe.night)}.`));
   }
   /* Careers from before there were weight classes pick one, once. */
   function choose() {
@@ -347,9 +427,9 @@
   function homePane(p) {
     const my = W.my, L = my.last && W.week - my.last.week < 2 && (p.org == null || p.org === my.last.org) ? my.last : null, o = C.orgOf(W, p), wait = Math.max(p.out, C.healedBy(W)) - W.week;
     if (p.ret) return [el('div', { class: 'col' }, tonight(), retired(p))];
-    const main = [L ? aftermath(L) : null, tonight(), my.fight ? fightCard(my.fight) : null, my.fight ? promote(my.fight) : null, !my.fight && my.deals.length ? deals() : null, o && !my.fight && my.offers.length ? offers() : null,
-      o && !my.fight && !my.offers.length ? block(wait > 0 ? 'Resting' : 'Waiting for a fight', mood(), el('p', {}, wait > 0 ? `Cleared to fight again in ${weeks(wait)}. Offers come in before then.` : 'The matchmaker will call when there is a fight that makes sense for them.')) : null];
-    return [el('div', { class: 'col' }, ...main.filter(Boolean)), el('div', { class: 'col' }, training(p), weight(), block('News', news(W.news.filter(mine).slice(0, 6))))];
+    const main = [L ? aftermath(L) : null, calledOff(), tonight(), my.fight ? fightCard(my.fight) : null, my.fight ? promote(my.fight) : null, !my.fight && my.deals.length ? deals() : null, o && !my.fight && my.offers.length ? offers() : null,
+      o && !my.fight && !my.offers.length && !C.overdue(W) ? block(wait > 0 ? 'Resting' : 'Waiting for a fight', mood(), el('p', {}, wait > 0 ? `Cleared to fight again in ${weeks(wait)}. Offers come in before then.` : 'The matchmaker will call when there is a fight that makes sense for them.')) : null];
+    return [el('div', { class: 'col' }, ...main.filter(Boolean)), el('div', { class: 'col' }, contract(), training(p), weight(), block('News', news(W.news.filter(mine).slice(0, 6))))];
   }
   function retired(p) {
     const big = C.log(W, p.id).filter(f => f.res === 'W').sort((a, b) => b.org.tier * (b.title ? 2 : 1) - a.org.tier * (a.title ? 2 : 1))[0];
@@ -428,7 +508,7 @@
           g || had ? el('div', {}, meter('Event Hype', g ? g.hype : had[4]), top ? whys(top.why) : null) : null,
           on && rest.length ? el('div', { class: 'bill-do' }, C.isMine(W, next) ? null : btn('Skip the next fight', () => { C.decide(W, o, next); done(); }), rest.some(x => !C.isMine(W, x)) ? btn('Results for the rest', () => { for (const x of live.list.slice().reverse()) C.decide(W, o, x); done(); }) : null) : null,
           live && !on ? el('button', { type: 'button', class: 'plain', 'aria-pressed': String(!!live.stop), 'data-k': 'stop', onclick: () => { live.stop = live.stop ? 0 : 1; done(); } }, live.stop ? 'Time will stop here. Undo' : 'Stop here when the day comes') : null))),
-      el('div', { class: 'col' }, block('Main card', el('ol', { class: 'bouts' }, ...fights.filter(f => f.slot !== 'Undercard').map(row))), low.length ? block('Undercard', el('ol', { class: 'bouts' }, ...low.map(row))) : null)];
+      el('div', { class: 'col' }, block('Main card', el('ol', { class: 'bouts' }, ...fights.filter(f => f.slot !== 'Undercard').map(row)), ...((live && live.off) || []).map(([a, b, n]) => el('p', { class: 'note' }, `Called off: ${W.people[a].n} will not fight ${W.people[b].n}, who missed weight by ${C.kg(n)}.`))), low.length ? block('Undercard', el('ol', { class: 'bouts' }, ...low.map(row))) : null)];
   }
   function watch(o, x) {
     if (C.isMine(W, x)) return fight(false);
@@ -492,10 +572,16 @@
     return [el('h3', {}, `What ${C.coach(W).name} thinks`), facts([['Best at', at(q.best)], ['Weakest at', at(q.weak)], q.chance != null && ['Against you', MMA.CHANCES[q.chance]], !p.ret && ['Body', C.bodyText(p.lon)]]),
       el('p', { class: 'note' }, p.ret ? `A guess at their best years, from old tape.${EMBLEM}` : q.tape < 5 ? `There is not much tape yet, so this could be well off.${EMBLEM}` : `A guess from watching tape. Coaches can be wrong.${EMBLEM}`)];
   }
+  /* Everybody fights under a contract, and people talk about what is in it. */
+  function terms(p, o) {
+    const d = o && C.dealOf(W, p); if (!d) return [];
+    const has = Object.keys(MMA.CLAUSES).filter(k => d.c[k]).map(k => MMA.CLAUSES[k].name);
+    return [['Contract', d.left > 0 ? `${d.left} of ${d.n} fights left` : 'Fought out, talking'], ['To show', `from ${money(C.show0(o, C.payOf(W, p)))}, the same again to win${d.raise ? `, +${pct(d.raise)} after a win` : ''}`], has.length && ['Clauses', has.join(', ')]];
+  }
   function profile(p) {
     if (!p || p.x) return;
     const o = C.orgOf(W, p), at = o && C.rank(W, p), me = W.me != null && C.me(W);
-    sheet(null, [facts([['Record', `${C.record(p)}, ${p.ko}\u00a0by\u00a0KO, ${p.sb}\u00a0by\u00a0SUB`], ['Organization', o ? `${p.of || at === 0 ? ordinal(at) + ' in ' : ''}${o.name}` : p.ret ? `Retired in ${C.year(W, p.ret)}` : 'Free agent'], ['Titles', titleCount(p) || 'None'], p.foty && ['Fighter of the year', `${p.foty} time${p.foty > 1 ? 's' : ''}`], W.hall.includes(p.id) && ['Honors', 'Hall of Fame'], ['From', MMA.NATIONS[p.c].name], C.cls(W) && !p.ret && ['Weight', `${C.sizeText(W, p)}, about ${C.about(C.walk(W, p))} between fights`], p.miss && ['Last weigh-in', 'Missed weight'], C.voice(W, p) && ['Personality', MMA.VOICES[C.voice(W, p)].name], !p.ret && ['Ticket sales', C.fameText(p)], me && p !== me && C.feud(W, me, p) >= 20 && ['Between you', 'Bad blood']]),
+    sheet(null, [facts([['Record', `${C.record(p)}, ${p.ko}\u00a0by\u00a0KO, ${p.sb}\u00a0by\u00a0SUB`], ['Organization', o ? `${p.of || at === 0 ? ordinal(at) + ' in ' : ''}${o.name}` : p.ret ? `Retired in ${C.year(W, p.ret)}` : 'Free agent'], ['Titles', titleCount(p) || 'None'], ...terms(p, o), p.foty && ['Fighter of the year', `${p.foty} time${p.foty > 1 ? 's' : ''}`], W.hall.includes(p.id) && ['Honors', 'Hall of Fame'], ['From', MMA.NATIONS[p.c].name], C.cls(W) && !p.ret && ['Weight', `${C.sizeText(W, p)}, about ${C.about(C.walk(W, p))} between fights`], p.miss && ['Last weigh-in', 'Missed weight'], C.voice(W, p) && ['Personality', MMA.VOICES[C.voice(W, p)].name], !p.ret && ['Ticket sales', C.fameText(p)], me && p !== me && C.feud(W, me, p) >= 20 && ['Between you', 'Bad blood']]),
       ...(p.tt ? [el('h3', {}, 'Titles'), belts(p)] : []), ...(yours(p) ? [p.ret ? null : longevity(p), el('h3', {}, p.ret ? 'At their best' : 'Abilities'), bars(p)] : guess(p)), el('h3', {}, 'Fights'), log(p)], p, me && p.id === me.id ? 'red' : 'blue');
   }
   function sheet(title, kids, p, color = '') {
@@ -518,6 +604,7 @@
   }
   function fight(quick) {
     if (C.mustWeigh(W)) return scale();
+    if (C.mustDecide(W)) return sheet('They missed weight', [weighed(W.my.fight, true), decide(W.my.fight)]), $('c-sheet').addEventListener('close', () => done(true), { once: true });
     save();                                               // leaving halfway through changes nothing: it is the same fight again
     const cfg = C.fightConfig(W);
     const over = F => { C.settle(W, F); save(); }, then = () => { tab = 'home'; mode = 'hub'; done(true); };
@@ -542,7 +629,7 @@
       const p = C.me(W), my = W.my, ready = my.fight && my.fight.week <= W.week, pane = { home: homePane, ranks: ranksPane, events: eventsPane, world: worldPane, you: youPane }[tab](p);
       box.replaceChildren(...(tab === 'home' || tab === 'you' ? [band(p)] : []), ...(unsaved ? [el('p', { class: 'warn c-page' }, 'This browser will not save your career, so it is gone when you close the page. To keep it, use Download career in the Fighter tab.')] : []), el('div', { class: 'c-page' + (pane.length > 1 ? ' two' : '') }, ...pane));
       box.scrollTop = top ? 0 : at;
-      const show = eventAction(), act = show ? show[0] : p.ret || (!C.orgOf(W, p) && my.deals.length) ? null : ready ? (C.mustWeigh(W) ? 'Weigh-in' : 'Fight night') : my.fight ? 'Train until fight week' : 'Train for 4 weeks';
+      const show = eventAction(), act = show ? show[0] : p.ret || (!C.orgOf(W, p) && my.deals.length) ? null : ready ? (C.mustWeigh(W) ? 'Weigh-in' : C.mustDecide(W) ? 'Decide' : 'Fight night') : my.fight ? 'Train until fight week' : 'Train for 4 weeks';
       const big = act && el('button', { type: 'button', class: 'cta' + ((show ? show[2] : ready) ? ' ready' : ''), 'data-k': 'go', onclick: show ? show[1] : go }, act);
       foot.replaceChildren(...(!act ? [] : show || ready ? [big] : [el('div', { class: 'pace' }, el('button', { type: 'button', class: 'cta slow', 'data-k': 'week', onclick: () => arrive(C.advance(W, 1)) }, 'Train 1 week'), big)]),
         el('nav', { 'aria-label': 'Career' }, ...TABS.map(([k, ic, name]) => el('button', { type: 'button', class: 'key', 'data-k': 'tab' + k, 'aria-current': tab === k ? 'page' : null, onclick: () => { if (tab === k) view.event = null; tab = k; render(true); } }, icon(ic), el('span', {}, name)))));

@@ -23,7 +23,7 @@
   C.book = function (W, o) {
     C.tidy(W, o);
     const at = o.next, v = C.view(W, o), my = W.my, mine = my && my.fight && my.fight.org === o.id && my.fight.week === at ? my.fight : null, asked = spoken(W);
-    const ready = v.order.filter(p => p.id !== W.me && p.out <= at && !p.bk && !asked.has(p.id)), can = new Set(ready), champ = o.champ == null ? null : W.people[o.champ];
+    const ready = v.order.filter(p => p.id !== W.me && p.out <= at && !p.bk && !asked.has(p.id) && C.bound(p)), can = new Set(ready), champ = o.champ == null ? null : W.people[o.champ];
     let card = [];
     if (champ) {
       const rival = v.line.find(p => can.has(p)), first = v.line[0], soon = first && first !== rival && first.id !== W.me && v.b.rank > 1 && first.out <= at + C.gap(o) && at - o.lastTitle < 22;   // worth waiting for
@@ -34,6 +34,7 @@
     if (mine) enter(W, o, C.me(W), W.people[mine.foe], mine.title, mine.top);
     if (card.length) enter(W, o, card[0], card[1], true);
     for (const [a, b] of rest) enter(W, o, a, b, false, C.isTop(v, a, b));
+    if (!o.card.list.length && (W.me == null || W.people[W.me].org !== o.id)) { o.card = null; o.next++; return; }      // nobody is ready yet, so the show is a week later
     C.lend(W); C.findHall(W, o);
   };
   /* You said yes after the card was announced. */
@@ -48,7 +49,7 @@
   };
   /* Finds them somebody else, if there is anybody. A champion only defends the title. */
   C.replace = function (W, o, q, title) {
-    const v = C.view(W, o), asked = spoken(W), held = q.id === o.champ, can = v.order.filter(x => x !== q && x.id !== W.me && x.id !== o.champ && !x.bk && x.out <= o.card.week && !asked.has(x.id) && C.may(W, o, q, x, held, o.card.week));
+    const v = C.view(W, o), asked = spoken(W), held = q.id === o.champ, can = v.order.filter(x => x !== q && x.id !== W.me && x.id !== o.champ && !x.bk && x.out <= o.card.week && !asked.has(x.id) && C.bound(x) && C.may(W, o, q, x, held, o.card.week));
     const r = held || (title && o.champ == null) ? v.line.find(x => can.includes(x)) : can.map(x => [x, C.value(v, q, x)]).sort((x, y) => y[1] - x[1]).map(x => x[0])[0];
     if (r) enter(W, o, q, r, held || (title && o.champ == null), C.isTop(v, q, r));
     return r || null;

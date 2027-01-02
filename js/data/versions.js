@@ -1,6 +1,22 @@
 /* What changed, newest first. The first entry is the version shown on the title screen. To release: add one at the top. */
 (function (MMA) {
   MMA.VERSIONS = [
+    { v: '1.18.0', date: 'January 2027', title: 'Real footwork', parts: [
+      ['Fights', ['In the live view each fighter moves on their own feet now. One presses, the other one circles and looks for the open side, and both push off, plant and show steps that never come.',
+        'They step in behind their strikes and leave at an angle. Somebody stuck on the fence slides along it, with the other one in front of them. Tied up, they turn and drag each other around.',
+        'Combinations flow. Strikes of one combination run into each other, a clean shot can lead to another one, and a miss can end it early. Counters depend on what was thrown.']],
+      ['Career', ['Hurt while training for a fight? You can pull out without a penalty until the weigh-in, or stay in and fight hurt. The matchmaker does not blame you, champions keep their title, and somebody else may take your place.',
+        'Old injuries do not count, and pulling out healthy still costs you.',
+        'Everybody in the world fights under a contract now, with the same terms, clauses and bargaining as yours. Organizations have to wait for somebody, buy them out, or use a step-up clause, and old ones may match the offer.',
+        'Fighter profiles show the contract: fights left, show money and clauses. If they miss weight, half of their purse is half of what they really earn.']]
+    ] },
+    { v: '1.17.0', date: 'January 2027', title: 'Contracts and hard talks', parts: [
+      ['Career', ['Contracts are real now: a number of fights, show money, a raise after every win, money for signing, and up to six clauses, some for you and some for them.',
+        'You can negotiate. Change what you like, hear what your coach thinks, and ask. Organizations bargain in different ways, and they do not listen for ever.',
+        'When a contract runs out you can sign again, or see who else wants you. Leaving early costs money, unless you have a step-up clause or the new organization pays.',
+        'If one of you misses weight, the other one decides: fight for half of that purse, or call the fight off. It is the same for everybody in the world.',
+        'Careers you already started get a contract with three fights left and a step-up clause.']]
+    ] },
     { v: '1.16.2', date: 'January 2027', title: 'Rankings that make sense', parts: [
       ['Career', ['Rankings are rebuilt. Each organization keeps a real list, and people move in it when they fight. Fighters with only losses no longer sit above winners.',
         'Whoever has not fought in an organization yet is not ranked (NR) and comes after everybody else.',
